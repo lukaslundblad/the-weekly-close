@@ -13,5 +13,9 @@ dependencies = [
 requires = ["setuptools>=65.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
+[project.scripts]
+test = "scripts.run_tests:main"
+
 [tool.setuptools]
-packages = ["db", "fetchers", "helpers", "news", "reports"]
+packages = ["db", "fetchers", "helpers", "news", "reports", "scripts"]
+

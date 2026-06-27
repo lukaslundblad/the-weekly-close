@@ -1,4 +1,5 @@
 from __future__ import annotations
+import re
 from pathlib import Path
 from typing import Iterable
 from db.database import save_report, save_report_file
@@ -150,7 +151,7 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
 
     graph_dir = Path("reports") / "graphs"
     graph_dir.mkdir(parents=True, exist_ok=True)
-    safe_ticker = ticker.replace("/", "_").replace(":", "_")
+    safe_ticker = re.sub(r"[^A-Za-z0-9_.-]+", "_", ticker)
     image_name = f"{safe_ticker}_last_{len(subset)}d.png"
     image_path = graph_dir / image_name
 
@@ -164,7 +165,7 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     fig.savefig(image_path, dpi=150)
     plt.close(fig)
 
-    return f"graphs/{image_name}"
+    return (Path("graphs") / image_name).as_posix()
 
 
 def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
@@ -283,8 +284,8 @@ def save_markdown_report(connection, report_text: str, date_str: str) -> str:
     report_path.write_text(report_text, encoding="utf-8")
     save_report_file(
         connection,
-        str(report_path),
+        str(report_path.resolve()),
         report_text,
         description=f"Daily report generated {date_str}",
     )
-    return str(report_path)
+    return str(report_path.resolve())

@@ -1,9 +1,12 @@
+import os
 import sys
+import tempfile
 import types
 import unittest
+from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pandas as pd
-from reports.report_generator import format_currency, format_percentage, plot_recent_history
+from reports.report_generator import format_currency, format_percentage, plot_recent_history, save_markdown_report
 
 
 class TestReportGenerator(unittest.TestCase):
@@ -47,6 +50,49 @@ class TestReportGenerator(unittest.TestCase):
         finally:
             sys.modules.pop("matplotlib", None)
             sys.modules.pop("matplotlib.pyplot", None)
+
+    def test_plot_recent_history_sanitizes_ticker_for_filename(self):
+        history = pd.DataFrame(
+            {"Close": [100.0, 105.0, 110.0, 115.0, 120.0, 125.0]},
+            index=pd.date_range("2026-01-01", periods=6, freq="D"),
+        )
+
+        fake_fig = MagicMock()
+        fake_ax = MagicMock()
+        fake_pyplot = types.SimpleNamespace(subplots=MagicMock(return_value=(fake_fig, fake_ax)), close=MagicMock())
+        fake_matplotlib = types.SimpleNamespace(pyplot=fake_pyplot)
+
+        sys.modules["matplotlib"] = fake_matplotlib
+        sys.modules["matplotlib.pyplot"] = fake_pyplot
+        try:
+            path = plot_recent_history(history, "BRAV/ST")
+            self.assertEqual(path, "graphs/BRAV_ST_last_6d.png")
+        finally:
+            sys.modules.pop("matplotlib", None)
+            sys.modules.pop("matplotlib.pyplot", None)
+
+    def test_save_markdown_report_writes_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(tmpdir)
+                connection = MagicMock()
+                with patch("reports.report_generator.save_report_file") as save_mock:
+                    report_path = save_markdown_report(connection, "Hello report", "2026-01-01 00:00:00")
+
+                expected_path = Path(tmpdir) / "reports" / "daily_report_2026-01-01_00-00-00.md"
+                self.assertEqual(Path(report_path), expected_path)
+                self.assertTrue(expected_path.exists())
+                self.assertEqual(expected_path.read_text(encoding="utf-8"), "Hello report")
+                save_mock.assert_called_once()
+                save_mock.assert_called_with(
+                    connection,
+                    str(expected_path.resolve()),
+                    "Hello report",
+                    description="Daily report generated 2026-01-01 00:00:00",
+                )
+            finally:
+                os.chdir(old_cwd)
 
     @patch("reports.report_generator.fetch_stock_data")
     @patch("reports.report_generator.fetch_stock_metrics")
