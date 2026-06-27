@@ -12,3 +12,8 @@ wheels/
 # Generated report files
 reports/*.md
 reports/graphs/
+
+dist/
+build/
+*.egg-info/
+__pycache__/
