@@ -1,5 +1,7 @@
 import sqlite3
+from pathlib import Path
 from db.database import initialize_database
+from llm.llm_client import answer_question, is_llm_enabled, LLMUnavailableError
 from reports.report_generator import generate_daily_report
 from helpers.watchlist import add_ticker, list_tickers, remove_ticker
 
@@ -14,7 +16,8 @@ def prompt_menu() -> str:
         "2) Add ticker\n"
         "3) Remove ticker\n"
         "4) Generate daily report\n"
-        "5) Quit\n"
+        "5) Ask a question about the current report\n"
+        "6) Quit\n"
         "Choose an option: "
     )
 
@@ -53,6 +56,40 @@ def interactive_generate_report(connection: sqlite3.Connection) -> None:
     print("Open the markdown file for the full formatted report.")
 
 
+def interactive_ask_question(connection: sqlite3.Connection) -> None:
+    tickers = [ticker for ticker, _ in list_tickers(connection)]
+    if not tickers:
+        print("Watchlist is empty. Add a ticker first.")
+        return
+
+    if not is_llm_enabled():
+        print("LLM integration is not configured. Set GOOGLE_API_KEY to enable AI Q&A.")
+        return
+
+    question = input("Enter your question about the report: ").strip()
+    if not question:
+        print("No question entered.")
+        return
+
+    include_forecast_input = input("Generate report context without AI forecast? (Y/n): ").strip().lower()
+    include_forecast = include_forecast_input != "n"
+
+    print("Building report context... this may take a moment.")
+    report_path = generate_daily_report(connection, tickers, include_forecast=include_forecast)
+    try:
+        report_text = Path(report_path).read_text(encoding="utf-8")
+    except Exception as exc:
+        print(f"Failed to read generated report: {exc}")
+        return
+
+    try:
+        answer = answer_question(question, report_text)
+        print("\nAI answer:\n")
+        print(answer)
+    except LLMUnavailableError as exc:
+        print(f"AI Q&A unavailable: {exc}")
+
+
 def main() -> None:
     connection = initialize_database(DB_PATH)
     while True:
@@ -72,10 +109,12 @@ def main() -> None:
         elif choice == "4":
             interactive_generate_report(connection)
         elif choice == "5":
+            interactive_ask_question(connection)
+        elif choice == "6":
             print("Goodbye.")
             break
         else:
-            print("Invalid choice. Please select 1-5.")
+            print("Invalid choice. Please select 1-6.")
 
 
 if __name__ == "__main__":

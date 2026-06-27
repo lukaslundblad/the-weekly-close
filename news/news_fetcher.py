@@ -9,32 +9,33 @@ from typing import List, Dict
 def fetch_ticker_news(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, str]]:
     ticker = yf.Ticker(ticker_symbol)
     news_items = []
-    # yfinance Ticker has attribute 'news' in newer versions
+
+    def add_items(items):
+        for item in items[:max_items]:
+            if not isinstance(item, dict):
+                continue
+            title = (item.get("title") or "").strip()
+            if not title:
+                continue
+            news_items.append({
+                "title": title,
+                "publisher": (item.get("publisher") or "unknown").strip() or "unknown",
+                "link": (item.get("link") or "").strip(),
+                "providerPublishTime": item.get("providerPublishTime"),
+            })
+
     try:
         news = getattr(ticker, "news", None)
         if news:
-            for item in news[:max_items]:
-                news_items.append({
-                    "title": item.get("title"),
-                    "publisher": item.get("publisher"),
-                    "link": item.get("link"),
-                    "providerPublishTime": item.get("providerPublishTime"),
-                })
+            add_items(news)
     except Exception:
         pass
 
-    # Fallback: try ticker.get_news() if available
     if not news_items:
         try:
             news2 = ticker.get_news() if hasattr(ticker, "get_news") else None
             if news2:
-                for item in news2[:max_items]:
-                    news_items.append({
-                        "title": item.get("title"),
-                        "publisher": item.get("publisher"),
-                        "link": item.get("link"),
-                        "providerPublishTime": item.get("providerPublishTime"),
-                    })
+                add_items(news2)
         except Exception:
             pass
 

@@ -12,6 +12,7 @@ from fetchers.data_fetcher import (
     summarize_performance,
 )
 from news.news_fetcher import fetch_ticker_news, fetch_basic_ownership_info
+from llm.llm_client import generate_ai_forecast, is_llm_enabled, LLMUnavailableError
 
 
 def format_percentage(value: float | None) -> str:
@@ -217,15 +218,6 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     lines.append(f"- Average volume: {format_number(metrics.get('average_volume'))}")
     lines.append("")
 
-    if include_forecast:
-        lines.append("### AI forecast summary")
-        lines.append("")
-        lines.append(
-            "Denna sektion genererar en kort AI-driven prognos baserat på senaste data. "
-            "Det är inte en köp- eller säljrekommendation."
-        )
-        lines.append("")
-
     news = fetch_ticker_news(ticker, max_items=3)
     if news:
         lines.append("### Recent news")
@@ -243,6 +235,22 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     lines.append(f"- Institutions: {ownership.get('institutional_percent') or 'N/A'}")
     lines.append(f"- Insiders: {ownership.get('insider_percent') or 'N/A'}")
     lines.append(f"- Major holders: {ownership.get('major_holders') or 'N/A'}")
+    lines.append("")
+
+    if include_forecast:
+        try:
+            ai_text = generate_ai_forecast(ticker, metrics, performance, news, ownership)
+            lines.append("### AI forecast")
+            lines.append("")
+            lines.append(ai_text)
+            lines.append("")
+        except LLMUnavailableError:
+            lines.append("### AI forecast")
+            lines.append("")
+            lines.append(
+                "AI forecast unavailable right now. The report still includes the latest market data and ownership summary."
+            )
+            lines.append("")
 
     return "\n".join(lines)
 

@@ -17,5 +17,5 @@ build-backend = "setuptools.build_meta"
 test = "scripts.run_tests:main"
 
 [tool.setuptools]
-packages = ["db", "fetchers", "helpers", "news", "reports", "scripts"]
+packages = ["db", "fetchers", "helpers", "news", "reports", "scripts", "llm"]
 
