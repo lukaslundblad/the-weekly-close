@@ -11,3 +11,4 @@ wheels/
 
 # Generated report files
 reports/*.md
+reports/graphs/

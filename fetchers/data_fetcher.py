@@ -22,23 +22,50 @@ def normalize_ticker(ticker: str) -> str:
     return TICKER_ALIAS_MAP.get(ticker, ticker)
 
 
+def _history_is_valid(history):
+    return history is not None and not history.empty and "Close" in history.columns
+
+
+def _try_history(symbol: str, period: str, interval: str):
+    try:
+        ticker = yf.Ticker(symbol)
+        return ticker.history(period=period, interval=interval)
+    except Exception:
+        return None
+
+
+def _try_download(symbol: str, period: str, interval: str):
+    try:
+        return yf.download(symbol, period=period, interval=interval, progress=False, threads=False)
+    except Exception:
+        return None
+
+
 def fetch_history(ticker_symbol: str, period: str = "1mo", interval: str = "1d"):
     ticker_symbol = normalize_ticker(ticker_symbol)
     if not ticker_symbol:
         return None
 
-    ticker = yf.Ticker(ticker_symbol)
-    history = ticker.history(period=period, interval=interval)
-    if history.empty or "Close" not in history.columns:
-        alt_symbol = TICKER_ALIAS_MAP.get(ticker_symbol)
-        if alt_symbol and alt_symbol != ticker_symbol:
-            ticker = yf.Ticker(alt_symbol)
-            history = ticker.history(period=period, interval=interval)
+    history = _try_history(ticker_symbol, period, interval)
+    if _history_is_valid(history):
+        return history
 
-    if history.empty or "Close" not in history.columns:
-        return None
+    alt_symbol = TICKER_ALIAS_MAP.get(ticker_symbol)
+    if alt_symbol and alt_symbol != ticker_symbol:
+        history = _try_history(alt_symbol, period, interval)
+        if _history_is_valid(history):
+            return history
 
-    return history
+    history = _try_download(ticker_symbol, period, interval)
+    if _history_is_valid(history):
+        return history
+
+    if alt_symbol and alt_symbol != ticker_symbol:
+        history = _try_download(alt_symbol, period, interval)
+        if _history_is_valid(history):
+            return history
+
+    return None
 
 
 def fetch_stock_data(ticker_symbol: str, days: int):
@@ -51,6 +78,9 @@ def fetch_index_data(index_symbol: str, days: int):
     return fetch_stock_data(index_symbol, days)
 
 
+import math
+
+
 def calculate_price_change(history, lookback_days: int):
     if history is None or history.empty or lookback_days <= 0:
         return None
@@ -60,8 +90,27 @@ def calculate_price_change(history, lookback_days: int):
         return None
 
     latest = close_prices.iloc[-1]
-    start = close_prices.iloc[-min(len(close_prices), lookback_days + 1)]
+    if lookback_days >= len(close_prices):
+        start = close_prices.iloc[0]
+    else:
+        start = close_prices.iloc[-(lookback_days + 1)]
+
     return (latest - start) / start if start != 0 else None
+
+
+def calculate_intraday_change(history):
+    if history is None or history.empty:
+        return None
+
+    latest_row = history.iloc[-1]
+    open_price = latest_row.get("Open")
+    close_price = latest_row.get("Close")
+    if open_price is None or close_price is None or open_price == 0:
+        return None
+    if isinstance(open_price, float) and math.isnan(open_price):
+        return None
+
+    return (close_price - open_price) / open_price
 
 
 def fetch_stock_metrics(ticker_symbol: str) -> dict[str, float | None]:
@@ -92,8 +141,11 @@ def summarize_performance(history):
     if history is None or history.empty:
         return {}
 
-    return {
+    performance = {
         "today": calculate_price_change(history, 1),
         "one_week": calculate_price_change(history, 5),
         "six_months": calculate_price_change(history, 126),
     }
+    if performance["today"] is None:
+        performance["today"] = calculate_intraday_change(history)
+    return performance

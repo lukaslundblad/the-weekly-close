@@ -40,32 +40,48 @@ def format_number(value: float | None) -> str:
     return f"{value:,.2f}"
 
 
+def _select_best_index_history(name: str, symbol: str):
+    symbols_to_try = [symbol]
+    if name == "swedish":
+        symbols_to_try = ["^OMX", "^OMXSPI", "^OMXS30"]
+
+    best_history = None
+    best_symbol = None
+    best_score = 0
+    for s in symbols_to_try:
+        history = fetch_index_data(s, 180)
+        if history is None or history.empty or "Close" not in history.columns:
+            continue
+        score = len(history["Close"].dropna())
+        if score > best_score:
+            best_history = history
+            best_symbol = s
+            best_score = score
+
+    return best_symbol, best_history
+
+
 def build_index_summary() -> str:
     lines = []
     for name, symbol in INDEX_SYMBOLS.items():
-        # Try the primary symbol first; for some exchanges Yahoo may use alternate tickers.
-        symbols_to_try = [symbol]
-        if name == "swedish":
-            symbols_to_try = ["^OMXS30", "^OMX", "^OMXSPI"] + symbols_to_try
-
-        history = None
-        used_symbol = None
-        for s in symbols_to_try:
-            history = fetch_index_data(s, 180)
-            if history is not None:
-                used_symbol = s
-                break
-
-        if history is None:
+        best_symbol, best_history = _select_best_index_history(name, symbol)
+        if best_history is None:
             lines.append(f"- {name.title()} ({symbol}): data unavailable")
             continue
 
-        performance = summarize_performance(history)
+        performance = summarize_performance(best_history)
         lines.append(
-            f"- {name.title()} ({used_symbol}): today {format_percentage(performance.get('today'))}, "
+            f"- {name.title()} ({best_symbol}): today {format_percentage(performance.get('today'))}, "
             f"1 week {format_percentage(performance.get('one_week'))}, "
             f"6 months {format_percentage(performance.get('six_months'))}"
         )
+
+        graph_path = plot_recent_history(best_history, best_symbol)
+        if graph_path:
+            lines.append("")
+            lines.append(f"![{best_symbol} last 30 days]({graph_path})")
+            lines.append("")
+
     return "\n".join(lines)
 
 
@@ -118,6 +134,39 @@ def build_markdown_header(date_str: str) -> str:
     return f"# StrattonOakbot daily report\n\n*Generated: {date_str}*\n\n"
 
 
+def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError:
+        return None
+
+    close_series = history["Close"].dropna()
+    if close_series.empty:
+        return None
+
+    subset = close_series.tail(days)
+    if subset.empty:
+        return None
+
+    graph_dir = Path("reports") / "graphs"
+    graph_dir.mkdir(parents=True, exist_ok=True)
+    safe_ticker = ticker.replace("/", "_").replace(":", "_")
+    image_name = f"{safe_ticker}_last_{len(subset)}d.png"
+    image_path = graph_dir / image_name
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.plot(subset.index, subset.values, marker="o", linewidth=1.5)
+    ax.set_title(f"{ticker} Close Price — Last {len(subset)} Days")
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Close price")
+    ax.grid(True, linestyle="--", alpha=0.5)
+    fig.tight_layout()
+    fig.savefig(image_path, dpi=150)
+    plt.close(fig)
+
+    return f"graphs/{image_name}"
+
+
 def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     history = fetch_stock_data(ticker, 180)
     metrics = fetch_stock_metrics(ticker)
@@ -129,15 +178,9 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     performance = summarize_performance(history)
     lines.append("### Performance")
     lines.append("")
-    lines.append(
-        f"- Today: {format_percentage(performance.get('today'))}"
-    )
-    lines.append(
-        f"- 1 week: {format_percentage(performance.get('one_week'))}"
-    )
-    lines.append(
-        f"- 6 months: {format_percentage(performance.get('six_months'))}"
-    )
+    lines.append(f"- Today: {format_percentage(performance.get('today'))}")
+    lines.append(f"- 1 week: {format_percentage(performance.get('one_week'))}")
+    lines.append(f"- 6 months: {format_percentage(performance.get('six_months'))}")
     lines.append("")
     lines.append(f"**Last close:** {format_currency(history['Close'].dropna().iloc[-1])}")
     lines.append("")
@@ -150,6 +193,14 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
         f"- 1-month history: {'available' if fetch_history(ticker, period='1mo') is not None else 'unavailable'}"
     )
     lines.append("")
+
+    graph_path = plot_recent_history(history, ticker)
+    if graph_path:
+        lines.append("### Recent price chart")
+        lines.append("")
+        lines.append(f"![{ticker} last 30 days]({graph_path})")
+        lines.append("")
+
     lines.append("### Metrics")
     lines.append("")
     lines.append(f"- P/E ratio: {metrics.get('pe_ratio') if metrics.get('pe_ratio') is not None else 'N/A'}")
