@@ -11,7 +11,15 @@ from fetchers.data_fetcher import (
     fetch_history,
     summarize_performance,
 )
-from news.news_fetcher import fetch_ticker_news, fetch_basic_ownership_info
+from news.news_fetcher import (
+    fetch_ticker_news,
+    fetch_basic_ownership_info,
+    fetch_company_snapshot,
+    fetch_insider_transactions,
+    fetch_analyst_recommendations,
+    fetch_earnings_calendar,
+)
+from news.news_miner import fetch_company_press_releases, fetch_article_text
 from llm.llm_client import generate_ai_forecast, is_llm_enabled, LLMUnavailableError
 
 
@@ -40,6 +48,20 @@ def format_number(value: float | None) -> str:
     if value is None:
         return "N/A"
     return f"{value:,.2f}"
+
+
+def _pick_value(record: dict, *keys: str):
+    if not record:
+        return None
+    for key in keys:
+        if record.get(key) is not None:
+            return record.get(key)
+    lowered = {str(k).lower(): v for k, v in record.items()}
+    for key in keys:
+        value = lowered.get(key.lower())
+        if value is not None:
+            return value
+    return None
 
 
 def _select_best_index_history(name: str, symbol: str):
@@ -229,6 +251,16 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
             lines.append(f"- [{title}]({link}) — {publisher}")
         lines.append("")
 
+    snapshot = fetch_company_snapshot(ticker)
+    lines.append("### Company snapshot")
+    lines.append("")
+    lines.append(f"- Sector: {snapshot.get('sector') or 'N/A'}")
+    lines.append(f"- Industry: {snapshot.get('industry') or 'N/A'}")
+    lines.append(f"- Website: {snapshot.get('website') or 'N/A'}")
+    lines.append(f"- Country: {snapshot.get('country') or 'N/A'}")
+    lines.append(f"- Summary: {snapshot.get('long_business_summary') or 'N/A'}")
+    lines.append("")
+
     ownership = fetch_basic_ownership_info(ticker)
     lines.append("### Ownership summary")
     lines.append("")
@@ -237,9 +269,51 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     lines.append(f"- Major holders: {ownership.get('major_holders') or 'N/A'}")
     lines.append("")
 
+    insider_transactions = fetch_insider_transactions(ticker, max_items=3)
+    if insider_transactions:
+        lines.append("### Insider activity")
+        lines.append("")
+        for tx in insider_transactions:
+            owner = _pick_value(tx, "Insider", "insider", "Name", "name") or "unknown"
+            transaction = _pick_value(tx, "Transaction", "transaction", "TransactionType", "transactionType") or "unknown"
+            shares = _pick_value(tx, "Shares", "shares", "SharesTraded", "sharesTraded") or "N/A"
+            value = _pick_value(tx, "Value", "value", "Cost", "cost") or "N/A"
+            lines.append(f"- {owner}: {transaction} ({shares} shares, {value})")
+        lines.append("")
+
+    analyst_recommendations = fetch_analyst_recommendations(ticker, max_items=3)
+    if analyst_recommendations:
+        lines.append("### Analyst notes")
+        lines.append("")
+        for rec in analyst_recommendations:
+            firm = _pick_value(rec, "Firm", "firm") or "unknown"
+            action = _pick_value(rec, "To Grade", "toGrade", "Action", "action") or "N/A"
+            target = _pick_value(rec, "Target Price", "targetPrice", "Price Target", "priceTarget") or "N/A"
+            lines.append(f"- {firm}: {action}; target {target}")
+        lines.append("")
+
+    earnings_calendar = fetch_earnings_calendar(ticker, max_items=3)
+    if earnings_calendar:
+        lines.append("### Earnings calendar")
+        lines.append("")
+        for item in earnings_calendar:
+            event = _pick_value(item, "Earnings Date", "earningsDate", "Date", "date") or "N/A"
+            lines.append(f"- {event}")
+        lines.append("")
+
     if include_forecast:
         try:
-            ai_text = generate_ai_forecast(ticker, metrics, performance, news, ownership)
+            # fetch press releases and their texts to provide prior context
+            press_releases = fetch_company_press_releases(ticker, max_items=3)
+            press_texts = []
+            for pr in press_releases:
+                link = pr.get('link')
+                if link:
+                    text = fetch_article_text(link)
+                    if text:
+                        press_texts.append(text)
+
+            ai_text = generate_ai_forecast(ticker, metrics, performance, news, ownership, prior_texts=press_texts)
             lines.append("### AI forecast")
             lines.append("")
             lines.append(ai_text)

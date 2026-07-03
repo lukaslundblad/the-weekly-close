@@ -22,8 +22,9 @@ def generate_ai_forecast(
     performance: dict[str, Any],
     news: list[dict[str, Any]],
     ownership: dict[str, Any],
+    prior_texts: list[str] | None = None,
 ) -> str:
-    prompt = _build_forecast_prompt(ticker, metrics, performance, news, ownership)
+    prompt = _build_forecast_prompt(ticker, metrics, performance, news, ownership, prior_texts=prior_texts)
     return _call_gemini(
         prompt,
         system_prompt="You are a helpful financial research assistant.",
@@ -106,6 +107,7 @@ def _build_forecast_prompt(
     performance: dict[str, Any],
     news: list[dict[str, Any]],
     ownership: dict[str, Any],
+    prior_texts: list[str] | None = None,
 ) -> str:
     lines = [
         f"Generate a short investment research-style summary for {ticker}.",
@@ -136,6 +138,16 @@ def _build_forecast_prompt(
             title = item.get("title") or "No title"
             publisher = item.get("publisher") or "unknown"
             lines.append(f"- {title} ({publisher})")
+
+    # Include prior texts (e.g. press releases or previous reports) if provided.
+    if prior_texts:
+        lines.append("")
+        lines.append("Prior reports / press releases (most relevant excerpts):")
+        for i, txt in enumerate(prior_texts[:3], 1):
+            # keep snippets short to avoid token overflow
+            snippet = (txt[:1500] + '...') if len(txt) > 1500 else txt
+            lines.append(f"--- Document {i} ---")
+            lines.append(snippet)
 
     lines.append("")
     lines.append("If data is missing, note it as unavailable.")
