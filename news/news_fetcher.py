@@ -2,8 +2,14 @@ from __future__ import annotations
 import yfinance as yf
 from typing import Any, Dict, List
 
-# Minimal news fetcher using yfinance and fallback to ticker.news when available.
-# For richer news (insider trades, fund flows) we will later add Finnhub/Avanza scraping.
+"""Minimal news fetcher utilities.
+
+Provides small helpers built on top of `yfinance` to retrieve recent news
+items, basic ownership info, company snapshots, insider transactions,
+analyst recommendations and earnings calendar entries. This is intentionally
+lightweight — richer data sources (Finnhub, Avanza) can be integrated later
+if needed.
+"""
 
 
 def _clean_value(value: Any) -> Any:
@@ -93,9 +99,45 @@ def fetch_basic_ownership_info(ticker_symbol: str) -> Dict[str, str]:
     except Exception:
         info = {}
 
-    # yfinance info may contain majorHolders or institutionalHoldings in some versions
+    # yfinance info may contain majorHolders or majorHoldersBreakdown in different shapes.
+    major_raw = info.get("majorHolders") or info.get("majorHoldersBreakdown") or info.get("majorHoldersRaw")
+
+    def _format_major(major):
+        if major is None:
+            return "N/A"
+        # Already a readable string
+        if isinstance(major, str):
+            return major if major.strip() else "N/A"
+        # List/tuple of tuples or strings
+        if isinstance(major, (list, tuple)):
+            parts = []
+            for item in major:
+                if isinstance(item, (list, tuple)):
+                    # e.g. ("Holder", "12.3%") or ("Holder", 0.123)
+                    try:
+                        name = str(item[0])
+                        pct = item[1]
+                        parts.append(f"{name} ({pct})")
+                    except Exception:
+                        parts.append(str(item))
+                else:
+                    parts.append(str(item))
+            return ", ".join(parts) if parts else "N/A"
+        # Dict: join key/value pairs
+        if isinstance(major, dict):
+            try:
+                parts = [f"{k}: {v}" for k, v in major.items()]
+                return ", ".join(parts) if parts else "N/A"
+            except Exception:
+                return str(major)
+
+        # Fallback to string conversion
+        return str(major)
+
+    major_holders = _format_major(major_raw)
+
     return {
-        "major_holders": info.get("majorHolders") or info.get("majorHoldersBreakdown") or "N/A",
+        "major_holders": major_holders,
         "institutional_percent": info.get("heldPercentInstitutions"),
         "insider_percent": info.get("heldPercentInsiders"),
     }

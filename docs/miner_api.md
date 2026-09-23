@@ -124,9 +124,11 @@ Detects if a URL points to a PDF using robust checks.
 
 ### `_is_financial_report(title)`
 
-Checks if a title contains Swedish financial report keywords.
+Checks if a title appears to be a financial report by searching for a mix of English
+and legacy Swedish keywords. Swedish tokens are retained for compatibility with
+older feeds and titles.
 
-**Keywords:** delårsrapport, bokslutskommuniké, årsredovisning, resultat, earnings, results, Q1–Q4, kvartalsrapport, årsbokslut.
+**Keywords (examples):** delårsrapport, bokslutskommuniké, årsredovisning, resultat, earnings, results, Q1–Q4, kvartalsrapport, årsbokslut.
 
 **Returns:** `bool`
 

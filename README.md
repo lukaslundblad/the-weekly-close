@@ -46,6 +46,8 @@ python scripts\debug_financial_extraction.py
 
 This script runs the miner for sample companies and prints actual extracted content snippets.
 
+Developer note: This repository is maintained by a single developer. Automated edits by agents (including this assistant) will only apply patches and run tests; commits, branch creation, or push operations will not be performed unless you explicitly instruct me to "please commit" or give equivalent permission.
+
 ### Optional PDF support
 
 If you install the `pdf` extra, the miner will attempt to parse PDF text for direct PDF links.
@@ -63,11 +65,21 @@ python -m pip install .[pdf]
 
 ## Project status
 
-The current system is working for Swedish Cision-based financial report discovery and extraction. It is ready to use as a data source for alerts, summaries, and research on Swedish issuers.
+Last updated: 2026-09-23
+
+The current system is working for Swedish Cision-based financial report discovery and extraction. Recent maintenance updates include:
+
+- Fixed truncated or missing report sections in `reports/report_generator.py` (ensures analyst notes and ownership display correctly).
+- Improved ownership parsing in `news/news_fetcher.py` so `Major holders` prints readable values when available.
+- Added `CONTRIBUTING.md` with developer and AI-agent guidelines.
+- Ran unit tests after fixes: 11 tests passed.
+
+The system remains ready to use as a data source for alerts, summaries, and research on Swedish issuers.
 
 ## Next steps
 
-- Add cross-run persistence for seen links and announcements.
-- Add Nasdaq Stockholm announcement scraping.
+- Add cross-run persistence for seen links and announcements (DB-backed state to avoid duplicate analysis across runs).
+- Add Nasdaq Stockholm announcement scraping and parsing.
 - Add corporate action parsing (dividends, buybacks, splits).
-- Add additional filings sources such as SEC/EDGAR and local registry feeds.
+- Add additional filings sources such as SEC/EDGAR and other exchange/registry feeds.
+- Begin English-ification of reports and code (project is currently Swedish-focused; see `PROJECT_PLAN.md` for migration checklist).

@@ -19,7 +19,7 @@ Each item returned by `fetch_company_press_releases(company_name, ticker=None, m
 
 ## Type field values
 
-- `FinancialReport` — detected by Swedish keywords (delårsrapport, bokslutskommuniké, resultat, Q1-Q4, earnings, results, etc.)
+- `FinancialReport` — detected by a mix of English and legacy Swedish keywords (examples: delårsrapport, bokslutskommuniké, resultat, Q1–Q4, earnings, results). Swedish tokens are kept for backward compatibility in title detection.
 - `News` — any other announcement type
 
 ## Content extraction

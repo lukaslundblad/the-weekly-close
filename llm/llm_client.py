@@ -52,8 +52,8 @@ def _call_gemini(prompt: str, *, system_prompt: str, max_tokens: int, temperatur
     if not is_llm_enabled():
         raise LLMUnavailableError("Google AI Studio API key not configured")
 
-    # Vi bakar in systeminstruktionen som en "user"-roll först i konversationen.
-    # Detta är 100% kompatibelt med alla Gemini-endpoints och modeller.
+    # We include the system instruction as a "user" role first in the conversation.
+    # This is fully compatible with all Gemini endpoints and models.
     payload = {
         "contents": [
             {
@@ -111,7 +111,7 @@ def _build_forecast_prompt(
 ) -> str:
     lines = [
         f"Generate a short investment research-style summary for {ticker}.",
-        "Use the facts below and write in Swedish.",
+        "Use the facts below and write in English.",
         "Include sections: Summary, Strengths, Risks, and Outlook.",
         "Write clearly and concisely. Do not provide investment advice.",
         "",

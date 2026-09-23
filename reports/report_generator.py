@@ -147,8 +147,8 @@ def build_stock_section(ticker: str, include_forecast: bool = False) -> str:
     if include_forecast:
         lines.append("AI forecast summary:")
         lines.append(
-            "- Denna sektion genererar en kort AI-driven prognos på hur aktien kan bete sig baserat "
-            "på senaste data. Den är inte en köp- eller säljrekommendation."
+            "- This section generates a short AI-driven forecast based on recent data. "
+            "It is not investment advice."
         )
 
     return "\n".join(lines)
@@ -264,9 +264,13 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     ownership = fetch_basic_ownership_info(ticker)
     lines.append("### Ownership summary")
     lines.append("")
-    lines.append(f"- Institutions: {ownership.get('institutional_percent') or 'N/A'}")
-    lines.append(f"- Insiders: {ownership.get('insider_percent') or 'N/A'}")
-    lines.append(f"- Major holders: {ownership.get('major_holders') or 'N/A'}")
+    # Explicitly format ownership fields to avoid empty sections
+    inst = ownership.get('institutional_percent')
+    ins = ownership.get('insider_percent')
+    major = ownership.get('major_holders')
+    lines.append(f"- Institutions: {inst if inst is not None else 'N/A'}")
+    lines.append(f"- Insiders: {ins if ins is not None else 'N/A'}")
+    lines.append(f"- Major holders: {major if major not in (None, '', []) else 'N/A'}")
     lines.append("")
 
     insider_transactions = fetch_insider_transactions(ticker, max_items=3)
@@ -282,15 +286,18 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
         lines.append("")
 
     analyst_recommendations = fetch_analyst_recommendations(ticker, max_items=3)
+    # Always include the analyst notes section; show placeholder when empty
+    lines.append("### Analyst notes")
+    lines.append("")
     if analyst_recommendations:
-        lines.append("### Analyst notes")
-        lines.append("")
         for rec in analyst_recommendations:
             firm = _pick_value(rec, "Firm", "firm") or "unknown"
             action = _pick_value(rec, "To Grade", "toGrade", "Action", "action") or "N/A"
             target = _pick_value(rec, "Target Price", "targetPrice", "Price Target", "priceTarget") or "N/A"
             lines.append(f"- {firm}: {action}; target {target}")
-        lines.append("")
+    else:
+        lines.append("- No analyst recommendations available.")
+    lines.append("")
 
     earnings_calendar = fetch_earnings_calendar(ticker, max_items=3)
     if earnings_calendar:
@@ -303,7 +310,7 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
 
     if include_forecast:
         try:
-            # fetch press releases and their texts to provide prior context
+            # Gather recent press releases to provide context for the LLM prompt
             press_releases = fetch_company_press_releases(ticker, max_items=3)
             press_texts = []
             for pr in press_releases:
@@ -313,7 +320,9 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
                     if text:
                         press_texts.append(text)
 
-            ai_text = generate_ai_forecast(ticker, metrics, performance, news, ownership, prior_texts=press_texts)
+            ai_text = generate_ai_forecast(
+                ticker, metrics, performance, news, ownership, prior_texts=press_texts
+            )
             lines.append("### AI forecast")
             lines.append("")
             lines.append(ai_text)

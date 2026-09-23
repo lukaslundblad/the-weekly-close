@@ -1,16 +1,18 @@
 """Cision RSS news miner
 
-Provides a small, dependency-free RSS fetcher + a simple strategy to try Cision search
-endpoints for a company name or ticker. Uses urllib and xml.etree.ElementTree only.
+Lightweight, dependency-free RSS fetcher with simple heuristics to search Cision
+endpoints for a company name or ticker. Uses only `urllib` and
+`xml.etree.ElementTree` so it can be used in environments with minimal deps.
 
-Functions:
-- fetch_rss(url, timeout=10)
-- fetch_company_press_releases(company_name, ticker=None, max_items=10, timeout=8)
+Exports:
+- `fetch_rss(url, timeout=10)`
+- `fetch_company_press_releases(company_name, ticker=None, max_items=10, timeout=8)`
 
 Notes:
-- Cision's exact search/rss endpoints vary; this module tries a few candidate URL patterns
-  and returns the first useful RSS result. If you have a known company-specific feed URL,
-  pass it directly to `fetch_rss`.
+- Cision's search and RSS endpoints change over time; this module tries a
+    small set of candidate URL patterns and returns the first usable RSS feed.
+    If you have a company-specific feed URL, pass it directly to
+    `fetch_rss` for best results.
 """
 from __future__ import annotations
 
@@ -128,31 +130,33 @@ def _dedupe_by_link_pubdate(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]
 
 
 def _is_financial_report(title: Optional[str]) -> bool:
-    """Detect if a Cision announcement title is a financial report.
-    
-    Looks for Swedish keywords like:
-    - Delårsrapport (interim report)
-    - Bokslutskommuniké (year-end report)
-    - Årsredovisning (annual report)
-    - Resultat (results, earnings)
-    - Q1, Q2, Q3, Q4 (quarterly indicators)
+    """Detect whether a Cision announcement title refers to a financial report.
+
+    Detect whether an announcement title refers to a financial report.
+
+    The detection looks for a mix of English and legacy Swedish keywords that
+    commonly appear in Swedish press release titles. Swedish tokens are kept
+    in the `keywords` list to preserve backward-compatible detection of older
+    titles produced in Swedish.
     """
     if not title:
         return False
     title_lower = title.lower()
     keywords = [
+        # Legacy Swedish keywords (kept intentionally for backward compatibility)
         'delårsrapport',
         'bokslutskommuniké',
         'årsredovisning',
         'resultat',
+        'kvartalsrapport',
+        'årsbokslut',
+        # English equivalents to improve detection coverage
         'earnings',
         'results',
         'q1',
         'q2',
         'q3',
         'q4',
-        'kvartalsrapport',
-        'årsbokslut',
     ]
     return any(kw in title_lower for kw in keywords)
 

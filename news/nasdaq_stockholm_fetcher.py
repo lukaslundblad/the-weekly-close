@@ -1,12 +1,13 @@
 """Nasdaq Stockholm announcements fetcher
 
-Fetches press releases, earnings, insider notices, and corporate actions
-from Nasdaq Stockholm's public data sources.
+Utilities to fetch press releases, earnings announcements, insider notices,
+and corporate actions for companies listed on Nasdaq Stockholm.
 
-Note: Uses public data only; no API key required.
+This module uses public web endpoints and simple HTTP requests; no API key is
+required. Results may vary if the upstream Nasdaq endpoints change.
 
-Functions:
-- fetch_company_announcements(company_name, isin=None, max_items=10, timeout=8)
+Public functions:
+- `fetch_company_announcements(company_name, isin=None, max_items=10, timeout=8)`
 """
 
 import urllib.request
@@ -19,7 +20,11 @@ _USER_AGENT = "StrattonOakbot/1.0 (+https://example.com)"
 
 
 def _parse_iso_date(text: Optional[str]) -> Optional[str]:
-    """Parse ISO 8601 date string or Swedish date format to ISO."""
+    """Parse an ISO 8601 date string or a common Swedish date format to ISO.
+
+    Tries strict ISO parsing first, then a simple YYYY-MM-DD fallback. Returns
+    the original string when parsing fails.
+    """
     if not text:
         return None
     text = text.strip()
@@ -85,17 +90,11 @@ def fetch_company_announcements(
     max_items: int = 10,
     timeout: int = 8
 ) -> List[Dict[str, Any]]:
-    """Fetch announcements for a company from Nasdaq Stockholm.
-    
-    Attempts to retrieve recent announcements (press releases, earnings, 
-    insider notices, corporate actions, etc).
-    
-    Returns list of dicts with keys:
-    - 'title': announcement title
-    - 'link': URL to full announcement
-    - 'pubDate': ISO 8601 date string
-    - 'description': short summary
-    - 'type': announcement category (Earnings, Insider, CorporateAction, Press, News)
+    """Fetch recent announcements for a company from Nasdaq's public endpoints.
+
+    The function attempts to retrieve press releases, earnings, insider
+    notices and corporate actions. Returned items are dictionaries with keys
+    `title`, `link`, `pubDate`, `description`, and `type` (category).
     """
     if not company_name and not isin:
         return []
@@ -112,7 +111,11 @@ def fetch_company_announcements(
 
 
 def _fetch_by_isin(isin: str, max_items: int = 10, timeout: int = 8) -> List[Dict[str, Any]]:
-    """Fetch announcements using ISIN code."""
+    """Fetch announcements using an ISIN code (placeholder).
+
+    This is a stub kept for future improvement. Currently Nasdaq endpoints for
+    ISIN-based retrieval are not implemented here.
+    """
     return []  # Placeholder
 
 
@@ -168,19 +171,26 @@ def _parse_announcements_html(content: str, max_items: int = 10) -> List[Dict[st
 
 
 def _classify_announcement(title: str) -> str:
-    """Classify announcement by type based on title keywords."""
+    """Classify announcement by type using keyword matching.
+
+    English terms are the primary detection tokens; Swedish synonyms are
+    preserved for backward compatibility with older press releases.
+    """
     title_lower = title.lower()
-    
-    if any(kw in title_lower for kw in ['earnings', 'results', 'result', 'rapport', 'q1', 'q2', 'q3', 'q4']):
+    EARNINGS_KEYWORDS = ['earnings', 'results', 'result', 'rapport', 'q1', 'q2', 'q3', 'q4']
+    INSIDER_KEYWORDS = ['insider', 'trading', 'buy', 'sell', 'köp', 'försälj']
+    CORPACTION_KEYWORDS = ['dividend', 'dividends', 'utdelning', 'utdelningar', 'buyback', 'share buyback', 'återköp', 'split']
+    PRESS_KEYWORDS = ['press', 'release', 'pressmeddelande', 'pm']
+
+    if any(kw in title_lower for kw in EARNINGS_KEYWORDS):
         return 'Earnings'
-    elif any(kw in title_lower for kw in ['insider', 'trading', 'köp', 'försälj']):
+    if any(kw in title_lower for kw in INSIDER_KEYWORDS):
         return 'Insider'
-    elif any(kw in title_lower for kw in ['dividend', 'utdelning', 'utdelningar', 'buyback', 'återköp', 'split']):
+    if any(kw in title_lower for kw in CORPACTION_KEYWORDS):
         return 'CorporateAction'
-    elif any(kw in title_lower for kw in ['press', 'release', 'pressmeddelande', 'pm']):
+    if any(kw in title_lower for kw in PRESS_KEYWORDS):
         return 'Press'
-    else:
-        return 'News'
+    return 'News'
 
 
 def _dedupe_announcements(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
