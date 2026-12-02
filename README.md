@@ -1,6 +1,6 @@
 # StrattonOakbot
 
-A daily AI-assisted stock report for a personal watchlist, with a focus on Swedish equities.
+A market briefing for a personal watchlist, with a focus on Swedish equities.
 
 StrattonOakbot collects price data, key metrics, news, ownership information and company press releases for the stocks you follow, then writes a Markdown report with charts and an optional AI-generated outlook. You can also ask follow-up questions about the report.
 
@@ -76,11 +76,12 @@ GitHub Actions runs the suite on pushes and pull requests to `main`.
 
 ## Roadmap
 
-See [PROJECT_PLAN.md](PROJECT_PLAN.md). Highlights:
+See [docs/STATUS.md](docs/STATUS.md). Highlights:
 
-- Remember which news has already been seen across runs, so each report only covers what is new.
-- Nasdaq Stockholm announcements and corporate actions (dividends, buybacks, splits).
-- Deeper first-time analysis when a stock is added to the watchlist.
+- A weekly briefing, published as a web page and emailed every Sunday morning.
+- A world-markets overview at the top, with large moves flagged.
+- "What changed since last time": each report covers only news not seen before.
+- Add stocks by company name instead of exact ticker symbols.
 
 ## License
 

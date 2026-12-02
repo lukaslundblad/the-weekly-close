@@ -1,7 +1,7 @@
 [project]
 name = "strattonoakbot"
 version = "0.1.0"
-description = "Daily AI-assisted stock report for a personal watchlist, with a focus on Swedish equities."
+description = "Market briefing for a personal watchlist, with a focus on Swedish equities."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
