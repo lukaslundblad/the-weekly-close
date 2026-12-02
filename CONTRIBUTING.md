@@ -1,4 +1,4 @@
-# Contributing to StrattonOakbot
+# Contributing to The Weekly Close
 
 This is a single-maintainer personal project. These are the conventions it follows.
 

@@ -5,10 +5,10 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from strattonoakbot.llm.client import LLMUnavailableError, answer_question, is_llm_enabled
-from strattonoakbot.paths import DB_PATH, OUTPUT_DIR
-from strattonoakbot.report.builder import generate_daily_report
-from strattonoakbot.storage import add_ticker, initialize_database, list_tickers, remove_ticker
+from weekly_close.llm.client import LLMUnavailableError, answer_question, is_llm_enabled
+from weekly_close.paths import DB_PATH, OUTPUT_DIR
+from weekly_close.report.builder import generate_daily_report
+from weekly_close.storage import add_ticker, initialize_database, list_tickers, remove_ticker
 
 
 def find_latest_report(reports_dir: Path = OUTPUT_DIR) -> Path | None:
@@ -19,7 +19,7 @@ def find_latest_report(reports_dir: Path = OUTPUT_DIR) -> Path | None:
 
 def prompt_menu() -> str:
     return (
-        "\nStrattonOakbot main menu:\n"
+        "\nThe Weekly Close menu:\n"
         "1) List watchlist\n"
         "2) Add ticker\n"
         "3) Remove ticker\n"
@@ -133,8 +133,8 @@ def main() -> None:
 
 
 def run() -> None:
-    """Entry point for the `strattonoakbot` command."""
-    print("StrattonOakbot is awake. Welcome back.")
+    """Entry point for the `weekly-close` command."""
+    print("The Weekly Close. Welcome back.")
     try:
         main()
     except (KeyboardInterrupt, EOFError):

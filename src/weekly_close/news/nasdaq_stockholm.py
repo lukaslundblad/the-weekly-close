@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 import re
 from datetime import datetime
 
-_USER_AGENT = "StrattonOakbot/1.0 (+https://example.com)"
+_USER_AGENT = "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-close)"
 
 
 def _parse_iso_date(text: Optional[str]) -> Optional[str]:

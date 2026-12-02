@@ -44,7 +44,7 @@ def fetch_rss(url: str, timeout: int = 10) -> List[Dict[str, Any]]:
     """Fetch and parse RSS/Atom from `url`. Returns list of items with keys:
     `title`, `link`, `pubDate`, `description`.
     """
-    headers = {"User-Agent": "StrattonOakbot/1.0 (+https://example.com)"}
+    headers = {"User-Agent": "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-close)"}
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -248,7 +248,7 @@ def _is_pdf_url(url: Optional[str]) -> bool:
     if u.endswith('.pdf'):
         return True
 
-    headers = {"User-Agent": "StrattonOakbot/1.0 (+https://example.com)"}
+    headers = {"User-Agent": "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-close)"}
 
     # 2) Try a HEAD request to read Content-Type without downloading the body.
     try:
@@ -292,7 +292,7 @@ def fetch_article_text(url: str, timeout: int = 8, max_chars: int = 3000) -> Opt
     """
     if not url:
         return None
-    headers = {"User-Agent": "StrattonOakbot/1.0 (+https://example.com)"}
+    headers = {"User-Agent": "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-close)"}
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -349,7 +349,7 @@ def fetch_pdf_text(url: str, timeout: int = 20, max_chars: int = 5000) -> Option
 
     Returns None if extraction fails or pdfminer is not installed.
     """
-    headers = {"User-Agent": "StrattonOakbot/1.0 (+https://example.com)"}
+    headers = {"User-Agent": "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-close)"}
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:

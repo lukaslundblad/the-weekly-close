@@ -1,8 +1,8 @@
-# StrattonOakbot
+# The Weekly Close
 
 A market briefing for a personal watchlist, with a focus on Swedish equities.
 
-StrattonOakbot collects price data, key metrics, news, ownership information and company press releases for the stocks you follow, then writes a Markdown report with charts and an optional AI-generated outlook. You can also ask follow-up questions about the report.
+The Weekly Close collects price data, key metrics, news, ownership information and company press releases for the stocks you follow, then writes a Markdown report with charts and an optional AI-generated outlook. You can also ask follow-up questions about the report.
 
 > Personal project. Not investment advice.
 
@@ -20,10 +20,10 @@ StrattonOakbot collects price data, key metrics, news, ownership information and
 Requires Python 3.14+.
 
 ```powershell
-git clone <repo-url>
-cd StrattonOakbot
+git clone https://github.com/lukaslundblad/the-weekly-close.git
+cd the-weekly-close
 uv sync                      # or: python -m pip install .
-uv run strattonoakbot        # or, after pip install: strattonoakbot
+uv run weekly-close          # or, after pip install: weekly-close
 ```
 
 The interactive menu lets you add or remove tickers (Yahoo Finance symbols, e.g. `VOLV-B.ST`), generate the daily report, and ask questions. Reports are written to `output/` as Markdown with charts in `output/graphs/`.
@@ -52,11 +52,11 @@ uv sync --extra pdf          # or: python -m pip install .[pdf]
 
 ## Project structure
 
-All code lives in the `strattonoakbot` package under `src/`:
+All code lives in the `weekly_close` package under `src/`:
 
-| Path (in `src/strattonoakbot/`) | Purpose |
+| Path (in `src/weekly_close/`) | Purpose |
 |------|---------|
-| `cli.py` | Interactive menu (`strattonoakbot` command) |
+| `cli.py` | Interactive menu (`weekly-close` command) |
 | `market_data.py` | Price history, metrics and performance (yfinance) |
 | `company_data.py` | Company profile, ownership, insider, analyst and earnings data (yfinance) |
 | `news/cision.py` | Cision RSS press release discovery, classification and text extraction |

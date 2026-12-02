@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from strattonoakbot.paths import DB_PATH
+from weekly_close.paths import DB_PATH
 
 DB_SCHEMA = """
 CREATE TABLE IF NOT EXISTS watchlist (

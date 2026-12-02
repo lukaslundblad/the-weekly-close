@@ -4,7 +4,8 @@ Product and technical decisions, newest first, with the reasoning behind them.
 
 | Date | Decision | Why |
 |------|----------|-----|
-| 2026-12-02 | Code lives in one package, `src/strattonoakbot`; generated files go to `output/` | Generic top-level packages (`db`, `news`, `reports`) collide with other installed packages, and generated reports don't belong in the code tree |
+| 2026-12-02 | The project is named **The Weekly Close** (repository `the-weekly-close`, package `weekly_close`, command `weekly-close`) | The name says what it is: a calm summary of the week's close, read like a weekly publication |
+| 2026-12-02 | Code lives in one package, `src/weekly_close`; generated files go to `output/` | Generic top-level packages (`db`, `news`, `reports`) collide with other installed packages, and generated reports don't belong in the code tree |
 | 2026-12-02 | The report becomes a desktop-first HTML page in a newspaper-style layout | Markdown can't do columns, colour or compact cards; the report is read on a computer. Phone layout is later |
 | 2026-12-02 | The report gives takeaways and things to watch, never buy/sell/hold calls | An automated summary shouldn't present itself as investment advice |
 | 2026-12-02 | Weekly cadence, ready Sunday ~07:30 Stockholm time, delivered as a GitHub Pages page and an email | Markets are closed at the weekend, so a Sunday report covers the full week and nothing changes before Monday's open |

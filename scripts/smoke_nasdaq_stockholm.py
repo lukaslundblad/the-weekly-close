@@ -1,7 +1,7 @@
 """Smoke check: Nasdaq Stockholm announcements fetcher (live network; work in progress)."""
 import json
 
-from strattonoakbot.news.nasdaq_stockholm import fetch_company_announcements, search_isins_by_name
+from weekly_close.news.nasdaq_stockholm import fetch_company_announcements, search_isins_by_name
 
 # Test targets
 targets = [

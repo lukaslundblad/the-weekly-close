@@ -1,5 +1,5 @@
 [project]
-name = "strattonoakbot"
+name = "weekly-close"
 version = "0.1.0"
 description = "Market briefing for a personal watchlist, with a focus on Swedish equities."
 readme = "README.md"
@@ -17,7 +17,7 @@ pdf = [
 ]
 
 [project.scripts]
-strattonoakbot = "strattonoakbot.cli:run"
+weekly-close = "weekly_close.cli:run"
 
 [build-system]
 requires = ["setuptools>=77.0", "wheel"]
