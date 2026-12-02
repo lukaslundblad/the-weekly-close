@@ -8,7 +8,7 @@ Each item is one branch and one pull request. Released changes are listed in the
 
 ## Now
 
-- Prepare the first public release, **v0.1.0**: documentation cleanup and repository setup.
+- **v0.1.0** released on 2026-12-02 (on-demand Markdown report). Next up: item 1 below.
 
 ## Next
 
