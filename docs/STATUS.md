@@ -18,7 +18,7 @@
 | 3 | `feat/watchlist-file-search` | Watchlist in a file; add a stock by company name instead of exact ticker |
 | 4 | `feat/world-status` | World/macro section at the top; big overnight moves flagged |
 | 5 | `feat/html-report` | Clean HTML report with TL;DR and takeaways at the top |
-| 6 | `feat/seen-news-state` | "What changed since last report": remember already-covered news |
+| 6 | `feat/seen-news-state` | Memory of previous reports so each report focuses on what's new and doesn't repeat itself. Must also work for the scheduled cloud run (e.g. a small history file kept in the repo), not only the local `bot_data.db` |
 | 7 | `feat/weekly-publish` | Sunday ~07:30 scheduled run, published to GitHub Pages |
 | 8 | `feat/email-delivery` | Email the report (Gmail SMTP, free) |
 
