@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 from db.database import initialize_database
 from llm.llm_client import answer_question, is_llm_enabled, LLMUnavailableError
@@ -7,6 +8,13 @@ from helpers.watchlist import add_ticker, list_tickers, remove_ticker
 
 
 DB_PATH = "bot_data.db"
+REPORTS_DIR = Path("reports")
+
+
+def find_latest_report(reports_dir: Path = REPORTS_DIR) -> Path | None:
+    """Most recently written report file, if any."""
+    reports = sorted(reports_dir.glob("daily_report_*.md"), key=lambda p: p.stat().st_mtime)
+    return reports[-1] if reports else None
 
 
 def prompt_menu() -> str:
@@ -71,11 +79,18 @@ def interactive_ask_question(connection: sqlite3.Connection) -> None:
         print("No question entered.")
         return
 
-    include_forecast_input = input("Generate report context without AI forecast? (Y/n): ").strip().lower()
-    include_forecast = include_forecast_input != "n"
+    report_path = find_latest_report()
+    if report_path is not None:
+        created = datetime.fromtimestamp(report_path.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+        reuse = input(f"Use the latest report ({created})? (Y/n): ").strip().lower()
+        if reuse == "n":
+            report_path = None
 
-    print("Building report context... this may take a moment.")
-    report_path = generate_daily_report(connection, tickers, include_forecast=include_forecast)
+    if report_path is None:
+        include_forecast = input("Include the AI forecast in the new report? (y/N): ").strip().lower() == "y"
+        print("Building report context... this may take a moment.")
+        report_path = generate_daily_report(connection, tickers, include_forecast=include_forecast)
+
     try:
         report_text = Path(report_path).read_text(encoding="utf-8")
     except Exception as exc:

@@ -55,16 +55,82 @@ def format_percentage(value: float | None) -> str:
     return f"{percent:.2f}%"
 
 
-def format_currency(value: float | None) -> str:
+def format_fraction(value: float | None, signed: bool = False) -> str:
+    """Format a value that is known to be a fraction (0.02 == 2%)."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    return f"{v * 100:+.2f}%" if signed else f"{v * 100:.2f}%"
+
+
+def format_currency(value: float | None, currency: str | None = None) -> str:
     if value is None:
         return "N/A"
-    return f"${value:,.2f}"
+    amount = f"{value:,.2f}"
+    return f"{amount} {currency}" if currency else amount
 
 
 def format_number(value: float | None) -> str:
     if value is None:
         return "N/A"
     return f"{value:,.2f}"
+
+
+def format_compact(value: float | None, unit: str | None = None) -> str:
+    """Format large numbers readably: 31.8B, 620.4K."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    for threshold, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if abs(v) >= threshold:
+            text = f"{v / threshold:.1f}{suffix}"
+            break
+    else:
+        text = f"{v:.0f}"
+    return f"{text} {unit}" if unit else text
+
+
+def format_ratio(value: float | None) -> str:
+    try:
+        return f"{float(value):.2f}"
+    except (TypeError, ValueError):
+        return "N/A"
+
+
+def _short_summary(text: str | None, max_chars: int = 240) -> str | None:
+    """First sentence of a company description, capped in length."""
+    if not text:
+        return None
+    first = re.split(r"(?<=[.!?])\s+", text.strip(), maxsplit=1)[0]
+    return first if len(first) <= max_chars else first[: max_chars - 3].rstrip() + "..."
+
+
+def summarize_analyst_ratings(records: list[dict]) -> str | None:
+    """Summarise yfinance's buy/hold/sell counts (latest period) into one line."""
+    for record in records or []:
+        if "strongBuy" not in record and "buy" not in record:
+            continue
+        if str(record.get("period", "0m")) != "0m":
+            continue
+        buy = int(record.get("strongBuy") or 0) + int(record.get("buy") or 0)
+        hold = int(record.get("hold") or 0)
+        sell = int(record.get("sell") or 0) + int(record.get("strongSell") or 0)
+        total = buy + hold + sell
+        if total == 0:
+            return None
+        return f"{buy} buy · {hold} hold · {sell} sell ({total} analysts)"
+    return None
+
+
+INDEX_LABELS = {"swedish": "Sweden", "us": "United States"}
+INDEX_SYMBOL_NAMES = {
+    "^OMX": "OMXS30",
+    "^OMXS30": "OMXS30",
+    "^OMXSPI": "OMXSPI",
+    "^GSPC": "S&P 500",
+}
 
 
 def _pick_value(record: dict, *keys: str):
@@ -106,15 +172,17 @@ def build_index_summary() -> str:
     lines = []
     for name, symbol in INDEX_SYMBOLS.items():
         best_symbol, best_history = _select_best_index_history(name, symbol)
+        label = INDEX_LABELS.get(name, name.title())
         if best_history is None:
-            lines.append(f"- {name.title()} ({symbol}): data unavailable")
+            lines.append(f"- {label} ({INDEX_SYMBOL_NAMES.get(symbol, symbol)}): data unavailable")
             continue
 
         performance = summarize_performance(best_history)
         lines.append(
-            f"- {name.title()} ({best_symbol}): today {format_percentage(performance.get('today'))}, "
-            f"1 week {format_percentage(performance.get('one_week'))}, "
-            f"6 months {format_percentage(performance.get('six_months'))}"
+            f"- {label} ({INDEX_SYMBOL_NAMES.get(best_symbol, best_symbol)}): "
+            f"today {format_fraction(performance.get('today'), signed=True)}, "
+            f"1 week {format_fraction(performance.get('one_week'), signed=True)}, "
+            f"6 months {format_fraction(performance.get('six_months'), signed=True)}"
         )
 
         graph_path = plot_recent_history(best_history, best_symbol)
@@ -195,12 +263,17 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     image_name = f"{safe_ticker}_last_{len(subset)}d.png"
     image_path = graph_dir / image_name
 
-    fig, ax = plt.subplots(figsize=(10, 5))
-    ax.plot(subset.index, subset.values, marker="o", linewidth=1.5)
-    ax.set_title(f"{ticker} Close Price — Last {len(subset)} Days")
-    ax.set_xlabel("Date")
-    ax.set_ylabel("Close price")
-    ax.grid(True, linestyle="--", alpha=0.5)
+    # Compact chart, coloured by direction over the period.
+    color = "#1a7f37" if subset.iloc[-1] >= subset.iloc[0] else "#cf222e"
+    fig, ax = plt.subplots(figsize=(6, 2.2))
+    ax.plot(subset.index, subset.values, color=color, linewidth=1.8)
+    ax.fill_between(subset.index, subset.values, subset.min(), color=color, alpha=0.08)
+    ax.set_title(f"{ticker} · last {len(subset)} trading days", fontsize=9, loc="left")
+    ax.tick_params(labelsize=7)
+    ax.grid(True, axis="y", linestyle="--", alpha=0.4)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.autofmt_xdate()
     fig.tight_layout()
     fig.savefig(image_path, dpi=150)
     plt.close(fig)
@@ -216,23 +289,15 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     if history is None:
         return f"## {ticker}\n\nUnable to fetch price history."
 
+    currency = metrics.get("currency")
     performance = summarize_performance(history)
     lines.append("### Performance")
     lines.append("")
-    lines.append(f"- Today: {format_percentage(performance.get('today'))}")
-    lines.append(f"- 1 week: {format_percentage(performance.get('one_week'))}")
-    lines.append(f"- 6 months: {format_percentage(performance.get('six_months'))}")
+    lines.append(f"- Today: {format_fraction(performance.get('today'), signed=True)}")
+    lines.append(f"- 1 week: {format_fraction(performance.get('one_week'), signed=True)}")
+    lines.append(f"- 6 months: {format_fraction(performance.get('six_months'), signed=True)}")
     lines.append("")
-    lines.append(f"**Last close:** {format_currency(history['Close'].dropna().iloc[-1])}")
-    lines.append("")
-    lines.append("### Data availability")
-    lines.append("")
-    lines.append(
-        f"- 5-year history: {'available' if fetch_history(ticker, period='5y') is not None else 'unavailable'}"
-    )
-    lines.append(
-        f"- 1-month history: {'available' if fetch_history(ticker, period='1mo') is not None else 'unavailable'}"
-    )
+    lines.append(f"**Last close:** {format_currency(history['Close'].dropna().iloc[-1], currency)}")
     lines.append("")
 
     graph_path = plot_recent_history(history, ticker)
@@ -244,17 +309,18 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
 
     lines.append("### Metrics")
     lines.append("")
-    lines.append(f"- P/E ratio: {metrics.get('pe_ratio') if metrics.get('pe_ratio') is not None else 'N/A'}")
-    lines.append(f"- Forward P/E: {metrics.get('forward_pe') if metrics.get('forward_pe') is not None else 'N/A'}")
-    lines.append(f"- PEG ratio: {metrics.get('peg_ratio') if metrics.get('peg_ratio') is not None else 'N/A'}")
-    lines.append(f"- EPS: {format_currency(metrics.get('eps'))}")
+    lines.append(f"- P/E ratio: {format_ratio(metrics.get('pe_ratio'))}")
+    lines.append(f"- Forward P/E: {format_ratio(metrics.get('forward_pe'))}")
+    lines.append(f"- PEG ratio: {format_ratio(metrics.get('peg_ratio'))}")
+    lines.append(f"- EPS: {format_currency(metrics.get('eps'), currency)}")
     lines.append(f"- Dividend yield: {format_percentage(metrics.get('dividend_yield'))}")
-    lines.append(f"- Market cap: {format_number(metrics.get('market_cap'))}")
-    lines.append(f"- Beta: {format_number(metrics.get('beta'))}")
+    lines.append(f"- Market cap: {format_compact(metrics.get('market_cap'), currency)}")
+    lines.append(f"- Beta: {format_ratio(metrics.get('beta'))}")
     lines.append(
-        f"- 52w low/high: {format_currency(metrics.get('fifty_two_week_low'))} / {format_currency(metrics.get('fifty_two_week_high'))}"
+        f"- 52-week range: {format_currency(metrics.get('fifty_two_week_low'))}"
+        f" – {format_currency(metrics.get('fifty_two_week_high'), currency)}"
     )
-    lines.append(f"- Average volume: {format_number(metrics.get('average_volume'))}")
+    lines.append(f"- Average volume: {format_compact(metrics.get('average_volume'))} shares/day")
     lines.append("")
 
     news = fetch_ticker_news(ticker, max_items=3)
@@ -269,26 +335,33 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
         lines.append("")
 
     snapshot = fetch_company_snapshot(ticker)
-    lines.append("### Company snapshot")
-    lines.append("")
-    lines.append(f"- Sector: {snapshot.get('sector') or 'N/A'}")
-    lines.append(f"- Industry: {snapshot.get('industry') or 'N/A'}")
-    lines.append(f"- Website: {snapshot.get('website') or 'N/A'}")
-    lines.append(f"- Country: {snapshot.get('country') or 'N/A'}")
-    lines.append(f"- Summary: {snapshot.get('long_business_summary') or 'N/A'}")
-    lines.append("")
+    facts = [snapshot.get(key) for key in ("sector", "industry", "country", "website")]
+    facts = [str(fact) for fact in facts if fact]
+    summary = _short_summary(snapshot.get("long_business_summary"))
+    if facts or summary:
+        lines.append("### Company")
+        lines.append("")
+        if facts:
+            lines.append(" · ".join(facts))
+            lines.append("")
+        if summary:
+            lines.append(summary)
+            lines.append("")
 
     ownership = fetch_basic_ownership_info(ticker)
-    lines.append("### Ownership summary")
-    lines.append("")
-    # Explicitly format ownership fields to avoid empty sections
-    inst = ownership.get('institutional_percent')
-    ins = ownership.get('insider_percent')
-    major = ownership.get('major_holders')
-    lines.append(f"- Institutions: {inst if inst is not None else 'N/A'}")
-    lines.append(f"- Insiders: {ins if ins is not None else 'N/A'}")
-    lines.append(f"- Major holders: {major if major not in (None, '', []) else 'N/A'}")
-    lines.append("")
+    inst = ownership.get("institutional_percent")
+    ins = ownership.get("insider_percent")
+    major = ownership.get("major_holders")
+    if major in ("", [], "N/A"):
+        major = None
+    if inst is not None or ins is not None or major is not None:
+        lines.append("### Ownership")
+        lines.append("")
+        lines.append(f"- Institutions: {format_fraction(inst)}")
+        lines.append(f"- Insiders: {format_fraction(ins)}")
+        if major is not None:
+            lines.append(f"- Major holders: {major}")
+        lines.append("")
 
     insider_transactions = fetch_insider_transactions(ticker, max_items=3)
     if insider_transactions:
@@ -302,19 +375,13 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
             lines.append(f"- {owner}: {transaction} ({shares} shares, {value})")
         lines.append("")
 
-    analyst_recommendations = fetch_analyst_recommendations(ticker, max_items=3)
-    # Always include the analyst notes section; show placeholder when empty
-    lines.append("### Analyst notes")
-    lines.append("")
-    if analyst_recommendations:
-        for rec in analyst_recommendations:
-            firm = _pick_value(rec, "Firm", "firm") or "unknown"
-            action = _pick_value(rec, "To Grade", "toGrade", "Action", "action") or "N/A"
-            target = _pick_value(rec, "Target Price", "targetPrice", "Price Target", "priceTarget") or "N/A"
-            lines.append(f"- {firm}: {action}; target {target}")
-    else:
-        lines.append("- No analyst recommendations available.")
-    lines.append("")
+    # yfinance returns buy/hold/sell counts per period, not per-firm notes.
+    ratings = summarize_analyst_ratings(fetch_analyst_recommendations(ticker, max_items=3))
+    if ratings:
+        lines.append("### Analyst ratings")
+        lines.append("")
+        lines.append(f"- {ratings}")
+        lines.append("")
 
     earnings_calendar = fetch_earnings_calendar(ticker, max_items=3)
     if earnings_calendar:
@@ -408,7 +475,7 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
     report_lines.append("")
     report_lines.append(build_index_summary())
     report_lines.append("")
-    report_lines.append("## Portfolio summary")
+    report_lines.append("## Watchlist")
     report_lines.append("")
 
     if not tickers:
