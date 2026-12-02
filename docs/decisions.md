@@ -1,0 +1,15 @@
+# Decisions
+
+Product and technical decisions, newest first, with the reasoning behind them.
+
+| Date | Decision | Why |
+|------|----------|-----|
+| 2026-12-02 | Code lives in one package, `src/strattonoakbot`; generated files go to `output/` | Generic top-level packages (`db`, `news`, `reports`) collide with other installed packages, and generated reports don't belong in the code tree |
+| 2026-12-02 | The report becomes a desktop-first HTML page in a newspaper-style layout | Markdown can't do columns, colour or compact cards; the report is read on a computer. Phone layout is later |
+| 2026-12-02 | The report gives takeaways and things to watch, never buy/sell/hold calls | An automated summary shouldn't present itself as investment advice |
+| 2026-12-02 | Weekly cadence, ready Sunday ~07:30 Stockholm time, delivered as a GitHub Pages page and an email | Markets are closed at the weekend, so a Sunday report covers the full week and nothing changes before Monday's open |
+| 2026-12-02 | The watchlist may live in the public repository | The scheduled run needs it; revisit if it should become private |
+| 2026-12-02 | The LLM provider is a setting; Gemini's free tier is the default and a deterministic rule-based summary is the fallback | The project must be free to run; free tiers are unreliable at peak times, so the report must still complete without the LLM |
+| 2026-12-02 | English only for code, comments, docs and reports | One language for all readers; Swedish appears only in keyword lists that match Swedish source text |
+| 2026-12-02 | `main` changes only through pull requests with passing CI | Keeps `main` releasable and the history reviewable |
+| 2026-12-02 | Everything must be free to run | A personal project should not have running costs: free APIs, free tiers, GitHub Actions and Pages |

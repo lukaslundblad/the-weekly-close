@@ -66,9 +66,7 @@ All code lives in the `strattonoakbot` package under `src/`:
 | `storage.py` | SQLite storage for the watchlist and saved reports |
 | `paths.py` | Where the database and generated output live |
 
-Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/`.
-| `tests/` | Unit tests |
-| `docs/` | Data schema and miner API notes |
+Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md)).
 
 ## Tests
 
@@ -80,7 +78,7 @@ GitHub Actions runs the suite and builds the package on every pull request and o
 
 ## Roadmap
 
-See [docs/STATUS.md](docs/STATUS.md). Highlights:
+See [docs/roadmap.md](docs/roadmap.md) for the plan and [CHANGELOG.md](CHANGELOG.md) for released changes. Highlights:
 
 - A weekly briefing, published as a web page and emailed every Sunday morning.
 - A world-markets overview at the top, with large moves flagged.
