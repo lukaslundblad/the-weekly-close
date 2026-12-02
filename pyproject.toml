@@ -1,21 +1,23 @@
 [project]
 name = "strattonoakbot"
 version = "0.1.0"
-description = "Add your description here"
+description = "Market briefing for a personal watchlist, with a focus on Swedish equities."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = [
     "yfinance>=1.4.1",
     "matplotlib>=3.8.0",
 ]
 
-[tool.extra-deps]
+[project.optional-dependencies]
 pdf = [
     "pdfminer.six>=20221105"
 ]
 
 [build-system]
-requires = ["setuptools>=65.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project.scripts]
@@ -23,4 +25,3 @@ test = "scripts.run_tests:main"
 
 [tool.setuptools]
 packages = ["db", "fetchers", "helpers", "news", "reports", "scripts", "llm"]
-

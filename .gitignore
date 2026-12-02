@@ -4,17 +4,22 @@ __pycache__/
 build/
 dist/
 wheels/
-*.egg-info
+*.egg-info/
 
 # Virtual environments
 .venv
+
+# Local data (watchlist + saved reports)
+bot_data.db
 
 # Generated report files
 reports/*.md
 reports/graphs/
 reports/llm_last_error.txt
 
-dist/
-build/
-*.egg-info/
-__pycache__/
+# Local scratch / diagnostic scripts
+.tmp_*.py
+
+# Local editor/agent state
+.claude/worktrees/
+.claude/settings.local.json
