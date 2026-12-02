@@ -1,87 +1,39 @@
 # Contributing to StrattonOakbot
 
-Thank you for improving StrattonOakbot. This document covers contribution workflow, coding standards, testing, and special guidelines for AI agents or automated tools that edit the repository.
+This is a single-maintainer personal project. These are the conventions it follows.
 
-## Quick start
-
-- Run unit tests from the project root (Windows PowerShell example):
+## Setup and tests
 
 ```powershell
-cd StrattonOakbot
-uv run python scripts/run_tests.py
+uv sync                                         # add --extra pdf for PDF extraction
+uv run python -m unittest discover -s tests
 ```
 
-- Install optional PDF support:
+Tests use the standard library `unittest`, must pass without an API key, and must not depend on live network responses. Scripts in `scripts/` are manual smoke checks that call real services.
 
-```powershell
-python -m pip install .[pdf]
-```
+## Language
 
-## Branching & commits
+English only: code, identifiers, comments, docs, reports and commit messages. The one exception is keyword lists used to match Swedish source text (e.g. Swedish press-release titles), which live in clearly named constants.
 
-This project is currently maintained by a single developer. By default we do not require pull requests for small changes — work is committed directly on a short-lived feature branch and merged into `main` when ready. For collaborative work or when more reviewers are involved, use a standard PR workflow.
+## Branches and pull requests
 
-- Create a short-lived branch for each change: `feature/<short-desc>` or `fix/<short-desc>`.
-- Keep commits small and focused.
-- Commit message format: `area: short summary` (e.g. `reports: ensure analyst notes placeholder`).
+- `main` is protected and only changes through pull requests with passing CI.
+- One branch per scoped change, named with a prefix: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/`, `chore/`, `test/`.
+- Keep pull requests small and merge them early; delete the branch after merging.
 
-## Code style
+## Commit messages
 
-- Use clear, well-named variables and avoid single-letter names unless in small scopes.
-- Preserve existing project style (type hints where present, readable functions, no unrelated reformatting).
-- Add unit tests for behavior changes and run the test suite before opening a PR.
+[Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, e.g. `feat(report): add world status section`. Use the body to explain why.
 
-## Tests
+## Change levels
 
-- Add tests to the `tests/` folder using standard `unittest`.
-- Run the full suite before pushing. Use `uv run python scripts/run_tests.py` to run tests in the repository environment.
+- **Green:** bug fixes, tests, refactors, docs and planned features within the agreed scope. Branch, PR, CI, merge.
+- **Red:** anything that changes scope, adds a data source or service, could cost money, changes what is public, or deletes data. Write down the rationale and agree on it before building.
 
-## LLM / API keys
+## Costs and secrets
 
-- Do NOT store API keys or secrets in the repo. Use environment variables (`GOOGLE_API_KEY` or `GEMINI_API_KEY`) or a secret manager.
-- When running code that calls LLM APIs, ensure keys are set in your environment and not committed.
+The project must stay free to run: free APIs and free tiers only. Never commit API keys; use environment variables locally and GitHub Actions secrets in CI.
 
-## Red / Green rules for automated edits (and developer workflow)
+## Project status
 
-To make fast, automated edits predictable and safe, follow a simple "red/green" policy:
-
-- Green changes: Small, reversible, low-risk edits allowed to be applied directly on a short-lived branch and merged to `main` without code review. Examples:
-	- Comment/docstring text changes (non-functional)
-	- Minor formatting and whitespace fixes
-	- Updating documentation files
-
-- Red changes: Higher-risk or behavior-changing edits that require confirmation before merging. Always open a branch and either run a quick review cycle or ask for explicit approval. Examples:
-	- Changes that alter detection keywords, scraping heuristics, or LLM prompt behavior
-	- Adding or modifying code that touches data persistence, DB schemas, or network calls
-	- Any change that removes or modifies external secrets or credentials handling
-
-Rules to follow:
-
-1. If in doubt, treat the change as Red and request confirmation.
-2. For Green changes, the actor (human or automated) must still run tests and update the TODO list.
-3. For Red changes, include a short rationale, test plan, and a rollback plan in the changelog or commit message.
-4. Never commit secrets or API keys. Document how to configure them locally instead.
-
-This policy supports single-developer speed while providing safety for behavioral changes.
-
-## Single-developer workflow (no PRs required)
-
-Because you are the sole developer, the default workflow is:
-
-1. Create a feature branch `feature/<short-desc>`.
-2. Make small, focused commits.
-3. Run the full test suite and ensure all tests pass.
-4. Merge to `main` when satisfied.
-
-If you prefer a PR-like checkpoint for major or Red changes, create a branch and open a PR locally (or use a draft PR) and treat it as a staging/approval step.
-
-## Logging work and changelog entries
-
-- For every merged change, add a short status log entry in `PROJECT_PLAN.md` under "Status Log" for major changes.
-- For Red changes, include the test run summary and rollback instructions.
-
-## CI
-
-- GitHub Actions (`.github/workflows/`) runs the unit tests on pushes and pull requests to `main`.
-
-Thanks for contributing — small, test-covered PRs are easiest to review and merge.
+[`docs/STATUS.md`](docs/STATUS.md) tracks what's in progress, what's next, what's parked and the decisions log. Update it in the same pull request as the change.

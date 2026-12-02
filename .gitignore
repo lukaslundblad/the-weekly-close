@@ -19,3 +19,7 @@ reports/llm_last_error.txt
 
 # Local scratch / diagnostic scripts
 .tmp_*.py
+
+# Local editor/agent state
+.claude/worktrees/
+.claude/settings.local.json
