@@ -64,7 +64,17 @@ def generate_ai_forecast(
         raise
 
 
-_TRANSIENT_ERROR_MARKERS = ("503", "unavailable", "high demand", "overloaded")
+_TRANSIENT_ERROR_MARKERS = (
+    "503",
+    "unavailable",
+    "high demand",
+    "overloaded",
+    "timed out",
+    "connection error",
+)
+
+# Full forecasts can take a while on the free tier when it is busy.
+_REQUEST_TIMEOUT_SECONDS = 60
 
 # Performance values from summarize_performance are fractions (0.02 == 2%).
 _MOMENTUM_THRESHOLD = 0.02
@@ -187,13 +197,21 @@ def _call_gemini(prompt: str, *, system_prompt: str, max_tokens: int, temperatur
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=_REQUEST_TIMEOUT_SECONDS) as response:
             data = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="ignore")
         raise LLMUnavailableError(detail or str(exc)) from exc
     except urllib.error.URLError as exc:
         raise LLMUnavailableError(str(exc.reason)) from exc
+    except TimeoutError as exc:
+        # Raised while reading the response (the server accepted the request but never answered).
+        raise LLMUnavailableError(
+            f"Gemini request timed out after {_REQUEST_TIMEOUT_SECONDS}s"
+        ) from exc
+    except OSError as exc:
+        # Other network failures, e.g. the connection being reset mid-response.
+        raise LLMUnavailableError(f"Gemini connection error: {exc}") from exc
 
     try:
         candidates = data["candidates"]

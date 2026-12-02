@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from llm.llm_client import LLMUnavailableError, generate_ai_forecast
+from llm.llm_client import LLMUnavailableError, _call_gemini, generate_ai_forecast
 from reports.report_generator import _parse_forecast_json
 
 FORECAST_ARGS = (
@@ -54,6 +54,27 @@ class LLMClientTests(unittest.TestCase):
 
             self.assertIn("Automated fallback forecast", json.loads(result)["Summary"])
             self.assertTrue(os.path.exists(os.path.join(tmp, "reports", "llm_last_error.txt")))
+
+    def test_generate_ai_forecast_falls_back_when_gemini_times_out(self) -> None:
+        # Regression: a read timeout used to escape as TimeoutError and crash the whole report.
+        with tempfile.TemporaryDirectory() as tmp, patch("os.getcwd", return_value=tmp):
+            with patch("llm.llm_client.GOOGLE_API_KEY", "test-key"):
+                with patch(
+                    "llm.llm_client.urllib.request.urlopen",
+                    side_effect=TimeoutError("The read operation timed out"),
+                ):
+                    result = generate_ai_forecast(*FORECAST_ARGS)
+
+        self.assertIn("Automated fallback forecast", json.loads(result)["Summary"])
+
+    def test_call_gemini_wraps_connection_errors(self) -> None:
+        with patch("llm.llm_client.GOOGLE_API_KEY", "test-key"):
+            with patch(
+                "llm.llm_client.urllib.request.urlopen",
+                side_effect=ConnectionResetError("connection reset by peer"),
+            ):
+                with self.assertRaises(LLMUnavailableError):
+                    _call_gemini("prompt", system_prompt="sys", max_tokens=10, temperature=0.0)
 
     def test_generate_ai_forecast_reraises_non_transient_errors(self) -> None:
         with patch("llm.llm_client.GOOGLE_API_KEY", "test-key"):
