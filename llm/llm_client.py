@@ -24,13 +24,115 @@ def generate_ai_forecast(
     ownership: dict[str, Any],
     prior_texts: list[str] | None = None,
 ) -> str:
+    # If no API key is present, first respect an explicit developer mock (LLM_MOCK=1).
+    if not is_llm_enabled() and os.getenv("LLM_MOCK") == "1":
+        return json.dumps(
+            {
+                "Summary": f"{ticker} recent momentum mixed; limited new high-signal news.",
+                "Strengths": "Solid balance sheet and resilient margins.",
+                "Risks": "Revenue cyclicality may pressure near-term results. Dependence on a few large clients raises concentration risk.",
+                "Outlook": "Neutral-to-moderate upside if market conditions stabilize.",
+            }
+        )
+
+    # No API key and no explicit mock: generate a deterministic, rule-based forecast
+    # so reports remain useful even without external LLM access.
+    if not is_llm_enabled():
+        return _fallback_forecast(
+            ticker, metrics, performance, reason="until an LLM key is configured"
+        )
+
     prompt = _build_forecast_prompt(ticker, metrics, performance, news, ownership, prior_texts=prior_texts)
-    return _call_gemini(
-        prompt,
-        system_prompt="You are a helpful financial research assistant.",
-        max_tokens=350,
-        temperature=0.7,
+
+    try:
+        return _call_gemini(
+            prompt,
+            system_prompt="You are a helpful financial research assistant.",
+            # Increase allowed output tokens so the model can produce full sections.
+            max_tokens=1200,
+            temperature=0.7,
+        )
+    except LLMUnavailableError as e:
+        # If the model is temporarily unavailable (503 / high demand), fall back
+        # to a deterministic local forecast so reports remain useful.
+        msg = str(e).lower()
+        if any(marker in msg for marker in _TRANSIENT_ERROR_MARKERS):
+            _log_llm_error(e)
+            return _fallback_forecast(
+                ticker, metrics, performance, reason="until the LLM service is available"
+            )
+        raise
+
+
+_TRANSIENT_ERROR_MARKERS = ("503", "unavailable", "high demand", "overloaded")
+
+# Performance values from summarize_performance are fractions (0.02 == 2%).
+_MOMENTUM_THRESHOLD = 0.02
+_LARGE_CAP_THRESHOLD = 10_000_000_000
+
+
+def _fallback_forecast(
+    ticker: str,
+    metrics: dict[str, Any],
+    performance: dict[str, Any],
+    *,
+    reason: str,
+) -> str:
+    """Rule-based forecast in the same JSON shape the LLM is asked to return."""
+    try:
+        today = float(performance.get("today") or 0)
+        one_week = float(performance.get("one_week") or 0)
+        six_months = float(performance.get("six_months") or 0)
+        perf_score = today + one_week * 0.5 + six_months * 0.2
+    except (TypeError, ValueError):
+        perf_score = 0.0
+
+    strengths: list[str] = []
+    risks: list[str] = []
+
+    market_cap = metrics.get("market_cap") or metrics.get("marketCap") or 0
+    try:
+        if float(market_cap) > _LARGE_CAP_THRESHOLD:
+            strengths.append("Large market cap provides stability.")
+    except (TypeError, ValueError):
+        pass
+
+    if perf_score > _MOMENTUM_THRESHOLD:
+        direction = "positive"
+        strengths.append("Recent positive price momentum.")
+    elif perf_score < -_MOMENTUM_THRESHOLD:
+        direction = "negative"
+        risks.append("Negative recent momentum; monitor for continued weakness.")
+    else:
+        direction = "neutral"
+
+    if not strengths:
+        strengths.append("No clear positive signals from recent data.")
+    if not risks:
+        risks.append("Limited data or headwinds may affect near-term performance.")
+
+    return json.dumps(
+        {
+            "Summary": f"Automated fallback forecast for {ticker}: {direction} momentum detected.",
+            "Strengths": " ".join(strengths),
+            "Risks": " ".join(risks),
+            "Outlook": f"This is an automated, non-LLM summary intended as a placeholder {reason}.",
+        }
     )
+
+
+def _log_llm_error(error: Exception) -> None:
+    """Append the error to reports/llm_last_error.txt for later diagnosis (best effort)."""
+    from datetime import datetime, timezone
+
+    try:
+        log_dir = os.path.join(os.getcwd(), "reports")
+        os.makedirs(log_dir, exist_ok=True)
+        with open(os.path.join(log_dir, "llm_last_error.txt"), "a", encoding="utf-8") as fh:
+            fh.write(f"Timestamp: {datetime.now(timezone.utc).isoformat()}\n")
+            fh.write(str(error)[:10000] + "\n")
+    except OSError:
+        pass
 
 
 def answer_question(question: str, context: str) -> str:
@@ -145,10 +247,14 @@ def _build_forecast_prompt(
         lines.append("Prior reports / press releases (most relevant excerpts):")
         for i, txt in enumerate(prior_texts[:3], 1):
             # keep snippets short to avoid token overflow
-            snippet = (txt[:1500] + '...') if len(txt) > 1500 else txt
+            snippet = (txt[:800] + '...') if len(txt) > 800 else txt
             lines.append(f"--- Document {i} ---")
             lines.append(snippet)
 
     lines.append("")
     lines.append("If data is missing, note it as unavailable.")
+    lines.append("")
+    lines.append("Return the output as a JSON object with the following keys: Summary, Strengths, Risks, Outlook.")
+    lines.append("Each value should be a short plain-text string. Ensure the 'Risks' value contains at least two concise sentences.")
+    lines.append("Return only valid JSON — do not include explanatory text outside the JSON object.")
     return "\n".join(lines)

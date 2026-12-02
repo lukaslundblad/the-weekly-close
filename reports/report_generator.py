@@ -1,4 +1,5 @@
 from __future__ import annotations
+import json
 import re
 from pathlib import Path
 from typing import Iterable
@@ -21,6 +22,22 @@ from news.news_fetcher import (
 )
 from news.news_miner import fetch_company_press_releases, fetch_article_text
 from llm.llm_client import generate_ai_forecast, is_llm_enabled, LLMUnavailableError
+
+
+def _parse_forecast_json(ai_text: str) -> dict | None:
+    """Parse the LLM's JSON forecast, tolerating surrounding text or ``` fences."""
+    candidates = [ai_text]
+    first, last = ai_text.find("{"), ai_text.rfind("}")
+    if first != -1 and last > first:
+        candidates.append(ai_text[first : last + 1])
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    return None
 
 
 def format_percentage(value: float | None) -> str:
@@ -323,10 +340,54 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
             ai_text = generate_ai_forecast(
                 ticker, metrics, performance, news, ownership, prior_texts=press_texts
             )
+            # Try to parse structured JSON from the LLM so we can reliably render sections.
+            parsed = _parse_forecast_json(ai_text)
+
             lines.append("### AI forecast")
             lines.append("")
-            lines.append(ai_text)
-            lines.append("")
+            if parsed:
+                def _field(name: str) -> str:
+                    value = parsed.get(name) or parsed.get(name.lower()) or ""
+                    if isinstance(value, list):
+                        value = " ".join(str(item) for item in value)
+                    return str(value)
+
+                summary = _field("Summary")
+                strengths = _field("Strengths")
+                risks = _field("Risks")
+                outlook = _field("Outlook")
+
+                if summary:
+                    lines.append(f"**Summary:** {summary}")
+                if strengths:
+                    lines.append("")
+                    lines.append("**Strengths:**")
+                    lines.append(strengths)
+                if risks:
+                    lines.append("")
+                    lines.append("**Risks:**")
+                    lines.append(risks)
+                if outlook:
+                    lines.append("")
+                    lines.append("**Outlook:**")
+                    lines.append(outlook)
+
+                lines.append("")
+            else:
+                # Fallback: try to heuristically extract the 'Risks' paragraph
+                # Look for a 'Risks:' label and take the following 1-2 sentences
+                risks = None
+                m = re.search(r"(?i)(Risks?:\s*)([\s\S]{20,500})", ai_text)
+                if m:
+                    sents = re.split(r"(?<=[.!?])\s+", m.group(2).strip())
+                    risks = " ".join(sents[:2]).strip()
+
+                lines.append(ai_text)
+                if risks:
+                    lines.append("")
+                    lines.append("**Extracted Risks (heuristic):**")
+                    lines.append(risks)
+                lines.append("")
         except LLMUnavailableError:
             lines.append("### AI forecast")
             lines.append("")
@@ -338,7 +399,7 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     return "\n".join(lines)
 
 
-def generate_daily_report(connection, tickers: Iterable[str], include_forecast: bool = False) -> str:
+def generate_daily_report(connection, tickers: Iterable[str], include_forecast: bool = True) -> str:
     from datetime import datetime
 
     date_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
