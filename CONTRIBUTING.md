@@ -64,8 +64,6 @@ Rules to follow:
 
 This policy supports single-developer speed while providing safety for behavioral changes.
 
-Important: I will NOT perform commits or create branches without your explicit instruction. If a commit or branch is required, you must say so explicitly (e.g., "please commit"). Automated agents should only prepare patches and run tests unless you authorize commits.
-
 ## Single-developer workflow (no PRs required)
 
 Because you are the sole developer, the default workflow is:
@@ -82,23 +80,8 @@ If you prefer a PR-like checkpoint for major or Red changes, create a branch and
 - For every merged change, add a short status log entry in `PROJECT_PLAN.md` under "Status Log" for major changes.
 - For Red changes, include the test run summary and rollback instructions.
 
----
+## CI
 
-Questions for you to confirm preferences (answer each briefly):
-
-1. For Green changes, do you want me to commit directly to `main` (fast), or always use a short-lived branch and then merge? (answer: `direct` or `branch`)
-2. For Red changes, who gives explicit approval? (answer with a name — default: you)
-3. Do you want automated agents (me) to open local branches and commit, or just apply patches in the workspace and wait for your signal to commit? (answer: `auto-commit` or `patch-only`)
-4. Any additional rules to add to the Red/Green lists?
-
-Answering these lets me enforce the right workflow automatically.
-
-## CI and future work
-
-- The project does not yet include CI. Add a minimal workflow that runs `uv run python scripts/run_tests.py` on PRs when you add CI.
-
-## Contacts
-
-- Repo maintainer: (add your contact or handle here)
+- GitHub Actions (`.github/workflows/`) runs the unit tests on pushes and pull requests to `main`.
 
 Thanks for contributing — small, test-covered PRs are easiest to review and merge.
