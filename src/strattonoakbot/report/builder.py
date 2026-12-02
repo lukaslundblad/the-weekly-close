@@ -1,27 +1,30 @@
+"""Builds the Markdown report: index summary, one section per stock, charts."""
 from __future__ import annotations
 import json
 import re
 from pathlib import Path
 from typing import Iterable
-from db.database import save_report, save_report_file
-from fetchers.data_fetcher import (
+
+from strattonoakbot.company_data import (
+    fetch_analyst_recommendations,
+    fetch_basic_ownership_info,
+    fetch_company_snapshot,
+    fetch_earnings_calendar,
+    fetch_insider_transactions,
+    fetch_ticker_news,
+)
+from strattonoakbot.llm.client import LLMUnavailableError, generate_ai_forecast, is_llm_enabled
+from strattonoakbot.market_data import (
     INDEX_SYMBOLS,
+    fetch_history,
     fetch_index_data,
     fetch_stock_data,
     fetch_stock_metrics,
-    fetch_history,
     summarize_performance,
 )
-from news.news_fetcher import (
-    fetch_ticker_news,
-    fetch_basic_ownership_info,
-    fetch_company_snapshot,
-    fetch_insider_transactions,
-    fetch_analyst_recommendations,
-    fetch_earnings_calendar,
-)
-from news.news_miner import fetch_company_press_releases, fetch_article_text
-from llm.llm_client import generate_ai_forecast, is_llm_enabled, LLMUnavailableError
+from strattonoakbot.news.cision import fetch_article_text, fetch_company_press_releases
+from strattonoakbot.paths import GRAPHS_DIR, OUTPUT_DIR
+from strattonoakbot.storage import save_report, save_report_file
 
 
 def _parse_forecast_json(ai_text: str) -> dict | None:
@@ -257,11 +260,10 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     if subset.empty:
         return None
 
-    graph_dir = Path("reports") / "graphs"
-    graph_dir.mkdir(parents=True, exist_ok=True)
+    GRAPHS_DIR.mkdir(parents=True, exist_ok=True)
     safe_ticker = re.sub(r"[^A-Za-z0-9_.-]+", "_", ticker)
     image_name = f"{safe_ticker}_last_{len(subset)}d.png"
-    image_path = graph_dir / image_name
+    image_path = GRAPHS_DIR / image_name
 
     # Compact chart, coloured by direction over the period.
     color = "#1a7f37" if subset.iloc[-1] >= subset.iloc[0] else "#cf222e"
@@ -278,7 +280,8 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     fig.savefig(image_path, dpi=150)
     plt.close(fig)
 
-    return (Path("graphs") / image_name).as_posix()
+    # Relative to the report file, which is written to OUTPUT_DIR.
+    return (Path(GRAPHS_DIR.name) / image_name).as_posix()
 
 
 def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
@@ -496,10 +499,9 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
 
 
 def save_markdown_report(connection, report_text: str, date_str: str) -> str:
-    reports_dir = Path("reports")
-    reports_dir.mkdir(parents=True, exist_ok=True)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = date_str.replace(":", "-").replace(" ", "_")
-    report_path = reports_dir / f"daily_report_{safe_name}.md"
+    report_path = OUTPUT_DIR / f"daily_report_{safe_name}.md"
     report_path.write_text(report_text, encoding="utf-8")
     save_report_file(
         connection,

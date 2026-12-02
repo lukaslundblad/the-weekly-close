@@ -12,10 +12,8 @@ wheels/
 # Local data (watchlist + saved reports)
 bot_data.db
 
-# Generated report files
-reports/*.md
-reports/graphs/
-reports/llm_last_error.txt
+# Generated reports, charts and logs
+output/
 
 # Local scratch / diagnostic scripts
 .tmp_*.py

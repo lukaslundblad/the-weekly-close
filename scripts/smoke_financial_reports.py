@@ -1,14 +1,7 @@
-"""Test script for financial report detection in Cision miner."""
+"""Smoke check: financial report detection in the Cision miner (live network)."""
 import json
-import sys
-import os
 
-# Ensure repository root is on sys.path
-repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if repo_root not in sys.path:
-    sys.path.insert(0, repo_root)
-
-from news.news_miner import fetch_company_press_releases
+from strattonoakbot.news.cision import fetch_company_press_releases
 
 # Test for financial reports (especially Q2 2026 reports - should be recent)
 targets = [

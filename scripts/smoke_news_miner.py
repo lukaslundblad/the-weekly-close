@@ -1,4 +1,4 @@
-"""Quick end-to-end test for news.news_miner.
+"""Smoke check: end-to-end run of the Cision news miner (live network).
 
 Runs `fetch_company_press_releases` for a few sample companies and prints a JSON
 summary with counts and whether `content` was extracted per item.
@@ -6,14 +6,8 @@ summary with counts and whether `content` was extracted per item.
 Intended for local smoke testing; network may be rate-limited.
 """
 import json
-import sys
-import os
-# Ensure repository root is on sys.path so package imports work when running the script
-repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if repo_root not in sys.path:
-    sys.path.insert(0, repo_root)
 
-from news.news_miner import fetch_company_press_releases
+from strattonoakbot.news.cision import fetch_company_press_releases
 
 targets = [
     ("Volvo", None),

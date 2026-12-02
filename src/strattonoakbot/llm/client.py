@@ -1,9 +1,12 @@
+"""Gemini client: forecast and Q&A prompts, with deterministic fallbacks."""
 from __future__ import annotations
 import json
 import os
 import urllib.error
 import urllib.request
 from typing import Any
+
+from strattonoakbot.paths import LLM_ERROR_LOG
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
 
@@ -132,13 +135,12 @@ def _fallback_forecast(
 
 
 def _log_llm_error(error: Exception) -> None:
-    """Append the error to reports/llm_last_error.txt for later diagnosis (best effort)."""
+    """Append the error to the LLM error log for later diagnosis (best effort)."""
     from datetime import datetime, timezone
 
     try:
-        log_dir = os.path.join(os.getcwd(), "reports")
-        os.makedirs(log_dir, exist_ok=True)
-        with open(os.path.join(log_dir, "llm_last_error.txt"), "a", encoding="utf-8") as fh:
+        LLM_ERROR_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(LLM_ERROR_LOG, "a", encoding="utf-8") as fh:
             fh.write(f"Timestamp: {datetime.now(timezone.utc).isoformat()}\n")
             fh.write(str(error)[:10000] + "\n")
     except OSError:

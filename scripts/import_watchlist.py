@@ -1,14 +1,8 @@
+"""Seed the local watchlist with a sample set of Swedish stocks."""
 from __future__ import annotations
-import sys
-from pathlib import Path
 
-# Make sure this script runs with project root on sys.path
-ROOT = Path(__file__).resolve().parents[1]
-import sqlite3
-sys.path.insert(0, str(ROOT))
-
-from db.database import initialize_database
-from helpers.watchlist import add_ticker
+from strattonoakbot.paths import DB_PATH
+from strattonoakbot.storage import add_ticker, initialize_database
 
 DEFAULT_TICKERS = [
     "BRAV.ST",
@@ -20,7 +14,7 @@ DEFAULT_TICKERS = [
 ]
 
 
-def bulk_add(db_path: str = "bot_data.db", tickers: list[str] | None = None) -> None:
+def bulk_add(db_path: str = str(DB_PATH), tickers: list[str] | None = None) -> None:
     conn = initialize_database(db_path)
     tickers = tickers or DEFAULT_TICKERS
     for t in tickers:

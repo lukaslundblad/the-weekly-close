@@ -11,7 +11,7 @@ StrattonOakbot produces a **weekly market briefing for a personal watchlist** (S
 ## Hard rules (never break these)
 
 1. **Zero cost.** Nothing may cost the owner money: no paid APIs, paid LLM calls, hosting or services. Use free tiers only (Gemini free tier, yfinance, public RSS, GitHub Actions/Pages, Gmail SMTP). If a proposal could ever incur cost, flag it before building.
-2. **English only.** All code, identifiers, comments, docstrings, docs, reports, LLM prompts/output, commit messages and branch names are in English. Nothing in Swedish. Only exception: keyword lists used to *match Swedish source text* (e.g. `delårsrapport` in `news/news_miner.py`), kept in clearly named constants with an English comment.
+2. **English only.** All code, identifiers, comments, docstrings, docs, reports, LLM prompts/output, commit messages and branch names are in English. Nothing in Swedish. Only exception: keyword lists used to *match Swedish source text* (e.g. `delårsrapport` in `src/strattonoakbot/news/cision.py`), kept in clearly named constants with an English comment.
 3. **Commits are authored as the owner only.** Use the configured git identity. Never add `Co-Authored-By` or "Generated with" trailers.
 4. **`main` is protected.** Never push or merge to `main` without asking the owner first. A brief question is enough: *"`<branch>`: <one-line summary>, CI green. OK to merge into main?"* Never force-push without explicit approval.
 5. **No secrets in the repo.** API keys come from environment variables / GitHub Actions secrets.
@@ -41,22 +41,28 @@ StrattonOakbot produces a **weekly market briefing for a personal watchlist** (S
 
 | Path | Role |
 |------|------|
-| `main.py` | Interactive CLI (watchlist, generate report, Q&A) |
-| `fetchers/data_fetcher.py` | Prices, metrics, performance via yfinance. Performance values are **fractions** (0.02 = 2%) |
-| `news/news_fetcher.py` | yfinance news, ownership, insiders, analysts, earnings calendar |
-| `news/news_miner.py` | Cision RSS press releases: classification + full-text/PDF extraction |
-| `news/nasdaq_stockholm_fetcher.py` | Mostly placeholders (parked) |
-| `llm/llm_client.py` | Prompt building, Gemini call (raw `urllib`), structured JSON forecast, fallbacks |
-| `reports/report_generator.py` | Builds the Markdown report and matplotlib charts |
-| `db/database.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist + saved reports |
-| `scripts/` | Manual smoke scripts that hit the network; **not** unit tests |
+Package `strattonoakbot` in `src/` (src layout; installed editable by `uv sync`):
+
+| Path (in `src/strattonoakbot/`) | Role |
+|------|------|
+| `cli.py` | Interactive menu; `run()` is the `strattonoakbot` entry point |
+| `market_data.py` | Prices, metrics (incl. currency), performance via yfinance. Performance values are **fractions** (0.02 = 2%) |
+| `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
+| `news/cision.py` | Cision RSS press releases: classification + full-text/PDF extraction |
+| `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
+| `llm/client.py` | Prompt building, Gemini call (raw `urllib`), structured JSON forecast, fallbacks |
+| `report/builder.py` | Builds the Markdown report and matplotlib charts |
+| `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist + saved reports |
+| `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), graph and log locations |
+
+Outside the package: `tests/` (unit tests, mirror module names), `scripts/` (`import_watchlist.py`; `smoke_*.py` are manual live-network checks, **not** unit tests).
 | `tests/` | `unittest` suite. Must pass with no API key and no network-dependent assertions |
 
 ## Commands
 
 ```powershell
 uv sync                                         # install (add --extra pdf for PDF extraction)
-uv run python main.py                           # run the CLI
+uv run strattonoakbot                           # run the CLI (or: uv run python -m strattonoakbot)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
 ```
 
@@ -64,7 +70,7 @@ Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed samp
 
 ## Gotchas
 
-- `GOOGLE_API_KEY` is read **at import time** in `llm/llm_client.py`; tests must patch `llm.llm_client.GOOGLE_API_KEY`, not `os.environ`. Run tests with the key unset too: the owner's machine has one, CI doesn't.
+- `GOOGLE_API_KEY` is read **at import time** in `llm/client.py`; tests must patch `strattonoakbot.llm.client.GOOGLE_API_KEY`, not `os.environ`. Likewise patch `strattonoakbot.llm.client.LLM_ERROR_LOG` to keep test logs out of `output/`. Run tests with the key unset too: the owner's machine has one, CI doesn't.
 - Windows / PowerShell 5.1: `Set-Content -Encoding utf8` writes a BOM, which breaks `pyproject.toml` parsing. Write files with the editor tools or .NET `UTF8Encoding($false)`.
 - yfinance calls in tests can print 404 noise for fake tickers; that is expected.
 - Python ≥ 3.14, managed with `uv`; the `.venv` has no pytest. Use `unittest`.

@@ -16,12 +16,12 @@ pdf = [
     "pdfminer.six>=20221105"
 ]
 
+[project.scripts]
+strattonoakbot = "strattonoakbot.cli:run"
+
 [build-system]
 requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
-[project.scripts]
-test = "scripts.run_tests:main"
-
-[tool.setuptools]
-packages = ["db", "fetchers", "helpers", "news", "reports", "scripts", "llm"]
+[tool.setuptools.packages.find]
+where = ["src"]

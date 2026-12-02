@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Cision news miner (`news/news_miner.py`) returns a list of announcement dictionaries. Each dictionary contains metadata and extracted content from a press release or news item.
+The Cision news miner (`src/strattonoakbot/news/cision.py`) returns a list of announcement dictionaries. Each dictionary contains metadata and extracted content from a press release or news item.
 
 ## Item structure
 
@@ -72,7 +72,7 @@ If extraction fails silently (network timeout, parse error, missing `pdfminer.si
 Example Python usage:
 
 ```python
-from news.news_miner import fetch_company_press_releases
+from strattonoakbot.news.cision import fetch_company_press_releases
 
 items = fetch_company_press_releases("Volvo", ticker="VOLV", max_items=10, timeout=10)
 

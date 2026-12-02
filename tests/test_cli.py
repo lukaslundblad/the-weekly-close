@@ -4,7 +4,7 @@ import time
 import unittest
 from pathlib import Path
 
-from main import find_latest_report
+from strattonoakbot.cli import find_latest_report
 
 
 class FindLatestReportTests(unittest.TestCase):

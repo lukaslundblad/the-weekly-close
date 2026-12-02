@@ -1,17 +1,17 @@
+"""Interactive command-line menu."""
+from __future__ import annotations
+
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from db.database import initialize_database
-from llm.llm_client import answer_question, is_llm_enabled, LLMUnavailableError
-from reports.report_generator import generate_daily_report
-from helpers.watchlist import add_ticker, list_tickers, remove_ticker
+
+from strattonoakbot.llm.client import LLMUnavailableError, answer_question, is_llm_enabled
+from strattonoakbot.paths import DB_PATH, OUTPUT_DIR
+from strattonoakbot.report.builder import generate_daily_report
+from strattonoakbot.storage import add_ticker, initialize_database, list_tickers, remove_ticker
 
 
-DB_PATH = "bot_data.db"
-REPORTS_DIR = Path("reports")
-
-
-def find_latest_report(reports_dir: Path = REPORTS_DIR) -> Path | None:
+def find_latest_report(reports_dir: Path = OUTPUT_DIR) -> Path | None:
     """Most recently written report file, if any."""
     reports = sorted(reports_dir.glob("daily_report_*.md"), key=lambda p: p.stat().st_mtime)
     return reports[-1] if reports else None
@@ -132,7 +132,16 @@ def main() -> None:
             print("Invalid choice. Please select 1-6.")
 
 
-if __name__ == "__main__":
+def run() -> None:
+    """Entry point for the `strattonoakbot` command."""
     print("StrattonOakbot is awake. Welcome back.")
-    main()
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        # Ctrl+C or closed input: exit quietly instead of printing a traceback.
+        print("\nGoodbye.")
+
+
+if __name__ == "__main__":
+    run()
 

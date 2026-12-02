@@ -1,6 +1,6 @@
 import unittest
 import pandas as pd
-from fetchers.data_fetcher import normalize_ticker, calculate_price_change, summarize_performance
+from strattonoakbot.market_data import normalize_ticker, calculate_price_change, summarize_performance
 
 
 class TestDataFetcher(unittest.TestCase):

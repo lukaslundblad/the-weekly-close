@@ -11,7 +11,7 @@ StrattonOakbot collects price data, key metrics, news, ownership information and
 - **Watchlist** stored in SQLite (`bot_data.db`, created on first run).
 - **Market overview**: OMXS30 and S&P 500 over today / 1 week / 6 months.
 - **Per-stock section**: performance, key metrics, recent news, analyst notes, ownership, insider activity and price charts (via [yfinance](https://github.com/ranaroussi/yfinance) and matplotlib).
-- **Press release mining** (`news/news_miner.py`): searches Cision RSS for a company's own releases, classifies financial reports (interim reports, year-end reports, earnings, in English and Swedish), and extracts the full text from the release page, or from the PDF when `pdfminer.six` is installed.
+- **Press release mining** (`news/cision.py`): searches Cision RSS for a company's own releases, classifies financial reports (interim reports, year-end reports, earnings, in English and Swedish), and extracts the full text from the release page, or from the PDF when `pdfminer.six` is installed.
 - **AI forecast** (optional): the model receives the metrics, news and press-release text and returns a structured JSON forecast (Summary, Strengths, Risks, Outlook) that is rendered into the report. If the model is unavailable (no API key, or a 503 / high-demand error), a deterministic rule-based summary is used instead so the report still completes.
 - **Q&A**: ask a question and the model answers from the generated report.
 
@@ -23,10 +23,10 @@ Requires Python 3.14+.
 git clone <repo-url>
 cd StrattonOakbot
 uv sync                      # or: python -m pip install .
-uv run python main.py        # or: python main.py
+uv run strattonoakbot        # or, after pip install: strattonoakbot
 ```
 
-The interactive menu lets you add or remove tickers (Yahoo Finance symbols, e.g. `VOLV-B.ST`), generate the daily report, and ask questions. Reports are written to `reports/` as Markdown with charts in `reports/graphs/`.
+The interactive menu lets you add or remove tickers (Yahoo Finance symbols, e.g. `VOLV-B.ST`), generate the daily report, and ask questions. Reports are written to `output/` as Markdown with charts in `output/graphs/`.
 
 To seed a sample Swedish watchlist:
 
@@ -52,17 +52,21 @@ uv sync --extra pdf          # or: python -m pip install .[pdf]
 
 ## Project structure
 
-| Path | Purpose |
+All code lives in the `strattonoakbot` package under `src/`:
+
+| Path (in `src/strattonoakbot/`) | Purpose |
 |------|---------|
-| `main.py` | Interactive CLI menu |
-| `fetchers/data_fetcher.py` | Price history, metrics and performance (yfinance) |
-| `news/news_fetcher.py` | News, ownership, insider, analyst and earnings data (yfinance) |
-| `news/news_miner.py` | Cision RSS press release discovery, classification and text extraction |
-| `news/nasdaq_stockholm_fetcher.py` | Nasdaq Stockholm announcements (work in progress) |
-| `llm/llm_client.py` | Prompt building, Gemini calls, structured forecast and fallback |
-| `reports/report_generator.py` | Builds the Markdown report and charts |
-| `db/database.py` | SQLite schema and access (watchlist, reports) |
-| `scripts/` | Manual smoke-test and helper scripts (these make live network calls) |
+| `cli.py` | Interactive menu (`strattonoakbot` command) |
+| `market_data.py` | Price history, metrics and performance (yfinance) |
+| `company_data.py` | Company profile, ownership, insider, analyst and earnings data (yfinance) |
+| `news/cision.py` | Cision RSS press release discovery, classification and text extraction |
+| `news/nasdaq_stockholm.py` | Nasdaq Stockholm announcements (work in progress) |
+| `llm/client.py` | Prompt building, Gemini calls, structured forecast and fallback |
+| `report/builder.py` | Builds the Markdown report and charts |
+| `storage.py` | SQLite storage for the watchlist and saved reports |
+| `paths.py` | Where the database and generated output live |
+
+Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/`.
 | `tests/` | Unit tests |
 | `docs/` | Data schema and miner API notes |
 
