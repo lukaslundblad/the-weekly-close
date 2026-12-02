@@ -1,7 +1,7 @@
 """Smoke check: financial report detection in the Cision miner (live network)."""
 import json
 
-from strattonoakbot.news.cision import fetch_company_press_releases
+from weekly_close.news.cision import fetch_company_press_releases
 
 # Test for financial reports (especially Q2 2026 reports - should be recent)
 targets = [

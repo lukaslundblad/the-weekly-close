@@ -4,12 +4,12 @@ Guidance for coding agents working in this repository. Read this first, then [`d
 
 ## Project
 
-StrattonOakbot produces a **weekly market briefing for a personal watchlist** (Swedish focus, plus a world-markets overview). Goal: *free to run, clean to read, useful in 2 minutes or in 15.* Keep the README, docs, commit messages and PR text focused on the product and the engineering.
+The Weekly Close produces a **weekly market briefing for a personal watchlist** (Swedish focus, plus a world-markets overview). Goal: *free to run, clean to read, useful in 2 minutes or in 15.* Keep the README, docs, commit messages and PR text focused on the product and the engineering.
 
 ## Rules
 
 1. **Free to run.** Nothing may cost money: no paid APIs, paid LLM calls, hosting or services. Use free tiers only (Gemini free tier, yfinance, public RSS, GitHub Actions/Pages, Gmail SMTP). Flag any proposal that could incur cost before building it.
-2. **English only.** Code, identifiers, comments, docstrings, docs, reports, LLM prompts and output, commit messages and branch names. The one exception: keyword lists that match Swedish source text (e.g. `delårsrapport` in `src/strattonoakbot/news/cision.py`), kept in clearly named constants with an English comment.
+2. **English only.** Code, identifiers, comments, docstrings, docs, reports, LLM prompts and output, commit messages and branch names. The one exception: keyword lists that match Swedish source text (e.g. `delårsrapport` in `src/weekly_close/news/cision.py`), kept in clearly named constants with an English comment.
 3. **Commits use the configured git identity.** No `Co-Authored-By` or "Generated with" trailers.
 4. **`main` is protected.** Changes reach `main` only through a pull request with green CI, and only after the maintainer has approved the merge. Ask briefly: *"`<branch>`: <one-line summary>, CI green. OK to merge into main?"* Never force-push without explicit approval.
 5. **No secrets in the repo.** API keys come from environment variables or GitHub Actions secrets.
@@ -26,11 +26,11 @@ StrattonOakbot produces a **weekly market briefing for a personal watchlist** (S
 
 ## Architecture
 
-Package `strattonoakbot` in `src/` (src layout, installed editable by `uv sync`):
+Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 
-| Path (in `src/strattonoakbot/`) | Role |
+| Path (in `src/weekly_close/`) | Role |
 |------|------|
-| `cli.py` | Interactive menu; `run()` is the `strattonoakbot` entry point |
+| `cli.py` | Interactive menu; `run()` is the `weekly-close` entry point |
 | `market_data.py` | Prices, metrics (incl. currency), performance via yfinance. Performance values are **fractions** (0.02 = 2%) |
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
@@ -46,7 +46,7 @@ Outside the package: `tests/` (`unittest`, file names mirror modules; must pass 
 
 ```powershell
 uv sync                                         # install (add --extra pdf for PDF extraction)
-uv run strattonoakbot                           # run the CLI (or: uv run python -m strattonoakbot)
+uv run weekly-close                             # run the CLI (or: uv run python -m weekly_close)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
 ```
 
@@ -56,7 +56,7 @@ CI: one workflow, `.github/workflows/ci.yml` (entry point check, tests, package 
 
 ## Gotchas
 
-- `GOOGLE_API_KEY` is read **at import time** in `llm/client.py`; tests must patch `strattonoakbot.llm.client.GOOGLE_API_KEY`, not `os.environ`, and patch `strattonoakbot.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`. Run tests with the key unset too: CI has no key.
+- `GOOGLE_API_KEY` is read **at import time** in `llm/client.py`; tests must patch `weekly_close.llm.client.GOOGLE_API_KEY`, not `os.environ`, and patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`. Run tests with the key unset too: CI has no key.
 - Windows / PowerShell 5.1: `Set-Content -Encoding utf8` writes a BOM, which breaks `pyproject.toml` parsing. Write files with editor tools or .NET `UTF8Encoding($false)`. Passing strings with embedded double quotes to native commands (e.g. `git commit -m`) can break; use `-F <file>`.
 - yfinance: tests with fake tickers print 404 noise (expected). Yahoo's news endpoint is unreliable; `fetch_ticker_news` returns an empty list when it is down.
 - Python ≥ 3.14, managed with `uv`. Use `unittest` (pytest is not installed).

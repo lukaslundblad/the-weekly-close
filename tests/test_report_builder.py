@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pandas as pd
-from strattonoakbot.report.builder import (
+from weekly_close.report.builder import (
     _short_summary,
     format_compact,
     format_currency,
@@ -73,12 +73,12 @@ class TestReportGenerator(unittest.TestCase):
         self.assertEqual(format_percentage(2.0), "2.00%")
         self.assertEqual(format_percentage(None), "N/A")
 
-    @patch("strattonoakbot.report.builder.fetch_stock_data")
-    @patch("strattonoakbot.report.builder.fetch_stock_metrics")
+    @patch("weekly_close.report.builder.fetch_stock_data")
+    @patch("weekly_close.report.builder.fetch_stock_metrics")
     def test_build_markdown_section_without_history(self, metrics_mock, history_mock):
         history_mock.return_value = None
         metrics_mock.return_value = {}
-        from strattonoakbot.report.builder import build_markdown_section
+        from weekly_close.report.builder import build_markdown_section
 
         section = build_markdown_section("TEST.ST")
         self.assertIn("Unable to fetch price history", section)
@@ -131,7 +131,7 @@ class TestReportGenerator(unittest.TestCase):
             try:
                 os.chdir(tmpdir)
                 connection = MagicMock()
-                with patch("strattonoakbot.report.builder.save_report_file") as save_mock:
+                with patch("weekly_close.report.builder.save_report_file") as save_mock:
                     report_path = save_markdown_report(connection, "Hello report", "2026-01-01 00:00:00")
 
                 expected_path = Path(tmpdir) / "output" / "daily_report_2026-01-01_00-00-00.md"
@@ -148,12 +148,12 @@ class TestReportGenerator(unittest.TestCase):
             finally:
                 os.chdir(old_cwd)
 
-    @patch("strattonoakbot.report.builder.fetch_stock_data")
-    @patch("strattonoakbot.report.builder.fetch_stock_metrics")
-    @patch("strattonoakbot.report.builder.fetch_history")
-    @patch("strattonoakbot.report.builder.fetch_ticker_news")
-    @patch("strattonoakbot.report.builder.fetch_basic_ownership_info")
-    @patch("strattonoakbot.report.builder.plot_recent_history")
+    @patch("weekly_close.report.builder.fetch_stock_data")
+    @patch("weekly_close.report.builder.fetch_stock_metrics")
+    @patch("weekly_close.report.builder.fetch_history")
+    @patch("weekly_close.report.builder.fetch_ticker_news")
+    @patch("weekly_close.report.builder.fetch_basic_ownership_info")
+    @patch("weekly_close.report.builder.plot_recent_history")
     def test_build_markdown_section_includes_graph_markdown(
         self,
         plot_mock,
@@ -189,7 +189,7 @@ class TestReportGenerator(unittest.TestCase):
             "major_holders": None,
         }
         plot_mock.return_value = "./graphs/TEST.ST_last_5d.png"
-        from strattonoakbot.report.builder import build_markdown_section
+        from weekly_close.report.builder import build_markdown_section
 
         section = build_markdown_section("TEST.ST")
         self.assertIn("### Recent price chart", section)

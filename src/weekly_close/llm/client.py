@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from strattonoakbot.paths import LLM_ERROR_LOG
+from weekly_close.paths import LLM_ERROR_LOG
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
 

@@ -7,7 +7,7 @@ Intended for local smoke testing; network may be rate-limited.
 """
 import json
 
-from strattonoakbot.news.cision import fetch_company_press_releases
+from weekly_close.news.cision import fetch_company_press_releases
 
 targets = [
     ("Volvo", None),

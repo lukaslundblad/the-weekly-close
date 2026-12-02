@@ -10,7 +10,7 @@ First public release: an on-demand Markdown report for a watchlist of stocks.
 
 ### Added
 
-- Interactive command-line menu (`strattonoakbot`): manage the watchlist, generate a report, ask questions about it.
+- Interactive command-line menu (`weekly-close`): manage the watchlist, generate a report, ask questions about it.
 - Watchlist and saved reports in a local SQLite database.
 - Market overview for OMXS30 and the S&P 500 (today, 1 week, 6 months) with charts.
 - Per-stock section: performance, key metrics in the stock's own currency, company profile, ownership, analyst rating counts, insider activity, earnings dates and a compact price chart.

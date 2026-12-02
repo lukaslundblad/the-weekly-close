@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import Iterable
 
-from strattonoakbot.company_data import (
+from weekly_close.company_data import (
     fetch_analyst_recommendations,
     fetch_basic_ownership_info,
     fetch_company_snapshot,
@@ -13,8 +13,8 @@ from strattonoakbot.company_data import (
     fetch_insider_transactions,
     fetch_ticker_news,
 )
-from strattonoakbot.llm.client import LLMUnavailableError, generate_ai_forecast, is_llm_enabled
-from strattonoakbot.market_data import (
+from weekly_close.llm.client import LLMUnavailableError, generate_ai_forecast, is_llm_enabled
+from weekly_close.market_data import (
     INDEX_SYMBOLS,
     fetch_history,
     fetch_index_data,
@@ -22,9 +22,9 @@ from strattonoakbot.market_data import (
     fetch_stock_metrics,
     summarize_performance,
 )
-from strattonoakbot.news.cision import fetch_article_text, fetch_company_press_releases
-from strattonoakbot.paths import GRAPHS_DIR, OUTPUT_DIR
-from strattonoakbot.storage import save_report, save_report_file
+from weekly_close.news.cision import fetch_article_text, fetch_company_press_releases
+from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
+from weekly_close.storage import save_report, save_report_file
 
 
 def _parse_forecast_json(ai_text: str) -> dict | None:
@@ -243,7 +243,7 @@ def build_stock_section(ticker: str, include_forecast: bool = False) -> str:
 
 
 def build_markdown_header(date_str: str) -> str:
-    return f"# StrattonOakbot daily report\n\n*Generated: {date_str}*\n\n"
+    return f"# The Weekly Close: market report\n\n*Generated: {date_str}*\n\n"
 
 
 def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:

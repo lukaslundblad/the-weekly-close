@@ -1,11 +1,11 @@
 # News miner (Cision press releases)
 
-`src/strattonoakbot/news/cision.py` finds a company's own press releases through Cision's public RSS search, classifies them, and extracts their full text so the LLM can read them. It uses only the standard library (`urllib`, `xml.etree`), plus `pdfminer.six` for PDFs when installed (`uv sync --extra pdf`).
+`src/weekly_close/news/cision.py` finds a company's own press releases through Cision's public RSS search, classifies them, and extracts their full text so the LLM can read them. It uses only the standard library (`urllib`, `xml.etree`), plus `pdfminer.six` for PDFs when installed (`uv sync --extra pdf`).
 
 ## Main entry point
 
 ```python
-from strattonoakbot.news.cision import fetch_company_press_releases
+from weekly_close.news.cision import fetch_company_press_releases
 
 items = fetch_company_press_releases("Volvo Cars", ticker="VOLCAR", max_items=10, timeout=8)
 for item in items:
