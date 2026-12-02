@@ -14,7 +14,7 @@ Fetches and parses RSS or Atom feeds from a given URL.
 
 **Example:**
 ```python
-from news.news_miner import fetch_rss
+from strattonoakbot.news.cision import fetch_rss
 
 items = fetch_rss("https://news.cision.com/search?q=Volvo&format=rss")
 for item in items:
@@ -39,7 +39,7 @@ Main entry point. Searches Cision for company press releases, classifies items, 
 
 **Example:**
 ```python
-from news.news_miner import fetch_company_press_releases
+from strattonoakbot.news.cision import fetch_company_press_releases
 
 items = fetch_company_press_releases("Volvo", ticker="VOLV", max_items=20)
 print(f"Found {len(items)} items")
@@ -71,7 +71,7 @@ Fetches an HTML page and extracts the article body text using heuristic parsing.
 
 **Example:**
 ```python
-from news.news_miner import fetch_article_text
+from strattonoakbot.news.cision import fetch_article_text
 
 text = fetch_article_text("https://news.cision.com/volvo-car-ab--publ-/r/...")
 if text:
@@ -99,7 +99,7 @@ pip install .[pdf]
 
 **Example:**
 ```python
-from news.news_miner import fetch_pdf_text
+from strattonoakbot.news.cision import fetch_pdf_text
 
 text = fetch_pdf_text("https://example.com/report.pdf")
 if text:
@@ -152,6 +152,6 @@ All functions handle errors gracefully and return empty results or `None` rather
 
 For debugging, you can run the test scripts:
 ```bash
-python scripts\debug_financial_extraction.py
-python scripts\test_financial_reports.py
+uv run python scripts\smoke_extraction_snippets.py
+uv run python scripts\smoke_financial_reports.py
 ```

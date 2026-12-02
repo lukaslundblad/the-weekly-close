@@ -1,7 +1,5 @@
-import os
-import sys
-sys.path.insert(0, os.getcwd())
-from news.news_miner import fetch_company_press_releases
+"""Smoke check: print financial-report items and content snippets from Cision (live network)."""
+from strattonoakbot.news.cision import fetch_company_press_releases
 
 targets = [
     "Volvo",

@@ -1,14 +1,7 @@
-"""Test script for Nasdaq Stockholm announcements fetcher."""
+"""Smoke check: Nasdaq Stockholm announcements fetcher (live network; work in progress)."""
 import json
-import sys
-import os
 
-# Ensure repository root is on sys.path
-repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if repo_root not in sys.path:
-    sys.path.insert(0, repo_root)
-
-from news.nasdaq_stockholm_fetcher import fetch_company_announcements, search_isins_by_name
+from strattonoakbot.news.nasdaq_stockholm import fetch_company_announcements, search_isins_by_name
 
 # Test targets
 targets = [

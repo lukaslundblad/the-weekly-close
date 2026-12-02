@@ -32,6 +32,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install .
 
+      - name: CLI entry point is installed
+        run: python -c "import shutil, sys; sys.exit(0 if shutil.which('strattonoakbot') else 1)"
+
       - name: Unit tests
         # No API keys are configured, so this also verifies the no-key fallback paths.
         run: python -m unittest discover -s tests -p "test_*.py" -v

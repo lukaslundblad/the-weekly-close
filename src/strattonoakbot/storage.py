@@ -1,6 +1,9 @@
+"""SQLite storage for the watchlist and generated reports."""
 from __future__ import annotations
 import sqlite3
 from pathlib import Path
+
+from strattonoakbot.paths import DB_PATH
 
 DB_SCHEMA = """
 CREATE TABLE IF NOT EXISTS watchlist (
@@ -26,7 +29,7 @@ CREATE TABLE IF NOT EXISTS report_files (
 """
 
 
-def initialize_database(db_path: str | Path = "bot_data.db") -> sqlite3.Connection:
+def initialize_database(db_path: str | Path = DB_PATH) -> sqlite3.Connection:
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(db_path)
@@ -57,6 +60,27 @@ def get_watchlist(connection: sqlite3.Connection) -> list[tuple[str, str | None]
         "SELECT ticker, name FROM watchlist ORDER BY ticker"
     )
     return [(row[0], row[1]) for row in cursor.fetchall()]
+
+
+def normalize_ticker(ticker: str) -> str:
+    return ticker.strip().upper()
+
+
+def add_ticker(connection: sqlite3.Connection, ticker: str, name: str | None = None) -> None:
+    """Add a ticker to the watchlist (normalized; empty input is ignored)."""
+    ticker = normalize_ticker(ticker)
+    if ticker:
+        add_watchlist_ticker(connection, ticker, name)
+
+
+def remove_ticker(connection: sqlite3.Connection, ticker: str) -> None:
+    ticker = normalize_ticker(ticker)
+    if ticker:
+        remove_watchlist_ticker(connection, ticker)
+
+
+def list_tickers(connection: sqlite3.Connection) -> list[tuple[str, str | None]]:
+    return get_watchlist(connection)
 
 
 def save_report(connection: sqlite3.Connection, ticker: str, content: str) -> None:
