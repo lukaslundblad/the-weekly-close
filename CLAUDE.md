@@ -68,3 +68,6 @@ Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed samp
 - Windows / PowerShell 5.1: `Set-Content -Encoding utf8` writes a BOM, which breaks `pyproject.toml` parsing. Write files with the editor tools or .NET `UTF8Encoding($false)`.
 - yfinance calls in tests can print 404 noise for fake tickers; that is expected.
 - Python ≥ 3.14, managed with `uv`; the `.venv` has no pytest. Use `unittest`.
+- `gh` may not be on PATH in a running session right after install; it lives at `C:\Program Files\GitHub CLI\gh.exe`.
+- Stacked PRs: merging with `gh pr merge --delete-branch` deletes the base of the next PR, and GitHub then **closes** that PR instead of retargeting it. Prefer unstacked PRs off `main`; if stacked, retarget the child (`gh pr edit <n> --base main`) before deleting the parent branch.
+- CI is one workflow, `.github/workflows/ci.yml` (tests + package build on every PR and push to `main`, manual runs via the Actions tab).

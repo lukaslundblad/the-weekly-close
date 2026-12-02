@@ -72,7 +72,7 @@ uv sync --extra pdf          # or: python -m pip install .[pdf]
 uv run python -m unittest discover -s tests
 ```
 
-GitHub Actions runs the suite on pushes and pull requests to `main`.
+GitHub Actions runs the suite and builds the package on every pull request and on every push to `main`.
 
 ## Roadmap
 
