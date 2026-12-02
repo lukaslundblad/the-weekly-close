@@ -6,13 +6,67 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pandas as pd
-from reports.report_generator import format_currency, format_percentage, plot_recent_history, save_markdown_report
+from reports.report_generator import (
+    _short_summary,
+    format_compact,
+    format_currency,
+    format_fraction,
+    format_percentage,
+    format_ratio,
+    plot_recent_history,
+    save_markdown_report,
+    summarize_analyst_ratings,
+)
+
+
+class TestFormatting(unittest.TestCase):
+    def test_format_currency_uses_the_stock_currency(self):
+        self.assertEqual(format_currency(1234.5, "SEK"), "1,234.50 SEK")
+        self.assertEqual(format_currency(1234.5), "1,234.50")
+        self.assertEqual(format_currency(None, "SEK"), "N/A")
+
+    def test_format_fraction(self):
+        self.assertEqual(format_fraction(0.0162, signed=True), "+1.62%")
+        self.assertEqual(format_fraction(-0.5562, signed=True), "-55.62%")
+        self.assertEqual(format_fraction(0.73169), "73.17%")
+        self.assertEqual(format_fraction(None), "N/A")
+
+    def test_format_fraction_handles_gains_over_100_percent(self):
+        # format_percentage's heuristic would show a 120% gain (1.2) as 1.20%.
+        self.assertEqual(format_fraction(1.2, signed=True), "+120.00%")
+
+    def test_format_compact(self):
+        self.assertEqual(format_compact(31_783_925_760, "SEK"), "31.8B SEK")
+        self.assertEqual(format_compact(1_279_560_646_656, "SEK"), "1.3T SEK")
+        self.assertEqual(format_compact(620_405), "620.4K")
+        self.assertEqual(format_compact(None), "N/A")
+
+    def test_format_ratio(self):
+        self.assertEqual(format_ratio(21.248304), "21.25")
+        self.assertEqual(format_ratio(None), "N/A")
+
+    def test_short_summary_keeps_first_sentence(self):
+        text = "Bravida provides technical services. It was founded in 1922."
+        self.assertEqual(_short_summary(text), "Bravida provides technical services.")
+        self.assertIsNone(_short_summary(None))
+        self.assertTrue(_short_summary("x" * 500).endswith("..."))
+
+
+class TestAnalystRatings(unittest.TestCase):
+    def test_summarizes_latest_period_counts(self):
+        records = [
+            {"period": "0m", "strongBuy": 1, "buy": 3, "hold": 4, "sell": 0, "strongSell": 1},
+            {"period": "-1m", "strongBuy": 0, "buy": 0, "hold": 9, "sell": 0, "strongSell": 0},
+        ]
+        self.assertEqual(summarize_analyst_ratings(records), "4 buy · 4 hold · 1 sell (9 analysts)")
+
+    def test_returns_none_without_usable_data(self):
+        self.assertIsNone(summarize_analyst_ratings([]))
+        self.assertIsNone(summarize_analyst_ratings([{"period": "0m", "buy": 0, "hold": 0, "sell": 0}]))
+        self.assertIsNone(summarize_analyst_ratings([{"Firm": "X", "To Grade": "Buy"}]))
 
 
 class TestReportGenerator(unittest.TestCase):
-    def test_format_currency(self):
-        self.assertEqual(format_currency(1234.5), "$1,234.50")
-        self.assertEqual(format_currency(None), "N/A")
 
     def test_format_percentage(self):
         self.assertEqual(format_percentage(0.02), "2.00%")
@@ -126,6 +180,7 @@ class TestReportGenerator(unittest.TestCase):
             "fifty_two_week_low": 8.0,
             "fifty_two_week_high": 16.0,
             "average_volume": 100000,
+            "currency": "SEK",
         }
         news_mock.return_value = []
         ownership_mock.return_value = {
@@ -139,3 +194,9 @@ class TestReportGenerator(unittest.TestCase):
         section = build_markdown_section("TEST.ST")
         self.assertIn("### Recent price chart", section)
         self.assertIn("![TEST.ST last 30 days](./graphs/TEST.ST_last_5d.png)", section)
+        self.assertIn("**Last close:** 15.00 SEK", section)
+        self.assertIn("- Market cap: 1.0B SEK", section)
+        self.assertNotIn("$", section)
+        self.assertNotIn("Data availability", section)
+        # Ownership with no data is left out instead of printing N/A lines.
+        self.assertNotIn("### Ownership", section)

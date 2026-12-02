@@ -6,18 +6,18 @@
 
 ## Now
 
-- `ci/single-workflow`: one CI workflow that also checks pull requests.
-- Then: make the repo public and protect `main` on GitHub.
+- `fix/report-formatting`: correct currencies, readable numbers, compact charts, no broken or empty sections, Q&A reuses the latest report.
+- Then: release v0.1.0, make the repo public and protect `main` on GitHub.
 
 ## Next (proposed order, one branch each)
 
 | # | Branch | What it delivers |
 |---|--------|------------------|
-| 1 | `ci/single-workflow` | One CI workflow (replaces the two duplicates); required to pass before merging into `main` |
-| 2 | `refactor/llm-provider-setting` | `LLM_PROVIDER=gemini\|none` setting with a small adapter interface |
+| 1 | `feat/report-news` | Show news in the report. Yahoo's news feed is currently down, so use Cision press releases (searched by company name; today they are searched by ticker, which likely finds nothing) |
+| 2 | `refactor/llm-provider-setting` | `LLM_PROVIDER=gemini\|none` setting with a small adapter interface; one automatic retry when Gemini is busy |
 | 3 | `feat/watchlist-file-search` | Watchlist in a file; add a stock by company name instead of exact ticker |
 | 4 | `feat/world-status` | World/macro section at the top; big overnight moves flagged |
-| 5 | `feat/html-report` | Clean HTML report with TL;DR and takeaways at the top |
+| 5 | `feat/html-report` | Newspaper-style HTML report: TL;DR at the top, two columns, colour, small charts, compact stock cards. Mockup first for owner feedback |
 | 6 | `feat/seen-news-state` | Memory of previous reports so each report focuses on what's new and doesn't repeat itself. Must also work for the scheduled cloud run (e.g. a small history file kept in the repo), not only the local `bot_data.db` |
 | 7 | `feat/weekly-publish` | Sunday ~07:30 scheduled run, published to GitHub Pages |
 | 8 | `feat/email-delivery` | Email the report (Gmail SMTP, free) |
@@ -27,6 +27,8 @@
 - 2026-12-02: Structured JSON AI forecast with a free fallback when Gemini is down (503) or no key is set.
 - 2026-12-02: Public-repo cleanup: README rewrite, MIT license, local data and debug outputs untracked; `bot_data.db` removed from git history.
 - 2026-12-02: Project docs: status overview (this page), contribution conventions, agent context file.
+- 2026-12-02: One CI workflow on every PR and push to `main` (manual runs possible).
+- 2026-12-02: Report no longer crashes when Gemini times out; it falls back per stock.
 - Earlier: CLI, watchlist, Markdown report with charts, Cision press-release miner, Gemini integration, CI.
 
 ## Parked (not now)

@@ -155,7 +155,8 @@ def answer_question(question: str, context: str) -> str:
     return _call_gemini(
         prompt,
         system_prompt="You are an accurate analyst who answers questions about financial reports.",
-        max_tokens=250,
+        # 250 tokens cut answers off mid-sentence.
+        max_tokens=1200,
         temperature=0.3,
     )
 
