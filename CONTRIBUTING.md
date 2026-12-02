@@ -34,6 +34,10 @@ English only: code, identifiers, comments, docs, reports and commit messages. Th
 
 The project must stay free to run: free APIs and free tiers only. Never commit API keys; use environment variables locally and GitHub Actions secrets in CI.
 
-## Project status
+## Keeping docs current
 
-[`docs/STATUS.md`](docs/STATUS.md) tracks what's in progress, what's next, what's parked and the decisions log. Update it in the same pull request as the change.
+Update these in the same pull request as the change:
+
+- [`docs/roadmap.md`](docs/roadmap.md): what's in progress, next and parked.
+- [`docs/decisions.md`](docs/decisions.md): product and technical decisions, with the reasoning.
+- [`CHANGELOG.md`](CHANGELOG.md): user-visible changes, under *Unreleased*.
