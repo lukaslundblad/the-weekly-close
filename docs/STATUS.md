@@ -6,8 +6,8 @@
 
 ## Now
 
-- Repo being prepared to go public (README, license, cleanup), pending merge into `main`.
-- Removing `bot_data.db` (local watchlist + saved reports) from git history before going public.
+- `ci/single-workflow`: one CI workflow that also checks pull requests.
+- Then: make the repo public and protect `main` on GitHub.
 
 ## Next (proposed order, one branch each)
 
@@ -25,7 +25,8 @@
 ## Done
 
 - 2026-12-02: Structured JSON AI forecast with a free fallback when Gemini is down (503) or no key is set.
-- 2026-12-02: Public-repo cleanup: README rewrite, MIT license, local data and debug outputs untracked.
+- 2026-12-02: Public-repo cleanup: README rewrite, MIT license, local data and debug outputs untracked; `bot_data.db` removed from git history.
+- 2026-12-02: Project docs: status overview (this page), contribution conventions, agent context file.
 - Earlier: CLI, watchlist, Markdown report with charts, Cision press-release miner, Gemini integration, CI.
 
 ## Parked (not now)
