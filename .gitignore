@@ -12,6 +12,7 @@ wheels/
 # Generated report files
 reports/*.md
 reports/graphs/
+reports/llm_last_error.txt
 
 dist/
 build/

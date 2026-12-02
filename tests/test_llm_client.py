@@ -1,23 +1,80 @@
+import json
+import os
+import tempfile
 import unittest
 from unittest.mock import patch
 
-from llm.llm_client import generate_ai_forecast
+from llm.llm_client import LLMUnavailableError, generate_ai_forecast
+from reports.report_generator import _parse_forecast_json
+
+FORECAST_ARGS = (
+    "AAPL",
+    {"P/E": 20},
+    {"today": "1%", "one_week": "2%", "six_months": "10%"},
+    [{"title": "Test", "publisher": "Test"}],
+    {"Institutions": "0.5"},
+)
 
 
 class LLMClientTests(unittest.TestCase):
     def test_generate_ai_forecast_uses_gemini_backend(self) -> None:
-        with patch.dict("os.environ", {"GOOGLE_API_KEY": "test-key"}, clear=False):
+        # GOOGLE_API_KEY is read at import time, so patch the module constant.
+        with patch("llm.llm_client.GOOGLE_API_KEY", "test-key"):
             with patch("llm.llm_client._call_gemini", return_value="Gemini summary") as mock_call:
-                result = generate_ai_forecast(
-                    "AAPL",
-                    {"P/E": 20},
-                    {"today": "1%", "one_week": "2%", "six_months": "10%"},
-                    [{"title": "Test", "publisher": "Test"}],
-                    {"Institutions": "0.5"},
-                )
+                result = generate_ai_forecast(*FORECAST_ARGS)
 
         self.assertEqual(result, "Gemini summary")
         mock_call.assert_called_once()
+
+    def test_generate_ai_forecast_without_key_returns_fallback_json(self) -> None:
+        with patch("llm.llm_client.GOOGLE_API_KEY", None), patch.dict(os.environ, {"LLM_MOCK": ""}):
+            with patch("llm.llm_client._call_gemini") as mock_call:
+                result = generate_ai_forecast(
+                    "VOLV-B.ST",
+                    {"market_cap": 5e11},
+                    {"today": 0.01, "one_week": 0.03, "six_months": 0.10},
+                    [],
+                    {},
+                )
+
+        mock_call.assert_not_called()
+        data = json.loads(result)
+        self.assertEqual(set(data), {"Summary", "Strengths", "Risks", "Outlook"})
+        self.assertIn("positive", data["Summary"])
+        self.assertIn("Large market cap", data["Strengths"])
+
+    def test_generate_ai_forecast_falls_back_on_503(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, patch("os.getcwd", return_value=tmp):
+            with patch("llm.llm_client.GOOGLE_API_KEY", "test-key"):
+                with patch(
+                    "llm.llm_client._call_gemini",
+                    side_effect=LLMUnavailableError("HTTP 503: model overloaded, high demand"),
+                ):
+                    result = generate_ai_forecast(*FORECAST_ARGS)
+
+            self.assertIn("Automated fallback forecast", json.loads(result)["Summary"])
+            self.assertTrue(os.path.exists(os.path.join(tmp, "reports", "llm_last_error.txt")))
+
+    def test_generate_ai_forecast_reraises_non_transient_errors(self) -> None:
+        with patch("llm.llm_client.GOOGLE_API_KEY", "test-key"):
+            with patch(
+                "llm.llm_client._call_gemini",
+                side_effect=LLMUnavailableError("HTTP 400: API key not valid"),
+            ):
+                with self.assertRaises(LLMUnavailableError):
+                    generate_ai_forecast(*FORECAST_ARGS)
+
+
+class ParseForecastJsonTests(unittest.TestCase):
+    def test_parses_plain_json(self) -> None:
+        self.assertEqual(_parse_forecast_json('{"Summary": "ok"}'), {"Summary": "ok"})
+
+    def test_parses_fenced_json(self) -> None:
+        text = '```json\n{"Summary": "ok", "Risks": "a. b."}\n```'
+        self.assertEqual(_parse_forecast_json(text)["Risks"], "a. b.")
+
+    def test_returns_none_for_prose(self) -> None:
+        self.assertIsNone(_parse_forecast_json("Summary: things look fine."))
 
 
 if __name__ == "__main__":
