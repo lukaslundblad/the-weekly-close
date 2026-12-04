@@ -4,6 +4,14 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- Report files are named `output/weekly_close_<date>_<time>.md` (was `daily_report_...`), and the menu says "Generate report": the product is a weekly briefing. Older reports are still found for Q&A.
+
+### Removed
+
+- The unused plain-text `build_stock_section`, which also downloaded 5 years of price history it never used.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.

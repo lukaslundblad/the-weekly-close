@@ -26,7 +26,7 @@ uv sync                      # or: python -m pip install .
 uv run weekly-close          # or, after pip install: weekly-close
 ```
 
-The interactive menu lets you add or remove tickers (Yahoo Finance symbols, e.g. `VOLV-B.ST`), generate the daily report, and ask questions. Reports are written to `output/` as Markdown with charts in `output/graphs/`.
+The interactive menu lets you add or remove tickers (Yahoo Finance symbols, e.g. `VOLV-B.ST`), generate the report, and ask questions. Reports are written to `output/` as Markdown with charts in `output/graphs/`.
 
 To seed a sample Swedish watchlist:
 

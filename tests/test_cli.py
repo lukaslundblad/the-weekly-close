@@ -25,6 +25,20 @@ class FindLatestReportTests(unittest.TestCase):
 
             self.assertEqual(find_latest_report(Path(tmp)), newer)
 
+    def test_finds_new_and_legacy_report_names(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            legacy = Path(tmp) / "daily_report_2026-01-01_00-00-00.md"
+            current = Path(tmp) / "weekly_close_2026-01-02_00-00-00.md"
+            legacy.write_text("old", encoding="utf-8")
+            current.write_text("new", encoding="utf-8")
+            now = time.time()
+            os.utime(current, (now - 60, now - 60))
+            os.utime(legacy, (now, now))
+            # Newest by write time wins, whichever naming it uses.
+            self.assertEqual(find_latest_report(Path(tmp)), legacy)
+            os.utime(current, (now + 60, now + 60))
+            self.assertEqual(find_latest_report(Path(tmp)), current)
+
 
 if __name__ == "__main__":
     unittest.main()
