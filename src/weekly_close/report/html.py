@@ -67,6 +67,22 @@ a:hover { color:var(--up); }
 .up { color:var(--up); font-weight:600; }
 .down { color:var(--down); font-weight:600; }
 footer { margin-top:32px; color:var(--muted); font-size:12px; }
+/* Follows the reader's system setting. Charts keep their light background. */
+@media (prefers-color-scheme: dark) {
+  :root { --paper:#16181B; --card:#1F2226; --ink:#E8E6E1; --muted:#A3A09A;
+          --rule:#34383E; --hair:#2A2D32; --up:#7DB3FF; --down:#F2A65A; }
+  a { text-decoration-color:#5C5A55; }
+  img { background:#FFFFFF; border-radius:4px; }
+}
+/* Paper: one column, no navigation, stock cards kept whole where they fit. */
+@media print {
+  :root { --paper:#FFFFFF; }
+  .page { max-width:none; padding:0; }
+  nav.jump { display:none; }
+  .overview, .stocks { display:block; }
+  section, article { margin-bottom:12px; break-inside:avoid-page; }
+  a { text-decoration:none; }
+}
 """
 
 

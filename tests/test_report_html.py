@@ -55,6 +55,10 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn("<script>", self.page)
         self.assertIn("&lt;script&gt;", self.page)
 
+    def test_dark_mode_and_print_styles(self):
+        self.assertIn("@media (prefers-color-scheme: dark)", self.page)
+        self.assertIn("@media print", self.page)
+
     def test_chart_path_stays_relative(self):
         self.assertIn('src="graphs/ABC.ST_last_30d.png"', self.page)
 
