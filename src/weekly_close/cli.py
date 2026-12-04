@@ -71,7 +71,10 @@ def interactive_ask_question(connection: sqlite3.Connection) -> None:
         return
 
     if not is_llm_enabled():
-        print("LLM integration is not configured. Set GOOGLE_API_KEY to enable AI Q&A.")
+        print(
+            "LLM integration is not configured. Set GOOGLE_API_KEY "
+            "(and leave LLM_PROVIDER unset or set to gemini) to enable AI Q&A."
+        )
         return
 
     question = input("Enter your question about the report: ").strip()

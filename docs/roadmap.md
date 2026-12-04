@@ -1,6 +1,6 @@
 # Roadmap
 
-*Last updated: 2026-12-02*
+*Last updated: 2026-12-04*
 
 **Goal:** a weekly market briefing for a personal watchlist. Free to run, clean to read, useful in 2 minutes or in 15.
 
@@ -15,7 +15,7 @@ Each item is one branch and one pull request. Released changes are listed in the
 | # | Branch | What it delivers |
 |---|--------|------------------|
 | 1 | `feat/report-news` | News in the report. Yahoo's news feed is unreliable, so use Cision press releases, searched by company name (today the report searches by ticker, which finds little) |
-| 2 | `refactor/llm-provider-setting` | `LLM_PROVIDER=gemini\|none` setting behind a small adapter interface; one automatic retry when Gemini is busy |
+| 2 | `refactor/llm-provider-setting` | **In review.** `LLM_PROVIDER=gemini\|none` setting behind a small adapter interface; one automatic retry when Gemini is busy |
 | 3 | `feat/watchlist-file-search` | Watchlist in a file; add a stock by company name instead of its exact ticker |
 | 4 | `feat/world-status` | World-markets section at the top; large overnight moves flagged |
 | 5 | `feat/html-report` | Newspaper-style HTML report for desktop reading: TL;DR at the top, two columns, colour, small charts, compact stock cards. Design mockups first |
