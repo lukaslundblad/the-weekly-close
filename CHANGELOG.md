@@ -52,6 +52,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - World markets section at the top of the report: 14 indices, currencies (USD/SEK, EUR/SEK), Brent, gold, the US 10-year yield and the VIX, with the 1-day and 1-week change. Moves larger than 2.5 times that market's typical move over six months are flagged, and the three biggest weekly moves are named in one line.
+### Changed
+
+- The watchlist is a plain-text file, `watchlist.txt`, instead of a database table. An existing watchlist is moved to the file automatically the first time it is used.
+
+### Added
+
+- Add a stock by company name: the menu searches Yahoo Finance, lists matches with Nordic exchanges first, and adds the one you pick with its name. An exact ticker is added directly.
 
 ## [0.1.0] - 2026-12-02
 
