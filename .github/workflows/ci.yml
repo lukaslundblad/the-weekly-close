@@ -37,7 +37,14 @@ jobs:
 
       - name: Unit tests
         # No API keys are configured, so this also verifies the no-key fallback paths.
-        run: python -m unittest discover -s tests -p "test_*.py" -v
+        # Run under coverage; the report is informational, there is no minimum.
+        run: |
+          python -m pip install coverage
+          python -m coverage run --source=src -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Coverage summary
+        if: always()
+        run: python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build package
         run: |

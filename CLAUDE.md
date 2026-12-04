@@ -48,6 +48,7 @@ Outside the package: `tests/` (`unittest`, file names mirror modules; must pass 
 uv sync                                         # install (add --extra pdf for PDF extraction)
 uv run weekly-close                             # run the CLI (or: uv run python -m weekly_close)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
+uv run --with coverage coverage run --source=src -m unittest discover -s tests; uv run --with coverage coverage report   # coverage (CI shows it on each run's summary page)
 ```
 
 Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development).
