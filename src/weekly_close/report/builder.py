@@ -24,6 +24,7 @@ from weekly_close.market_data import (
 )
 from weekly_close.news.cision import fetch_article_text, fetch_company_press_releases
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
+from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
 
 
@@ -284,7 +285,9 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     return (Path(GRAPHS_DIR.name) / image_name).as_posix()
 
 
-def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
+def build_markdown_section(
+    ticker: str, include_forecast: bool = False, seen: SeenNews | None = None
+) -> str:
     history = fetch_stock_data(ticker, 180)
     metrics = fetch_stock_metrics(ticker)
     lines = [f"## {ticker}", ""]
@@ -330,11 +333,7 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     if news:
         lines.append("### Recent news")
         lines.append("")
-        for n in news:
-            title = n.get("title") or "(no title)"
-            publisher = n.get("publisher", "unknown")
-            link = n.get("link") or ""
-            lines.append(f"- [{title}]({link}) — {publisher}")
+        lines.extend(news_lines(ticker, news, seen))
         lines.append("")
 
     snapshot = fetch_company_snapshot(ticker)
@@ -487,15 +486,48 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
         report_path = save_markdown_report(connection, report, date_str)
         return report_path
 
+    seen = load_seen()
     for ticker in tickers:
-        section = build_markdown_section(ticker, include_forecast=include_forecast)
+        section = build_markdown_section(ticker, include_forecast=include_forecast, seen=seen)
         save_report(connection, ticker, section)
         report_lines.append(section)
         report_lines.append("")
 
     report = "\n".join(report_lines)
     report_path = save_markdown_report(connection, report, date_str)
+    _save_seen_safely(seen)
     return report_path
+
+
+def news_lines(ticker: str, news: list[dict], seen: SeenNews | None = None) -> list[str]:
+    """News bullets: items no earlier report showed come first, marked **New**.
+
+    The items are remembered in ``seen`` so the next report can tell them apart.
+    """
+    from datetime import date
+
+    new, earlier = seen.split(ticker, news) if seen is not None else ([], list(news))
+    lines = []
+    for item, is_new in [(n, True) for n in new] + [(n, False) for n in earlier]:
+        title = item.get("title") or "(no title)"
+        publisher = item.get("publisher", "unknown")
+        link = item.get("link") or ""
+        marker = "**New** · " if is_new else ""
+        lines.append(f"- {marker}[{title}]({link}) — {publisher}")
+    if seen is not None:
+        seen.remember(ticker, news, date.today())
+    return lines
+
+
+def _save_seen_safely(seen: SeenNews) -> None:
+    """Store which news this report showed; a failure must not lose the report."""
+    from datetime import date
+
+    try:
+        seen.prune(date.today())
+        save_seen(seen)
+    except OSError as exc:
+        print(f"Warning: could not save the seen-news state: {exc}")
 
 
 def save_markdown_report(connection, report_text: str, date_str: str) -> str:

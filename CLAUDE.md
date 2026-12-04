@@ -38,6 +38,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `llm/client.py` | Prompt building, Gemini call (raw `urllib`), structured JSON forecast, fallbacks |
 | `report/builder.py` | Builds the Markdown report and matplotlib charts |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
+| `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 
 Outside the package: `tests/` (`unittest`, file names mirror modules; must pass with no API key and without live network assertions), `scripts/` (`import_watchlist.py`; `smoke_*.py` are manual live-network checks, **not** tests), `docs/`.
