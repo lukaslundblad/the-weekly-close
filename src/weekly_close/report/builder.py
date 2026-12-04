@@ -13,7 +13,7 @@ from weekly_close.company_data import (
     fetch_insider_transactions,
     fetch_ticker_news,
 )
-from weekly_close.llm.client import LLMUnavailableError, generate_ai_forecast, is_llm_enabled
+from weekly_close.llm.client import LLMUnavailableError, generate_ai_forecast
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
     fetch_history,
@@ -215,10 +215,10 @@ def build_stock_section(ticker: str, include_forecast: bool = False) -> str:
         f"Last close: {format_currency(history['Close'].dropna().iloc[-1])}"
     )
     lines.append(
-        f"5-year graph data: 5-year history available via yfinance" if fetch_history(ticker, period="5y") is not None else "5-year data unavailable"
+        "5-year graph data: 5-year history available via yfinance" if fetch_history(ticker, period="5y") is not None else "5-year data unavailable"
     )
     lines.append(
-        f"1-month graph data: 1-month history available via yfinance" if fetch_history(ticker, period="1mo") is not None else "1-month data unavailable"
+        "1-month graph data: 1-month history available via yfinance" if fetch_history(ticker, period="1mo") is not None else "1-month data unavailable"
     )
 
     lines.append("Metrics:")
