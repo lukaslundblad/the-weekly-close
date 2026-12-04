@@ -25,6 +25,7 @@ from weekly_close.market_data import (
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.report.summary import Move, week_summary_section
+from weekly_close.report.context import price_context_lines
 from weekly_close.storage import save_report, save_report_file
 from weekly_close.world import build_world_markets_section
 
@@ -379,6 +380,10 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     lines.append("")
     lines.append(f"**Last close:** {format_currency(history['Close'].dropna().iloc[-1], currency)}")
     lines.append("")
+    context = price_context_lines(history, metrics)
+    if context:
+        lines.extend(context)
+        lines.append("")
 
     graph_path = plot_recent_history(history, ticker)
     if graph_path:
