@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 from typing import Any, Dict, List, Optional
 from email.utils import parsedate_to_datetime
 import re
+import unicodedata
 
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -89,22 +90,90 @@ def fetch_rss(url: str, timeout: int = 10) -> List[Dict[str, Any]]:
     return items
 
 
-_CISION_SEARCH_PATTERNS = [
-    # These are generic candidate patterns. They may require adjustment depending on Cision's current site.
-    'https://news.cision.com/search?q={query}&format=rss',
-    'https://news.cision.com/rss/search/?q={query}',
-    'https://news.cision.com/{query}/rss',
-]
+# Cision's public RSS search. Other URL shapes tried earlier (``/search?format=rss``,
+# ``/<query>/rss``) return 404, and ``/rss/<company-slug>`` returns the global
+# feed for any slug, so search is the only way to find one company's releases.
+_CISION_SEARCH_URL = 'https://news.cision.com/rss/search/?q={query}'
 
 
-def _try_cision_search(query: str, max_items: int = 10, timeout: int = 8) -> List[Dict[str, Any]]:
-    encoded = urllib.parse.quote_plus(query)
-    for pattern in _CISION_SEARCH_PATTERNS:
-        url = pattern.format(query=encoded)
-        items = fetch_rss(url, timeout=timeout)
-        if items:
-            return items[:max_items]
-    return []
+def _try_cision_search(query: str, timeout: int = 8) -> List[Dict[str, Any]]:
+    """All items Cision's search returns for `query` (about 24, newest first)."""
+    if not query or not query.strip():
+        return []
+    url = _CISION_SEARCH_URL.format(query=urllib.parse.quote_plus(query.strip()))
+    return fetch_rss(url, timeout=timeout)
+
+
+# Words in company names and Cision issuer slugs that say nothing about which
+# company it is (legal forms, share classes). Includes Nordic legal forms.
+_GENERIC_NAME_TOKENS = frozenset({
+    'ab', 'publ', 'asa', 'as', 'a', 's', 'oyj', 'abp', 'plc', 'inc', 'ltd', 'corp',
+    'co', 'the', 'ser', 'b', 'se',
+})
+
+_ISSUER_SLUG_RE = re.compile(r'^https?://news\.cision\.com/(?:[a-z]{2}/)?([^/]+)/r/', re.IGNORECASE)
+
+
+def _name_tokens(text: Optional[str]) -> set:
+    """Distinctive lower-case ASCII words of a company name or slug."""
+    if not text:
+        return set()
+    folded = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode('ascii').lower()
+    return {tok for tok in re.split(r'[^a-z0-9]+', folded) if tok and tok not in _GENERIC_NAME_TOKENS}
+
+
+def _issuer_slug(link: Optional[str]) -> Optional[str]:
+    """Issuer part of a Cision release URL: ``news.cision.com/<issuer>/r/...``."""
+    if not link:
+        return None
+    m = _ISSUER_SLUG_RE.match(link.strip())
+    return m.group(1).lower() if m else None
+
+
+def company_search_name(name: Optional[str]) -> Optional[str]:
+    """Search term for a yfinance company name: drops "(publ)" and share-class suffixes.
+
+    "AB Volvo (publ)" -> "AB Volvo"; "Volvo Car AB ser. B" -> "Volvo Car AB".
+    """
+    if not name:
+        return None
+    cleaned = re.sub(r'\(publ\.?\)', ' ', name, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bser\.?\s*[A-D]\b\.?', ' ', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\s+', ' ', cleaned).strip(' ,')
+    return cleaned or None
+
+
+def filter_by_issuer(items: List[Dict[str, Any]], company_name: str) -> List[Dict[str, Any]]:
+    """Keep only the releases published by the company itself.
+
+    Cision's search matches any release that mentions the name, so results mix
+    the company's own releases with others' (partners, funds, peers). Each
+    release URL names its issuer; the issuer whose slug best matches the
+    company name (Jaccard similarity of distinctive words, then most releases)
+    is kept. Returns an empty list when no issuer shares a word with the name,
+    rather than another company's news.
+    """
+    wanted = _name_tokens(company_name)
+    if not wanted:
+        return []
+
+    by_slug: Dict[str, List[Dict[str, Any]]] = {}
+    for it in items:
+        slug = _issuer_slug(it.get('link'))
+        if slug:
+            by_slug.setdefault(slug, []).append(it)
+
+    best_slug, best_key = None, (0.0, 0)
+    for slug, slug_items in by_slug.items():
+        slug_tokens = _name_tokens(slug)
+        overlap = len(wanted & slug_tokens)
+        if not overlap:
+            continue
+        key = (overlap / len(wanted | slug_tokens), len(slug_items))
+        if key > best_key:
+            best_slug, best_key = slug, key
+
+    return by_slug.get(best_slug, []) if best_slug else []
 
 
 def _dedupe_by_link_pubdate(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -128,36 +197,43 @@ def _dedupe_by_link_pubdate(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]
     return out
 
 
+# Words that mark a financial report in English release titles, e.g. "Interim
+# report January - September", "Nine-month report", "Volvo Group - the third
+# quarter 2026", "Q3 2026: ...".
+ENGLISH_REPORT_KEYWORDS = (
+    'earnings',
+    'results',
+    'interim report',
+    'year-end report',
+    'annual report',
+    'month report',
+    'quarter',
+)
+
+# Swedish words that mark a financial report. Kept in Swedish on purpose: they
+# match the Swedish-language titles that many Nordic issuers publish.
+SWEDISH_REPORT_KEYWORDS = (
+    'delårsrapport',
+    'bokslutskommuniké',
+    'årsredovisning',
+    'resultat',
+    'kvartalsrapport',
+    'halvårsrapport',
+    'årsbokslut',
+)
+
+# "Q1".."Q4" as a word, so "Q3 2026" matches but a product name like "AQ1" does not.
+_QUARTER_RE = re.compile(r'\bq[1-4]\b')
+
+
 def _is_financial_report(title: Optional[str]) -> bool:
-    """Detect whether a Cision announcement title refers to a financial report.
-
-    Detect whether an announcement title refers to a financial report.
-
-    The detection looks for a mix of English and legacy Swedish keywords that
-    commonly appear in Swedish press release titles. Swedish tokens are kept
-    in the `keywords` list to preserve backward-compatible detection of older
-    titles produced in Swedish.
-    """
+    """True when a release title looks like a financial report (English or Swedish)."""
     if not title:
         return False
     title_lower = title.lower()
-    keywords = [
-        # Legacy Swedish keywords (kept intentionally for backward compatibility)
-        'delårsrapport',
-        'bokslutskommuniké',
-        'årsredovisning',
-        'resultat',
-        'kvartalsrapport',
-        'årsbokslut',
-        # English equivalents to improve detection coverage
-        'earnings',
-        'results',
-        'q1',
-        'q2',
-        'q3',
-        'q4',
-    ]
-    return any(kw in title_lower for kw in keywords)
+    if _QUARTER_RE.search(title_lower):
+        return True
+    return any(kw in title_lower for kw in ENGLISH_REPORT_KEYWORDS + SWEDISH_REPORT_KEYWORDS)
 
 
 def _classify_announcement(title: Optional[str]) -> str:
@@ -167,66 +243,57 @@ def _classify_announcement(title: Optional[str]) -> str:
     return 'News'
 
 
-def fetch_company_press_releases(company_name: str, ticker: Optional[str] = None, max_items: int = 10, timeout: int = 8) -> List[Dict[str, Any]]:
-    """Try to find press releases for `company_name` (and `ticker` if provided).
+def _attach_content(item: Dict[str, Any], timeout: int) -> None:
+    """Add the release's extracted text as ``content`` when it can be fetched."""
+    link = item.get('link')
+    if not link:
+        return
+    try:
+        if _is_pdf_url(link):
+            text = fetch_pdf_text(link, timeout=max(timeout, 20))
+        else:
+            text = fetch_article_text(link, timeout=timeout)
+    except Exception:
+        text = None
+    if text:
+        item['content'] = text
 
-    Strategy:
-    1. Try direct Cision search patterns for company name
-    2. If ticker provided, try ticker as a query
-    3. If still nothing, return empty list (caller can fall back to other sources)
+
+def fetch_company_press_releases(
+    company_name: str,
+    ticker: Optional[str] = None,
+    max_items: int = 10,
+    timeout: int = 8,
+    fetch_content: bool = True,
+) -> List[Dict[str, Any]]:
+    """The company's own recent press releases on Cision, newest first.
+
+    Searches Cision for `company_name` and keeps only releases from the issuer
+    that matches the name (see `filter_by_issuer`). `ticker` is a last-resort
+    search term; Cision rarely matches ticker symbols. Each item is classified
+    (``type``) and, with `fetch_content`, gets its extracted text (``content``),
+    which costs one or more requests per item.
     """
     if not company_name:
         return []
 
-    # 1. try company name
-    items = _try_cision_search(company_name, max_items=max_items, timeout=timeout)
-    if items:
-        # runtime dedupe to avoid duplicate links/pubDates within this run
-        items = _dedupe_by_link_pubdate(items)
-
-        # classify and enrich items with extracted text (PDF or HTML) when possible
-        for it in items[:max_items]:
-            # Add announcement type classification
-            it['type'] = _classify_announcement(it.get('title'))
-            
-            link = it.get('link')
-            if not link:
-                continue
-            try:
-                if _is_pdf_url(link):
-                    text = fetch_pdf_text(link, timeout=max(timeout, 20))
-                else:
-                    text = fetch_article_text(link, timeout=timeout)
-            except Exception:
-                text = None
-            if text:
-                it['content'] = text
-        return items
-
-    # 2. try ticker
-    if ticker:
-        items = _try_cision_search(ticker, max_items=max_items, timeout=timeout)
+    items: List[Dict[str, Any]] = []
+    for query in (company_name, ticker):
+        if not query:
+            continue
+        items = filter_by_issuer(_try_cision_search(query, timeout=timeout), company_name)
         if items:
-            items = _dedupe_by_link_pubdate(items)
-            for it in items[:max_items]:
-                # Add announcement type classification
-                it['type'] = _classify_announcement(it.get('title'))
-                
-                link = it.get('link')
-                if not link:
-                    continue
-                try:
-                    if _is_pdf_url(link):
-                        text = fetch_pdf_text(link, timeout=max(timeout, 20))
-                    else:
-                        text = fetch_article_text(link, timeout=timeout)
-                except Exception:
-                    text = None
-                if text:
-                    it['content'] = text
-            return items
+            break
 
-    return []
+    items = _dedupe_by_link_pubdate(items)
+    items.sort(key=lambda it: it.get('pubDate') or '', reverse=True)
+    items = items[:max_items]
+
+    for it in items:
+        it['type'] = _classify_announcement(it.get('title'))
+        if fetch_content:
+            _attach_content(it, timeout)
+    return items
 
 
 def _is_pdf_url(url: Optional[str]) -> bool:
