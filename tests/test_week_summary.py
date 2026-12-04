@@ -1,0 +1,73 @@
+import unittest
+from unittest.mock import patch
+
+from weekly_close.report.summary import Move, week_summary_lines, week_summary_section
+
+INDEXES = [Move("OMXS30", 0.0214, 0.10), Move("S&P 500", 0.0311, 0.12)]
+STOCKS = [
+    Move("BTS-B.ST", 0.0827, 0.6673),
+    Move("SWEC-B.ST", 0.0035, 0.1080),
+    Move("VOLCAR-B.ST", -0.0695, -0.5432),
+    Move("NOPE.ST", None, None),
+]
+
+
+class SummaryTests(unittest.TestCase):
+    def setUp(self):
+        self.lines = week_summary_lines(INDEXES, STOCKS, benchmark="OMXS30")
+        self.text = "\n".join(self.lines)
+
+    def test_markets(self):
+        self.assertIn("**Markets this week:** OMXS30 +2.14%, S&P 500 +3.11%.", self.text)
+
+    def test_watchlist_breadth_and_average(self):
+        # (8.27 + 0.35 - 6.95) / 3 = 0.557%
+        self.assertIn("2 of 3 stocks rose this week; the average move was +0.56%.", self.text)
+
+    def test_best_and_worst(self):
+        self.assertIn("**Best and worst week:** BTS-B.ST +8.27%, VOLCAR-B.ST -6.95%.", self.text)
+
+    def test_against_the_benchmark(self):
+        self.assertIn("**Against OMXS30:** 1 of your 3 stocks did better than OMXS30 this week.", self.text)
+
+    def test_six_months(self):
+        self.assertIn("BTS-B.ST leads at +66.73%; VOLCAR-B.ST trails at -54.32%.", self.text)
+
+    def test_missing_data_is_named(self):
+        self.assertIn("**No price data this week:** NOPE.ST.", self.text)
+
+    def test_no_benchmark_line_without_benchmark(self):
+        text = "\n".join(week_summary_lines(INDEXES, STOCKS))
+        self.assertNotIn("Against", text)
+
+    def test_all_and_none_wording(self):
+        up = [Move("A", 0.05), Move("B", 0.04), Move("C", 0.03)]
+        text = "\n".join(week_summary_lines([Move("OMXS30", 0.01)], up, benchmark="OMXS30"))
+        self.assertIn("3 of 3 stocks rose", text)
+        self.assertIn("all 3 of your stocks did better than OMXS30", text)
+        text = "\n".join(week_summary_lines([Move("OMXS30", 0.10)], up, benchmark="OMXS30"))
+        self.assertIn("none of your 3 stocks did better than OMXS30", text)
+
+    def test_single_stock(self):
+        text = "\n".join(week_summary_lines([], [Move("A", -0.01, 0.2)]))
+        self.assertIn("0 of 1 stock rose", text)
+        self.assertNotIn("Best and worst", text)
+        self.assertNotIn("Over six months", text)
+        text = "\n".join(week_summary_lines([Move("OMXS30", 0.02)], [Move("A", -0.01)], benchmark="OMXS30"))
+        self.assertIn("your stock did not do better than OMXS30 this week.", text)
+
+    def test_empty_section(self):
+        self.assertEqual(week_summary_section([], []), "")
+        self.assertTrue(week_summary_section(INDEXES, []).startswith("## The week in two minutes\n"))
+
+
+class BuilderTests(unittest.TestCase):
+    def test_failure_returns_empty_section(self):
+        from weekly_close.report.builder import build_week_summary
+
+        with patch("weekly_close.report.builder._select_best_index_history", side_effect=RuntimeError("down")):
+            self.assertEqual(build_week_summary(["ABC"]), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

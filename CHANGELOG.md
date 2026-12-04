@@ -62,6 +62,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - "At a glance" table at the top of the watchlist: every stock's last close, 1-week and 6-month change, best week first, each linking to its section. Stocks without price data are named below it.
+### Added
+
+- "The week in two minutes" at the top of the report: index moves, how many watchlist stocks rose and the average move, best and worst week, how many beat OMXS30, and the six-month leader and laggard.
 
 ## [0.1.0] - 2026-12-02
 
