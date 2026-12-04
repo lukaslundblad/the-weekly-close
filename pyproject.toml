@@ -9,6 +9,7 @@ requires-python = ">=3.14"
 dependencies = [
     "yfinance>=1.4.1",
     "matplotlib>=3.8.0",
+    "markdown>=3.11.4",
 ]
 
 [project.optional-dependencies]

@@ -53,6 +53,14 @@ $env:GOOGLE_API_KEY = "<your key>"
 
 Without a key, reports still generate and the AI section uses the rule-based fallback. When Gemini is busy, the request is retried once before falling back. Set `LLM_PROVIDER=none` to turn the LLM off even when a key is set, and `LLM_MOCK=1` to use a fixed sample forecast during development.
 
+### HTML version of the report
+
+```powershell
+uv run python -m weekly_close.report.html     # newest report in output/, or pass a path
+```
+
+Writes an `.html` page next to the Markdown report; open it in a browser.
+
 ### Optional: PDF extraction
 
 ```powershell
@@ -89,6 +97,7 @@ All code lives in the `weekly_close` package under `src/`:
 | `storage.py` | SQLite storage for the watchlist and saved reports |
 | `seen_news.py` | Remembers which news earlier reports showed, so new items are marked |
 | `email_delivery.py` | Emails a report over SMTP (Gmail by default) |
+| `report/html.py` | HTML page for a report, laid out for desktop reading |
 | `paths.py` | Where the database and generated output live |
 
 Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md)).
