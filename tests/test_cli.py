@@ -40,6 +40,11 @@ class CommandTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.connection = initialize_database(Path(self.tmp.name) / "test.db")
         self.addCleanup(self.connection.close)
+        # Commands may write files relative to the working directory (reports,
+        # the watchlist file): keep them in the temporary folder.
+        old_cwd = os.getcwd()
+        os.chdir(self.tmp.name)
+        self.addCleanup(os.chdir, old_cwd)
 
     def run_args(self, *argv: str) -> tuple[int, str, str]:
         import io
