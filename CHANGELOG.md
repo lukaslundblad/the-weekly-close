@@ -4,6 +4,16 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Press releases in the report: each stock gets a "Press releases" section with the company's own Cision releases from the last 30 days (or the latest one, if older), with financial reports marked. Releases are found by company name, since searching by ticker found nothing.
+
+### Changed
+
+- The Cision search keeps only releases published by the company itself; it used to mix in releases from other companies that mention the name.
+- More report titles are recognised as financial reports (e.g. "Interim report", "Nine-month report", "the third quarter").
+- The AI forecast reuses the press releases fetched for the report instead of downloading them a second time, and sees their headlines.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.
