@@ -158,6 +158,7 @@ def fetch_company_snapshot(ticker_symbol: str) -> Dict[str, Any]:
         info = {}
 
     return {
+        "name": info.get("longName") or info.get("shortName"),
         "sector": info.get("sector") or "N/A",
         "industry": info.get("industry") or "N/A",
         "long_business_summary": info.get("longBusinessSummary") or "N/A",

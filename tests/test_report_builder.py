@@ -90,6 +90,107 @@ class TestAnalystRatings(unittest.TestCase):
         self.assertIsNone(summarize_analyst_ratings([{"Firm": "X", "To Grade": "Buy"}]))
 
 
+class TestPressReleaseLines(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime, timezone
+
+        self.now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+
+    def test_recent_releases_newest_first(self):
+        from weekly_close.report.builder import press_release_lines
+
+        releases = [
+            {"title": "Old news", "link": "https://x/1", "pubDate": "2026-11-10T08:00:00+00:00", "type": "News"},
+            {"title": "Q3 report", "link": "https://x/2", "pubDate": "2026-11-28T07:00:00+00:00", "type": "FinancialReport"},
+        ]
+        self.assertEqual(
+            press_release_lines(releases, now=self.now),
+            [
+                "- 2026-11-28 · [Q3 report](https://x/2) *(financial report)*",
+                "- 2026-11-10 · [Old news](https://x/1)",
+            ],
+        )
+
+    def test_only_latest_when_nothing_is_recent(self):
+        from weekly_close.report.builder import press_release_lines
+
+        releases = [
+            {"title": "A", "link": "https://x/a", "pubDate": "2026-08-01T08:00:00+00:00"},
+            {"title": "B", "link": "https://x/b", "pubDate": "2026-09-01T08:00:00+00:00"},
+        ]
+        self.assertEqual(
+            press_release_lines(releases, now=self.now),
+            ["- Nothing in the last 30 days. Latest: 2026-09-01 · [B](https://x/b)"],
+        )
+
+    def test_stale_or_undated_releases_are_left_out(self):
+        from weekly_close.report.builder import press_release_lines
+
+        releases = [
+            {"title": "2008 news", "link": "https://x/old", "pubDate": "2008-08-18T08:00:00+00:00"},
+            {"title": "No date", "link": "https://x/nodate", "pubDate": None},
+        ]
+        self.assertEqual(press_release_lines(releases, now=self.now), [])
+        self.assertEqual(press_release_lines([], now=self.now), [])
+
+
+class TestPressReleasesInSection(unittest.TestCase):
+    @patch("weekly_close.report.builder.fetch_earnings_calendar", return_value=[])
+    @patch("weekly_close.report.builder.fetch_analyst_recommendations", return_value=[])
+    @patch("weekly_close.report.builder.fetch_insider_transactions", return_value=[])
+    @patch("weekly_close.report.builder.fetch_basic_ownership_info", return_value={})
+    @patch("weekly_close.report.builder.fetch_company_press_releases")
+    @patch("weekly_close.report.builder.fetch_company_snapshot")
+    @patch("weekly_close.report.builder.fetch_ticker_news", return_value=[])
+    @patch("weekly_close.report.builder.plot_recent_history", return_value=None)
+    @patch("weekly_close.report.builder.fetch_stock_metrics", return_value={})
+    @patch("weekly_close.report.builder.fetch_stock_data")
+    def test_searches_by_company_name(self, stock_data_mock, _metrics, _plot, _news, snapshot_mock, press_mock, *_):
+        from datetime import datetime, timezone
+        from weekly_close.report.builder import build_markdown_section
+
+        stock_data_mock.return_value = pd.DataFrame(
+            {"Close": [10.0, 11.0]}, index=pd.date_range("2026-01-01", periods=2, freq="D")
+        )
+        snapshot_mock.return_value = {"name": "Bravida Holding AB (publ)"}
+        press_mock.return_value = [
+            {
+                "title": "Repurchase of shares",
+                "link": "https://news.cision.com/bravida-holding-ab/r/x,c1",
+                "pubDate": datetime.now(timezone.utc).isoformat(),
+                "type": "News",
+            }
+        ]
+        section = build_markdown_section("BRAV.ST")
+
+        press_mock.assert_called_once()
+        self.assertEqual(press_mock.call_args[0][0], "Bravida Holding AB")
+        self.assertEqual(press_mock.call_args[1]["ticker"], "BRAV.ST")
+        self.assertFalse(press_mock.call_args[1]["fetch_content"])
+        self.assertIn("### Press releases", section)
+        self.assertIn("[Repurchase of shares](https://news.cision.com/bravida-holding-ab/r/x,c1)", section)
+
+    @patch("weekly_close.report.builder.fetch_company_press_releases")
+    @patch("weekly_close.report.builder.fetch_company_snapshot", return_value={"name": None})
+    @patch("weekly_close.report.builder.fetch_ticker_news", return_value=[])
+    @patch("weekly_close.report.builder.plot_recent_history", return_value=None)
+    @patch("weekly_close.report.builder.fetch_stock_metrics", return_value={})
+    @patch("weekly_close.report.builder.fetch_stock_data")
+    def test_no_search_without_a_company_name(self, stock_data_mock, _metrics, _plot, _news, _snapshot, press_mock):
+        from weekly_close.report.builder import build_markdown_section
+
+        stock_data_mock.return_value = pd.DataFrame(
+            {"Close": [10.0, 11.0]}, index=pd.date_range("2026-01-01", periods=2, freq="D")
+        )
+        with patch("weekly_close.report.builder.fetch_basic_ownership_info", return_value={}), \
+             patch("weekly_close.report.builder.fetch_insider_transactions", return_value=[]), \
+             patch("weekly_close.report.builder.fetch_analyst_recommendations", return_value=[]), \
+             patch("weekly_close.report.builder.fetch_earnings_calendar", return_value=[]):
+            section = build_markdown_section("NONAME.ST")
+        press_mock.assert_not_called()
+        self.assertNotIn("### Press releases", section)
+
+
 class TestReportGenerator(unittest.TestCase):
 
     def test_format_percentage(self):

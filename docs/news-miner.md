@@ -5,14 +5,17 @@
 ## Main entry point
 
 ```python
-from weekly_close.news.cision import fetch_company_press_releases
+from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 
-items = fetch_company_press_releases("Volvo Cars", ticker="VOLCAR", max_items=10, timeout=8)
+name = company_search_name("Volvo Car AB (publ.)")   # -> "Volvo Car AB"
+items = fetch_company_press_releases(name, ticker="VOLCAR-B.ST", max_items=10, timeout=8)
 for item in items:
     print(f"[{item['type']}] {item['pubDate']} {item['title']}")
 ```
 
-`fetch_company_press_releases(company_name, ticker=None, max_items=10, timeout=8)` searches Cision for the company name (and the ticker as a fallback search term), removes duplicates, classifies each item and extracts its content. Search by **company name**: ticker symbols such as `BRAV.ST` rarely match. It returns an empty list when nothing is found or every request fails; it does not raise.
+`fetch_company_press_releases(company_name, ticker=None, max_items=10, timeout=8, fetch_content=True)` searches Cision for the company name, keeps only the company's own releases (see *Issuer filter* below), removes duplicates, sorts newest first, classifies each item and, with `fetch_content`, extracts its text. Search by **company name**: ticker symbols such as `BRAV.ST` never match, so the ticker is only a last-resort search term. `company_search_name` turns a yfinance name into a search term by dropping "(publ)" and share-class suffixes. The function returns an empty list when nothing is found or every request fails; it does not raise.
+
+The report calls it with `fetch_content=False` unless the AI forecast is on, since extracting text costs one or more requests per release.
 
 ## Item fields
 
@@ -40,7 +43,11 @@ Example:
 
 ## How it works
 
-**Classification.** A title counts as a `FinancialReport` when it contains report keywords in English (*earnings*, *results*, *Q1*–*Q4*, ...) or Swedish (*delårsrapport*, *bokslutskommuniké*, *årsredovisning*, ...). The Swedish keywords match Swedish-language source titles and are kept in a clearly named constant.
+**Search.** Cision's public RSS search, `https://news.cision.com/rss/search/?q=<name>`, returns about 24 recent releases that mention the name. Other URL shapes (`/search?format=rss`, `/<name>/rss`) return 404, and `/rss/<company-slug>` returns the global feed whatever the slug.
+
+**Issuer filter** (`filter_by_issuer`). Every release URL names its issuer: `news.cision.com/<issuer>/r/...`. The search results are grouped by issuer, and the issuer whose slug best matches the company name is kept (Jaccard similarity of the distinctive words, ignoring legal forms such as *AB*, *publ*, *ASA*; ties go to the issuer with more releases). So "AB Volvo" keeps `ab-volvo` and drops `volvo-trucks` and `volvo-car-ab--publ-`. When no issuer shares a word with the name (the company does not publish on Cision, e.g. Pandora), the result is empty rather than other companies' news.
+
+**Classification.** A title counts as a `FinancialReport` when it contains report keywords in English (*earnings*, *results*, *interim report*, *month report*, *quarter*, *Q1*–*Q4* as a word, ...) or Swedish (*delårsrapport*, *bokslutskommuniké*, *årsredovisning*, ...). The keywords are in `ENGLISH_REPORT_KEYWORDS` and `SWEDISH_REPORT_KEYWORDS`; the Swedish ones match Swedish-language source titles.
 
 **Deduplication.** Within one run, items with the same `(link, pubDate)` are dropped, keeping the first. Remembering items across runs is on the [roadmap](roadmap.md).
 

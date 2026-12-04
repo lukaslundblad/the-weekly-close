@@ -22,7 +22,7 @@ from weekly_close.market_data import (
     fetch_stock_metrics,
     summarize_performance,
 )
-from weekly_close.news.cision import fetch_article_text, fetch_company_press_releases
+from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.storage import save_report, save_report_file
 
@@ -130,6 +130,51 @@ def summarize_analyst_ratings(records: list[dict]) -> str | None:
             return None
         return f"{buy} buy · {hold} hold · {sell} sell ({total} analysts)"
     return None
+
+
+# Releases fetched per stock, and how they are shown: everything from the last
+# PRESS_RELEASE_RECENT_DAYS days (at most PRESS_RELEASE_MAX_SHOWN), otherwise the
+# latest one if it is less than PRESS_RELEASE_STALE_DAYS old.
+PRESS_RELEASE_FETCH_LIMIT = 5
+PRESS_RELEASE_MAX_SHOWN = 5
+PRESS_RELEASE_RECENT_DAYS = 30
+PRESS_RELEASE_STALE_DAYS = 180
+
+
+def press_release_lines(releases: list[dict], now=None) -> list[str]:
+    """Markdown bullets for a company's press releases, newest first."""
+    from datetime import datetime, timedelta, timezone
+
+    now = now or datetime.now(timezone.utc)
+
+    dated = []
+    for release in releases:
+        try:
+            published = datetime.fromisoformat(release.get("pubDate") or "")
+        except ValueError:
+            continue
+        if published.tzinfo is None:
+            published = published.replace(tzinfo=timezone.utc)
+        dated.append((published, release))
+    dated.sort(key=lambda pair: pair[0], reverse=True)
+
+    recent = [pair for pair in dated if now - pair[0] <= timedelta(days=PRESS_RELEASE_RECENT_DAYS)]
+    if recent:
+        shown, prefix = recent[:PRESS_RELEASE_MAX_SHOWN], ""
+    elif dated and now - dated[0][0] <= timedelta(days=PRESS_RELEASE_STALE_DAYS):
+        shown, prefix = dated[:1], f"Nothing in the last {PRESS_RELEASE_RECENT_DAYS} days. Latest: "
+    else:
+        return []
+
+    lines = []
+    for published, release in shown:
+        title = release.get("title") or "(no title)"
+        link = release.get("link")
+        text = f"[{title}]({link})" if link else title
+        if release.get("type") == "FinancialReport":
+            text += " *(financial report)*"
+        lines.append(f"- {prefix}{published.date().isoformat()} · {text}")
+    return lines
 
 
 INDEX_LABELS = {"swedish": "Sweden", "us": "United States"}
@@ -343,6 +388,23 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
         lines.append("")
 
     snapshot = fetch_company_snapshot(ticker)
+
+    # The company's own press releases, found on Cision by company name (Yahoo's
+    # news feed is often empty). Full text is only needed for the AI forecast.
+    search_name = company_search_name(snapshot.get("name"))
+    press_releases = (
+        fetch_company_press_releases(
+            search_name, ticker=ticker, max_items=PRESS_RELEASE_FETCH_LIMIT, fetch_content=include_forecast
+        )
+        if search_name
+        else []
+    )
+    press_lines = press_release_lines(press_releases)
+    if press_lines:
+        lines.append("### Press releases")
+        lines.append("")
+        lines.extend(press_lines)
+        lines.append("")
     facts = [snapshot.get(key) for key in ("sector", "industry", "country", "website")]
     facts = [str(fact) for fact in facts if _has_value(fact)]
     business_summary = snapshot.get("long_business_summary")
@@ -403,18 +465,13 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
 
     if include_forecast:
         try:
-            # Gather recent press releases to provide context for the LLM prompt
-            press_releases = fetch_company_press_releases(ticker, max_items=3)
-            press_texts = []
-            for pr in press_releases:
-                link = pr.get('link')
-                if link:
-                    text = fetch_article_text(link)
-                    if text:
-                        press_texts.append(text)
-
+            # Press release headlines and text give the LLM the company's own news.
+            press_texts = [pr["content"] for pr in press_releases if pr.get("content")]
+            llm_news = list(news) + [
+                {"title": pr.get("title"), "publisher": "company press release"} for pr in press_releases
+            ]
             ai_text = generate_ai_forecast(
-                ticker, metrics, performance, news, ownership, prior_texts=press_texts
+                ticker, metrics, performance, llm_news, ownership, prior_texts=press_texts
             )
             # Try to parse structured JSON from the LLM so we can reliably render sections.
             parsed = _parse_forecast_json(ai_text)
