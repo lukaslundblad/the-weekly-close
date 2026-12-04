@@ -39,6 +39,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/builder.py` | Builds the Markdown report and matplotlib charts |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
+| `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
 | `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
