@@ -47,7 +47,7 @@ flowchart LR
 
 - **Free to run.** Every source has a free tier: yfinance, Cision's public RSS, Gemini's free tier, Gmail SMTP, GitHub Actions. Nothing here costs money.
 - **One failure never costs the whole report.** Each stock section and each overview section is built in isolation; a failing source leaves a one-line note or drops that section, and the rest completes. Without an API key, or when Gemini is busy, a rule-based outlook takes the AI's place.
-- **Rules for facts, the LLM for prose.** Numbers, rankings and flags (the two-minute summary, unusual moves and volume) are computed, so they are always right. The LLM only writes the per-stock outlook, from numbers it is given with their units, and it is told never to give buy or sell calls.
+- **Rules for facts, the LLM for prose.** Numbers, rankings and flags (the two-minute summary, unusual moves and volume) are computed, so they are always right. The LLM only writes the per-stock outlook, from numbers it is given with their units, and the prompt tells it not to give investment advice.
 - **Relative, not absolute, thresholds.** A 2% move is noise for the VIX and news for gold, so world markets are flagged against their own volatility, and volume against the stock's own usual level.
 - **State as plain files.** The watchlist (`watchlist.txt`) and the seen-news memory (`seen_news.json`) are small text files, so a scheduled cloud run that starts from a fresh checkout can carry them; the local SQLite database only keeps report history.
 - **Fetch once.** Price histories are cached for the run, so sections share one download and show identical numbers.
