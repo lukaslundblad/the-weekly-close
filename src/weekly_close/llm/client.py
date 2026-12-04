@@ -16,8 +16,10 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any, Protocol
 
+from weekly_close.llm import cache as answer_cache
 from weekly_close.paths import LLM_ERROR_LOG
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
@@ -101,7 +103,11 @@ def generate_ai_forecast(
     news: list[dict[str, Any]],
     ownership: dict[str, Any],
     prior_texts: list[str] | None = None,
+    cache_path: Path | None = None,
 ) -> str:
+    """Forecast as a JSON string. With ``cache_path``, an answer to the exact
+    same prompt from the last 24 hours is reused instead of calling the model.
+    """
     # Without an LLM, first respect an explicit developer mock (LLM_MOCK=1).
     if not is_llm_enabled() and os.getenv("LLM_MOCK") == "1":
         return json.dumps(
@@ -125,14 +131,22 @@ def generate_ai_forecast(
 
     prompt = _build_forecast_prompt(ticker, metrics, performance, news, ownership, prior_texts=prior_texts)
 
+    if cache_path is not None:
+        cached = answer_cache.get_cached(prompt, cache_path)
+        if cached is not None:
+            return cached
+
     try:
-        return _complete(
+        answer = _complete(
             prompt,
             system_prompt="You are a helpful financial research assistant.",
             # Increase allowed output tokens so the model can produce full sections.
             max_tokens=1200,
             temperature=0.7,
         )
+        if cache_path is not None:
+            answer_cache.store(prompt, answer, cache_path)
+        return answer
     except LLMUnavailableError as e:
         # If the model is temporarily unavailable (503 / high demand), fall back
         # to a deterministic local forecast so reports remain useful.

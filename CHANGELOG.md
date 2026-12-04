@@ -74,6 +74,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Changed
 
 - The report title names the week ("The Weekly Close: week 49, 2026") and the date the prices are from ("Prices as of Friday 4 December 2026"), instead of a generation timestamp.
+### Added
+
+- AI forecasts for an identical prompt are reused for 24 hours (`output/llm_cache.json`), so generating a report again when prices haven't changed, such as at the weekend, doesn't spend free-tier quota. `WEEKLY_CLOSE_NO_LLM_CACHE=1` turns it off.
 
 ## [0.1.0] - 2026-12-02
 

@@ -60,6 +60,7 @@ uv run --with coverage coverage run --source=src -m unittest discover -s tests; 
 ```
 
 Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_PROVIDER=gemini|none` (default `gemini`; `none` always uses the rule-based fallback), `LLM_MOCK=1` (fixed sample forecast for development).
+Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development), `WEEKLY_CLOSE_NO_LLM_CACHE=1` (skip the 24-hour forecast cache in `output/llm_cache.json`, e.g. while changing the prompt).
 
 CI: one workflow, `.github/workflows/ci.yml` (`uv sync --locked`, entry point check, tests, package build) on Ubuntu and Windows, on every PR and push to `main`. `uv sync --locked` fails when `uv.lock` is out of date: run `uv lock` and commit it with the `pyproject.toml` change; can be started by hand (`gh workflow run ci.yml --ref <branch>`). GitHub sometimes starts PR runs several minutes late.
 
