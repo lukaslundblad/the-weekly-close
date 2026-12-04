@@ -66,7 +66,7 @@ All code lives in the `weekly_close` package under `src/`:
 | `storage.py` | SQLite storage for the watchlist and saved reports |
 | `paths.py` | Where the database and generated output live |
 
-Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md)).
+Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md), [metrics glossary](docs/metrics-glossary.md)).
 
 ## Tests
 
