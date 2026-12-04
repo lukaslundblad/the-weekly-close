@@ -17,7 +17,6 @@ from weekly_close.company_data import (
 from weekly_close.llm.client import LLMUnavailableError, generate_ai_forecast, is_llm_enabled
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
-    fetch_history,
     fetch_index_data,
     fetch_stock_data,
     fetch_stock_metrics,
@@ -224,51 +223,6 @@ def build_index_summary() -> str:
             lines.append("")
             lines.append(f"![{best_symbol} last 30 days]({graph_path})")
             lines.append("")
-
-    return "\n".join(lines)
-
-
-def build_stock_section(ticker: str, include_forecast: bool = False) -> str:
-    history = fetch_stock_data(ticker, 180)
-    metrics = fetch_stock_metrics(ticker)
-    lines = [f"=== {ticker} ==="]
-
-    if history is None:
-        return f"{ticker}: unable to fetch price history."
-
-    performance = summarize_performance(history)
-    lines.append(
-        f"Performance: today {format_percentage(performance.get('today'))}, "
-        f"1 week {format_percentage(performance.get('one_week'))}, "
-        f"6 months {format_percentage(performance.get('six_months'))}"
-    )
-    lines.append(
-        f"Last close: {format_currency(history['Close'].dropna().iloc[-1])}"
-    )
-    lines.append(
-        f"5-year graph data: 5-year history available via yfinance" if fetch_history(ticker, period="5y") is not None else "5-year data unavailable"
-    )
-    lines.append(
-        f"1-month graph data: 1-month history available via yfinance" if fetch_history(ticker, period="1mo") is not None else "1-month data unavailable"
-    )
-
-    lines.append("Metrics:")
-    lines.append(f"- P/E ratio: {metrics.get('pe_ratio') if metrics.get('pe_ratio') is not None else 'N/A'}")
-    lines.append(f"- Forward P/E: {metrics.get('forward_pe') if metrics.get('forward_pe') is not None else 'N/A'}")
-    lines.append(f"- PEG ratio: {metrics.get('peg_ratio') if metrics.get('peg_ratio') is not None else 'N/A'}")
-    lines.append(f"- EPS: {format_currency(metrics.get('eps'))}")
-    lines.append(f"- Dividend yield: {format_fraction(metrics.get('dividend_yield'))}")
-    lines.append(f"- Market cap: {format_number(metrics.get('market_cap'))}")
-    lines.append(f"- Beta: {format_number(metrics.get('beta'))}")
-    lines.append(f"- 52w low/high: {format_currency(metrics.get('fifty_two_week_low'))} / {format_currency(metrics.get('fifty_two_week_high'))}")
-    lines.append(f"- Average volume: {format_number(metrics.get('average_volume'))}")
-
-    if include_forecast:
-        lines.append("AI forecast summary:")
-        lines.append(
-            "- This section generates a short AI-driven forecast based on recent data. "
-            "It is not investment advice."
-        )
 
     return "\n".join(lines)
 
@@ -555,15 +509,21 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
     return report_path
 
 
+# Report files are output/weekly_close_<date>_<time>.md. Reports written before
+# the rename are named daily_report_*.md; the CLI still finds those.
+REPORT_FILE_PREFIX = "weekly_close_"
+LEGACY_REPORT_FILE_PREFIX = "daily_report_"
+
+
 def save_markdown_report(connection, report_text: str, date_str: str) -> str:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = date_str.replace(":", "-").replace(" ", "_")
-    report_path = OUTPUT_DIR / f"daily_report_{safe_name}.md"
+    report_path = OUTPUT_DIR / f"{REPORT_FILE_PREFIX}{safe_name}.md"
     report_path.write_text(report_text, encoding="utf-8")
     save_report_file(
         connection,
         str(report_path.resolve()),
         report_text,
-        description=f"Daily report generated {date_str}",
+        description=f"Report generated {date_str}",
     )
     return str(report_path.resolve())

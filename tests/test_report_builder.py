@@ -158,7 +158,7 @@ class TestReportGenerator(unittest.TestCase):
                 with patch("weekly_close.report.builder.save_report_file") as save_mock:
                     report_path = save_markdown_report(connection, "Hello report", "2026-01-01 00:00:00")
 
-                expected_path = Path(tmpdir) / "output" / "daily_report_2026-01-01_00-00-00.md"
+                expected_path = Path(tmpdir) / "output" / "weekly_close_2026-01-01_00-00-00.md"
                 self.assertEqual(Path(report_path), expected_path)
                 self.assertTrue(expected_path.exists())
                 self.assertEqual(expected_path.read_text(encoding="utf-8"), "Hello report")
@@ -167,14 +167,13 @@ class TestReportGenerator(unittest.TestCase):
                     connection,
                     str(expected_path.resolve()),
                     "Hello report",
-                    description="Daily report generated 2026-01-01 00:00:00",
+                    description="Report generated 2026-01-01 00:00:00",
                 )
             finally:
                 os.chdir(old_cwd)
 
     @patch("weekly_close.report.builder.fetch_stock_data")
     @patch("weekly_close.report.builder.fetch_stock_metrics")
-    @patch("weekly_close.report.builder.fetch_history")
     @patch("weekly_close.report.builder.fetch_ticker_news")
     @patch("weekly_close.report.builder.fetch_basic_ownership_info")
     @patch("weekly_close.report.builder.plot_recent_history")
@@ -183,7 +182,6 @@ class TestReportGenerator(unittest.TestCase):
         plot_mock,
         ownership_mock,
         news_mock,
-        history_mock,
         metrics_mock,
         stock_data_mock,
     ):
@@ -192,7 +190,6 @@ class TestReportGenerator(unittest.TestCase):
             index=pd.date_range("2026-01-01", periods=5, freq="D"),
         )
         stock_data_mock.return_value = history_df
-        history_mock.return_value = history_df
         metrics_mock.return_value = {
             "pe_ratio": 10.0,
             "forward_pe": 9.0,
