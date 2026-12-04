@@ -101,7 +101,7 @@ def save_report_file(connection: sqlite3.Connection, file_path: str, content: st
 
 def get_latest_report(connection: sqlite3.Connection, ticker: str) -> str | None:
     cursor = connection.execute(
-        "SELECT content FROM reports WHERE ticker = ? ORDER BY generated_at DESC LIMIT 1",
+        "SELECT content FROM reports WHERE ticker = ? ORDER BY generated_at DESC, id DESC LIMIT 1",
         (ticker,),
     )
     row = cursor.fetchone()
@@ -110,7 +110,7 @@ def get_latest_report(connection: sqlite3.Connection, ticker: str) -> str | None
 
 def get_reports(connection: sqlite3.Connection, limit: int = 10) -> list[tuple[int, str, str, str]]:
     cursor = connection.execute(
-        "SELECT id, ticker, generated_at, content FROM reports ORDER BY generated_at DESC LIMIT ?",
+        "SELECT id, ticker, generated_at, content FROM reports ORDER BY generated_at DESC, id DESC LIMIT ?",
         (limit,),
     )
     return [(row[0], row[1], row[2], row[3]) for row in cursor.fetchall()]
@@ -118,7 +118,7 @@ def get_reports(connection: sqlite3.Connection, limit: int = 10) -> list[tuple[i
 
 def get_report_files(connection: sqlite3.Connection, limit: int = 10) -> list[tuple[int, str, str, str | None, str]]:
     cursor = connection.execute(
-        "SELECT id, file_path, generated_at, description, content FROM report_files ORDER BY generated_at DESC LIMIT ?",
+        "SELECT id, file_path, generated_at, description, content FROM report_files ORDER BY generated_at DESC, id DESC LIMIT ?",
         (limit,),
     )
     return [(row[0], row[1], row[2], row[3], row[4]) for row in cursor.fetchall()]

@@ -10,6 +10,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - A stock that fails to load no longer stops the whole report: it gets a short note and the other stocks are still reported. The same applies to the index summary.
 - The Company section no longer shows "N/A · N/A · N/A" for stocks without a profile.
 - The Earnings calendar section was always missing: current yfinance returns the calendar as a dict, which was dropped. It now shows the next report date with the EPS estimate and range, and an upcoming ex-dividend date.
+- Saved reports saved within the same second are now returned newest first; before, the "latest" report could be the older one.
 
 ## [0.1.0] - 2026-12-02
 
