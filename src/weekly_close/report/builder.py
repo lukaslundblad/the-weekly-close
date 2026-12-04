@@ -16,7 +16,6 @@ from weekly_close.company_data import (
 from weekly_close.llm.client import LLMUnavailableError, generate_ai_forecast, is_llm_enabled
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
-    fetch_history,
     fetch_index_data,
     fetch_stock_data,
     fetch_stock_metrics,
