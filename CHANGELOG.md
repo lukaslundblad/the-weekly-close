@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- One-off commands next to the interactive menu: `weekly-close report [--no-forecast] [--tickers ...]`, `list`, `add`, `remove`. `report` prints only the report's path, so a script or the planned scheduled run can pick it up.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.

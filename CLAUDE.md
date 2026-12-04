@@ -30,7 +30,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 
 | Path (in `src/weekly_close/`) | Role |
 |------|------|
-| `cli.py` | Interactive menu; `run()` is the `weekly-close` entry point |
+| `cli.py` | Interactive menu and one-off commands (`report`, `list`, `add`, `remove`); `run()` is the `weekly-close` entry point |
 | `market_data.py` | Prices, metrics (incl. currency), performance via yfinance. Performance values are **fractions** (0.02 = 2%) |
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
@@ -47,6 +47,7 @@ Outside the package: `tests/` (`unittest`, file names mirror modules; must pass 
 ```powershell
 uv sync                                         # install (add --extra pdf for PDF extraction)
 uv run weekly-close                             # run the CLI (or: uv run python -m weekly_close)
+uv run weekly-close report --no-forecast         # one-off report, prints its path (see --help)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
 ```
 

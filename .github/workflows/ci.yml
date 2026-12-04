@@ -35,6 +35,9 @@ jobs:
       - name: CLI entry point is installed
         run: python -c "import shutil, sys; sys.exit(0 if shutil.which('weekly-close') else 1)"
 
+      - name: CLI commands parse
+        run: weekly-close --help && weekly-close report --help
+
       - name: Unit tests
         # No API keys are configured, so this also verifies the no-key fallback paths.
         run: python -m unittest discover -s tests -p "test_*.py" -v
