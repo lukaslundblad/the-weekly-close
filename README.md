@@ -44,6 +44,14 @@ $env:GOOGLE_API_KEY = "<your key>"
 
 Without a key, reports still generate and the AI section uses the rule-based fallback. Set `LLM_MOCK=1` to use a fixed sample forecast during development.
 
+### HTML version of the report
+
+```powershell
+uv run python -m weekly_close.report.html     # newest report in output/, or pass a path
+```
+
+Writes an `.html` page next to the Markdown report; open it in a browser.
+
 ### Optional: PDF extraction
 
 ```powershell
@@ -64,6 +72,7 @@ All code lives in the `weekly_close` package under `src/`:
 | `llm/client.py` | Prompt building, Gemini calls, structured forecast and fallback |
 | `report/builder.py` | Builds the Markdown report and charts |
 | `storage.py` | SQLite storage for the watchlist and saved reports |
+| `report/html.py` | HTML page for a report, laid out for desktop reading |
 | `paths.py` | Where the database and generated output live |
 
 Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md)).
