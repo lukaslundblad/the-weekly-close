@@ -3,6 +3,7 @@ import sys
 import tempfile
 import types
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pandas as pd
@@ -200,3 +201,24 @@ class TestReportGenerator(unittest.TestCase):
         self.assertNotIn("Data availability", section)
         # Ownership with no data is left out instead of printing N/A lines.
         self.assertNotIn("### Ownership", section)
+
+
+class HeaderTests(unittest.TestCase):
+    def test_weekend_report_names_the_week_and_friday(self):
+        from weekly_close.report.builder import build_markdown_header
+
+        header = build_markdown_header("2026-12-06 07:30:00")  # A Sunday.
+        self.assertTrue(header.startswith("# The Weekly Close: week 49, 2026\n"))
+        self.assertIn("*Prices as of Friday 4 December 2026 · generated 2026-12-06 07:30*", header)
+
+    def test_weekday_report_uses_that_day(self):
+        from weekly_close.report.builder import last_trading_day
+
+        self.assertEqual(last_trading_day(date(2026, 12, 2)), date(2026, 12, 2))
+        self.assertEqual(last_trading_day(date(2026, 12, 5)), date(2026, 12, 4))
+
+    def test_iso_week_year_at_new_year(self):
+        from weekly_close.report.builder import build_markdown_header
+
+        # 1 January 2027 is a Friday in ISO week 53 of 2026.
+        self.assertIn("week 53, 2026", build_markdown_header("2027-01-01 08:00:00"))

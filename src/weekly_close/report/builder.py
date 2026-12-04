@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import re
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Iterable
 
@@ -242,8 +243,38 @@ def build_stock_section(ticker: str, include_forecast: bool = False) -> str:
     return "\n".join(lines)
 
 
+# English names, independent of the computer's locale setting.
+_DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_MONTH_NAMES = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+
+
+def last_trading_day(day: date) -> date:
+    """The weekday on or before ``day``: Friday for a weekend report.
+
+    Exchange holidays are not known here, so on a holiday this names the
+    holiday itself; the prices are still the latest available.
+    """
+    while day.weekday() >= 5:  # Saturday or Sunday
+        day -= timedelta(days=1)
+    return day
+
+
 def build_markdown_header(date_str: str) -> str:
-    return f"# The Weekly Close: market report\n\n*Generated: {date_str}*\n\n"
+    """Title with the ISO week, then the price date and generation time.
+
+    ``date_str`` is the generation time, ``YYYY-MM-DD HH:MM:SS``.
+    """
+    generated = datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S")
+    week_year, week, _ = generated.date().isocalendar()
+    prices = last_trading_day(generated.date())
+    price_text = f"{_DAY_NAMES[prices.weekday()]} {prices.day} {_MONTH_NAMES[prices.month - 1]} {prices.year}"
+    return (
+        f"# The Weekly Close: week {week}, {week_year}\n\n"
+        f"*Prices as of {price_text} · generated {generated:%Y-%m-%d %H:%M}*\n\n"
+    )
 
 
 def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
