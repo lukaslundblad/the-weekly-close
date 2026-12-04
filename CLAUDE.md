@@ -38,6 +38,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, one retry when busy), structured JSON forecast, fallbacks |
 | `report/builder.py` | Builds the Markdown report and matplotlib charts |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
+| `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
 | `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
