@@ -49,6 +49,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - One-off commands next to the interactive menu: `weekly-close report [--no-forecast] [--tickers ...]`, `list`, `add`, `remove`. `report` prints only the report's path, so a script or the planned scheduled run can pick it up.
 - CI installs the exact versions pinned in `uv.lock` (it used to resolve the newest versions with pip), fails when the lock file is out of date, and runs on Windows as well as Linux.
+### Added
+
+- World markets section at the top of the report: 14 indices, currencies (USD/SEK, EUR/SEK), Brent, gold, the US 10-year yield and the VIX, with the 1-day and 1-week change. Moves larger than 2.5 times that market's typical move over six months are flagged, and the three biggest weekly moves are named in one line.
 
 ## [0.1.0] - 2026-12-02
 
