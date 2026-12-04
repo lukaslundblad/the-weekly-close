@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Fixed
 
+- The AI forecast prompt stated performance, yields and ownership as raw fractions ("0.0035") and amounts without units, which the model could misread by a factor of 100. Every number now carries its unit: "+0.35%", "52.2 billion SEK", "unavailable" for missing values.
 - Dividend yield was shown 100 times too high (e.g. 31.00% instead of 0.31%): yfinance reports it as a percent number, unlike the other ratios. It is now converted to a fraction when fetched.
 
 ## [0.1.0] - 2026-12-02
