@@ -50,6 +50,20 @@ Without a key, reports still generate and the AI section uses the rule-based fal
 uv sync --extra pdf          # or: python -m pip install .[pdf]
 ```
 
+### Optional: email the report
+
+Send the newest report in `output/` by email (Gmail SMTP; free). Create a Gmail [app password](https://myaccount.google.com/apppasswords) first, then:
+
+```powershell
+$env:WEEKLY_CLOSE_SMTP_USER = "you@gmail.com"
+$env:WEEKLY_CLOSE_SMTP_PASSWORD = "<app password>"
+$env:WEEKLY_CLOSE_EMAIL_TO = "you@gmail.com"        # comma-separate several
+uv run python -m weekly_close.email_delivery          # or pass a report path
+uv run python -m weekly_close.email_delivery --dry-run   # write an .eml file, send nothing
+```
+
+The email has the report as plain text, with the Markdown file and its charts attached. `WEEKLY_CLOSE_SMTP_HOST` and `WEEKLY_CLOSE_SMTP_PORT` select another SMTP-over-SSL server.
+
 ## Project structure
 
 All code lives in the `weekly_close` package under `src/`:
@@ -64,6 +78,7 @@ All code lives in the `weekly_close` package under `src/`:
 | `llm/client.py` | Prompt building, Gemini calls, structured forecast and fallback |
 | `report/builder.py` | Builds the Markdown report and charts |
 | `storage.py` | SQLite storage for the watchlist and saved reports |
+| `email_delivery.py` | Emails a report over SMTP (Gmail by default) |
 | `paths.py` | Where the database and generated output live |
 
 Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md)).

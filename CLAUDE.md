@@ -38,6 +38,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `llm/client.py` | Prompt building, Gemini call (raw `urllib`), structured JSON forecast, fallbacks |
 | `report/builder.py` | Builds the Markdown report and matplotlib charts |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
+| `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
 | `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 
 Outside the package: `tests/` (`unittest`, file names mirror modules; must pass with no API key and without live network assertions), `scripts/` (`import_watchlist.py`; `smoke_*.py` are manual live-network checks, **not** tests), `docs/`.
@@ -50,7 +51,7 @@ uv run weekly-close                             # run the CLI (or: uv run python
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
 ```
 
-Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development).
+Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development), `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO` (email delivery). Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 
 CI: one workflow, `.github/workflows/ci.yml` (entry point check, tests, package build) on every PR and push to `main`; can be started by hand (`gh workflow run ci.yml --ref <branch>`). GitHub sometimes starts PR runs several minutes late.
 
