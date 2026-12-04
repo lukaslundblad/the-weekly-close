@@ -22,6 +22,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Removed
 
 - The unused plain-text `build_stock_section`, which also downloaded 5 years of price history it never used.
+### Changed
+
+- Each price history is downloaded once per run (reused for 15 minutes), so report sections that need the same stock share one download and show identical numbers while markets are open.
 
 ## [0.1.0] - 2026-12-02
 
