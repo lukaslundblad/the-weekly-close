@@ -1,22 +1,97 @@
-"""Gemini client: forecast and Q&A prompts, with deterministic fallbacks."""
+"""LLM client: forecast and Q&A prompts, with deterministic fallbacks.
+
+The provider is a setting, ``LLM_PROVIDER``:
+
+- ``gemini`` (default): Google's Gemini free tier; needs ``GOOGLE_API_KEY``
+  or ``GEMINI_API_KEY``.
+- ``none``: never call an LLM; forecasts use the rule-based fallback.
+
+Each provider implements the small `LLMProvider` interface, so another free
+provider can be added without touching the prompt or fallback code.
+"""
 from __future__ import annotations
 import json
 import os
+import sys
+import time
 import urllib.error
 import urllib.request
-from typing import Any
+from typing import Any, Protocol
 
 from weekly_close.paths import LLM_ERROR_LOG
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
 
+DEFAULT_PROVIDER = "gemini"
+PROVIDERS = ("gemini", "none")
 
-def is_llm_enabled() -> bool:
-    return bool(GOOGLE_API_KEY)
+# One retry when Gemini says it is busy, after a short pause.
+_RETRY_DELAY_SECONDS = 5
+_BUSY_ERROR_MARKERS = ("503", "unavailable", "high demand", "overloaded")
 
 
 class LLMUnavailableError(RuntimeError):
     pass
+
+
+class LLMProvider(Protocol):
+    """What the rest of the app needs from an LLM."""
+
+    name: str
+
+    def complete(self, prompt: str, *, system_prompt: str, max_tokens: int, temperature: float) -> str:
+        """Return the model's text for `prompt`; raise LLMUnavailableError on failure."""
+        ...
+
+
+class GeminiProvider:
+    name = "gemini"
+
+    def complete(self, prompt: str, *, system_prompt: str, max_tokens: int, temperature: float) -> str:
+        try:
+            return _call_gemini(prompt, system_prompt=system_prompt, max_tokens=max_tokens, temperature=temperature)
+        except LLMUnavailableError as exc:
+            if not _is_busy_error(exc):
+                raise
+            # The free tier is often briefly overloaded; one retry usually gets through.
+            time.sleep(_RETRY_DELAY_SECONDS)
+            return _call_gemini(prompt, system_prompt=system_prompt, max_tokens=max_tokens, temperature=temperature)
+
+
+def _is_busy_error(error: Exception) -> bool:
+    message = str(error).lower()
+    return any(marker in message for marker in _BUSY_ERROR_MARKERS)
+
+
+def provider_name() -> str:
+    """The configured provider (``LLM_PROVIDER``); an unknown value counts as "none"."""
+    name = (os.getenv("LLM_PROVIDER") or DEFAULT_PROVIDER).strip().lower()
+    if name not in PROVIDERS:
+        print(
+            f"Warning: unknown LLM_PROVIDER {name!r}; expected one of {', '.join(PROVIDERS)}. "
+            "Using the rule-based fallback.",
+            file=sys.stderr,
+        )
+        return "none"
+    return name
+
+
+def get_provider() -> LLMProvider | None:
+    """The provider to call, or None when no LLM is configured or wanted."""
+    if provider_name() == "gemini" and GOOGLE_API_KEY:
+        return GeminiProvider()
+    return None
+
+
+def is_llm_enabled() -> bool:
+    return get_provider() is not None
+
+
+def _complete(prompt: str, *, system_prompt: str, max_tokens: int, temperature: float) -> str:
+    provider = get_provider()
+    if provider is None:
+        raise LLMUnavailableError("No LLM provider configured (set GOOGLE_API_KEY, or LLM_PROVIDER)")
+    return provider.complete(prompt, system_prompt=system_prompt, max_tokens=max_tokens, temperature=temperature)
 
 
 def generate_ai_forecast(
@@ -27,7 +102,7 @@ def generate_ai_forecast(
     ownership: dict[str, Any],
     prior_texts: list[str] | None = None,
 ) -> str:
-    # If no API key is present, first respect an explicit developer mock (LLM_MOCK=1).
+    # Without an LLM, first respect an explicit developer mock (LLM_MOCK=1).
     if not is_llm_enabled() and os.getenv("LLM_MOCK") == "1":
         return json.dumps(
             {
@@ -41,14 +116,17 @@ def generate_ai_forecast(
     # No API key and no explicit mock: generate a deterministic, rule-based forecast
     # so reports remain useful even without external LLM access.
     if not is_llm_enabled():
-        return _fallback_forecast(
-            ticker, metrics, performance, reason="until an LLM key is configured"
+        reason = (
+            "because the LLM is turned off (LLM_PROVIDER=none)"
+            if provider_name() == "none"
+            else "until an LLM key is configured"
         )
+        return _fallback_forecast(ticker, metrics, performance, reason=reason)
 
     prompt = _build_forecast_prompt(ticker, metrics, performance, news, ownership, prior_texts=prior_texts)
 
     try:
-        return _call_gemini(
+        return _complete(
             prompt,
             system_prompt="You are a helpful financial research assistant.",
             # Increase allowed output tokens so the model can produce full sections.
@@ -154,7 +232,7 @@ def answer_question(question: str, context: str) -> str:
         f"Report context:\n{context}\n\n"
         f"Question: {question}"
     )
-    return _call_gemini(
+    return _complete(
         prompt,
         system_prompt="You are an accurate analyst who answers questions about financial reports.",
         # 250 tokens cut answers off mid-sentence.
@@ -164,7 +242,7 @@ def answer_question(question: str, context: str) -> str:
 
 
 def _call_gemini(prompt: str, *, system_prompt: str, max_tokens: int, temperature: float) -> str:
-    if not is_llm_enabled():
+    if not GOOGLE_API_KEY:
         raise LLMUnavailableError("Google AI Studio API key not configured")
 
     # We include the system instruction as a "user" role first in the conversation.
@@ -188,14 +266,15 @@ def _call_gemini(prompt: str, *, system_prompt: str, max_tokens: int, temperatur
 
     url = (
         "https://generativelanguage.googleapis.com/v1/models/"
-        "gemini-3.1-flash-lite:generateContent?key="
-        f"{GOOGLE_API_KEY}"
+        "gemini-3.1-flash-lite:generateContent"
     )
 
+    # The key goes in a header, not the URL, so it cannot leak into error
+    # messages, logs or proxy access logs that record URLs.
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": GOOGLE_API_KEY},
         method="POST",
     )
 

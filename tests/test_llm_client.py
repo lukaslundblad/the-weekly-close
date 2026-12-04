@@ -2,10 +2,18 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from unittest.mock import patch
 
-from weekly_close.llm.client import LLMUnavailableError, _call_gemini, generate_ai_forecast
+from weekly_close.llm.client import (
+    LLMUnavailableError,
+    _call_gemini,
+    answer_question,
+    generate_ai_forecast,
+    get_provider,
+    is_llm_enabled,
+)
 from weekly_close.report.builder import _parse_forecast_json
 
 FORECAST_ARGS = (
@@ -18,6 +26,16 @@ FORECAST_ARGS = (
 
 
 class LLMClientTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # Default provider, whatever the developer's shell has set.
+        env = patch.dict(os.environ, {"LLM_PROVIDER": ""})
+        env.start()
+        self.addCleanup(env.stop)
+        # The busy-error retry waits a few seconds; tests should not.
+        sleep = patch("weekly_close.llm.client.time.sleep")
+        self.sleep_mock = sleep.start()
+        self.addCleanup(sleep.stop)
+
     def test_generate_ai_forecast_uses_gemini_backend(self) -> None:
         # GOOGLE_API_KEY is read at import time, so patch the module constant.
         with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"):
@@ -52,11 +70,13 @@ class LLMClientTests(unittest.TestCase):
                 with patch(
                     "weekly_close.llm.client._call_gemini",
                     side_effect=LLMUnavailableError("HTTP 503: model overloaded, high demand"),
-                ):
+                ) as mock_call:
                     result = generate_ai_forecast(*FORECAST_ARGS)
 
             self.assertIn("Automated fallback forecast", json.loads(result)["Summary"])
             self.assertTrue(log_path.exists())
+            # Tried once, retried once, then fell back.
+            self.assertEqual(mock_call.call_count, 2)
 
     def test_generate_ai_forecast_falls_back_when_gemini_times_out(self) -> None:
         # Regression: a read timeout used to escape as TimeoutError and crash the whole report.
@@ -89,6 +109,73 @@ class LLMClientTests(unittest.TestCase):
             ):
                 with self.assertRaises(LLMUnavailableError):
                     generate_ai_forecast(*FORECAST_ARGS)
+
+
+class ProviderSettingTests(unittest.TestCase):
+    def setUp(self) -> None:
+        sleep = patch("weekly_close.llm.client.time.sleep")
+        self.sleep_mock = sleep.start()
+        self.addCleanup(sleep.stop)
+
+    def test_busy_gemini_is_retried_once(self) -> None:
+        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": "gemini"}):
+            with patch(
+                "weekly_close.llm.client._call_gemini",
+                side_effect=[LLMUnavailableError("HTTP 503 UNAVAILABLE"), '{"Summary": "ok"}'],
+            ) as mock_call:
+                result = generate_ai_forecast(*FORECAST_ARGS)
+
+        self.assertEqual(result, '{"Summary": "ok"}')
+        self.assertEqual(mock_call.call_count, 2)
+        self.sleep_mock.assert_called_once()
+
+    def test_other_errors_are_not_retried(self) -> None:
+        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": ""}):
+            with patch(
+                "weekly_close.llm.client._call_gemini",
+                side_effect=LLMUnavailableError("HTTP 400: API key not valid"),
+            ) as mock_call:
+                with self.assertRaises(LLMUnavailableError):
+                    answer_question("Why?", "context")
+        self.assertEqual(mock_call.call_count, 1)
+        self.sleep_mock.assert_not_called()
+
+    def test_provider_none_never_calls_gemini(self) -> None:
+        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": "none", "LLM_MOCK": ""}):
+            with patch("weekly_close.llm.client._call_gemini") as mock_call:
+                self.assertFalse(is_llm_enabled())
+                result = generate_ai_forecast(*FORECAST_ARGS)
+                with self.assertRaises(LLMUnavailableError):
+                    answer_question("Why?", "context")
+
+        mock_call.assert_not_called()
+        self.assertIn("LLM_PROVIDER=none", json.loads(result)["Outlook"])
+
+    def test_unknown_provider_warns_and_uses_fallback(self) -> None:
+        import io
+        from contextlib import redirect_stderr
+
+        stderr = io.StringIO()
+        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": "gemnii"}), redirect_stderr(stderr):
+            self.assertIsNone(get_provider())
+        self.assertIn("unknown LLM_PROVIDER 'gemnii'", stderr.getvalue())
+
+    def test_provider_name_is_case_insensitive(self) -> None:
+        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": " Gemini "}):
+            self.assertEqual(get_provider().name, "gemini")
+
+    def test_api_key_is_sent_in_a_header_not_the_url(self) -> None:
+        response = unittest.mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": "hi"}]}}]}
+        ).encode("utf-8")
+        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "secret-key"):
+            with patch("weekly_close.llm.client.urllib.request.urlopen", return_value=response) as urlopen:
+                self.assertEqual(_call_gemini("p", system_prompt="s", max_tokens=5, temperature=0.0), "hi")
+
+        request = urlopen.call_args[0][0]
+        self.assertNotIn("secret-key", request.full_url)
+        self.assertEqual(request.get_header("X-goog-api-key"), "secret-key")
 
 
 class ParseForecastJsonTests(unittest.TestCase):
