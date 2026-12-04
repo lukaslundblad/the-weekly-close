@@ -56,7 +56,19 @@ def _coerce_records(data: Any, max_items: int = 5) -> List[Dict[str, Any]]:
     return []
 
 
+# Set when Yahoo reports its news service as down, so the rest of the run
+# doesn't wait on it once per stock.
+_news_service_down = False
+
+
+def _is_service_down(error: Exception) -> bool:
+    return "down" in str(error).lower()
+
+
 def fetch_ticker_news(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, str]]:
+    global _news_service_down
+    if _news_service_down:
+        return []
     ticker = yf.Ticker(ticker_symbol)
     news_items = []
 
@@ -74,20 +86,15 @@ def fetch_ticker_news(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, 
                 "providerPublishTime": item.get("providerPublishTime"),
             })
 
+    # One request: in yfinance, ``Ticker.news`` is the same call as ``get_news()``,
+    # so a second attempt only doubled the wait when the feed was empty.
     try:
-        news = getattr(ticker, "news", None)
+        news = ticker.get_news() if hasattr(ticker, "get_news") else getattr(ticker, "news", None)
         if news:
             add_items(news)
-    except Exception:
-        pass
-
-    if not news_items:
-        try:
-            news2 = ticker.get_news() if hasattr(ticker, "get_news") else None
-            if news2:
-                add_items(news2)
-        except Exception:
-            pass
+    except Exception as exc:
+        if _is_service_down(exc):
+            _news_service_down = True
 
     return news_items
 
