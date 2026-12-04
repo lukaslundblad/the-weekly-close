@@ -7,13 +7,22 @@ from pathlib import Path
 
 from weekly_close.llm.client import LLMUnavailableError, answer_question, is_llm_enabled
 from weekly_close.paths import DB_PATH, OUTPUT_DIR
-from weekly_close.report.builder import generate_daily_report
+from weekly_close.report.builder import (
+    LEGACY_REPORT_FILE_PREFIX,
+    REPORT_FILE_PREFIX,
+    generate_daily_report,
+)
 from weekly_close.storage import add_ticker, initialize_database, list_tickers, remove_ticker
 
 
 def find_latest_report(reports_dir: Path = OUTPUT_DIR) -> Path | None:
     """Most recently written report file, if any."""
-    reports = sorted(reports_dir.glob("daily_report_*.md"), key=lambda p: p.stat().st_mtime)
+    reports = [
+        path
+        for prefix in (REPORT_FILE_PREFIX, LEGACY_REPORT_FILE_PREFIX)
+        for path in reports_dir.glob(f"{prefix}*.md")
+    ]
+    reports.sort(key=lambda p: p.stat().st_mtime)
     return reports[-1] if reports else None
 
 
@@ -23,7 +32,7 @@ def prompt_menu() -> str:
         "1) List watchlist\n"
         "2) Add ticker\n"
         "3) Remove ticker\n"
-        "4) Generate daily report\n"
+        "4) Generate report\n"
         "5) Ask a question about the current report\n"
         "6) Quit\n"
         "Choose an option: "
@@ -58,9 +67,9 @@ def interactive_generate_report(connection: sqlite3.Connection) -> None:
     include_forecast_input = input("Include AI forecast section? (y/N): ").strip().lower()
     include_forecast = include_forecast_input == "y"
 
-    print("Generating daily report... this may take a moment.")
+    print("Generating report... this may take a moment.")
     report_path = generate_daily_report(connection, tickers, include_forecast=include_forecast)
-    print(f"\nDaily report written to: {report_path}")
+    print(f"\nReport written to: {report_path}")
     print("Open the markdown file for the full formatted report.")
 
 
