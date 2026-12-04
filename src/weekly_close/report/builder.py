@@ -246,6 +246,23 @@ def build_markdown_header(date_str: str) -> str:
     return f"# The Weekly Close: market report\n\n*Generated: {date_str}*\n\n"
 
 
+# Gains blue, losses orange: unlike green/red, readable with red-green colour
+# blindness, and the same colours as the HTML report.
+UP_COLOR = "#1F5FA8"
+DOWN_COLOR = "#B4530A"
+
+
+def chart_color(first: float, last: float) -> str:
+    return UP_COLOR if last >= first else DOWN_COLOR
+
+
+def chart_title(ticker: str, first: float, last: float, days: int) -> str:
+    """E.g. "SWEC-B.ST · +4.1% over the last 30 trading days"."""
+    if first:
+        return f"{ticker} · {(last / first - 1) * 100:+.1f}% over the last {days} trading days"
+    return f"{ticker} · last {days} trading days"
+
+
 def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     try:
         import matplotlib.pyplot as plt
@@ -266,11 +283,14 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     image_path = GRAPHS_DIR / image_name
 
     # Compact chart, coloured by direction over the period.
-    color = "#1a7f37" if subset.iloc[-1] >= subset.iloc[0] else "#cf222e"
+    first, last = float(subset.iloc[0]), float(subset.iloc[-1])
+    color = chart_color(first, last)
     fig, ax = plt.subplots(figsize=(6, 2.2))
     ax.plot(subset.index, subset.values, color=color, linewidth=1.8)
     ax.fill_between(subset.index, subset.values, subset.min(), color=color, alpha=0.08)
-    ax.set_title(f"{ticker} · last {len(subset)} trading days", fontsize=9, loc="left")
+    # Mark the latest close so the eye finds "now" at once.
+    ax.plot(subset.index[-1], last, marker="o", markersize=4, color=color)
+    ax.set_title(chart_title(ticker, first, last, len(subset)), fontsize=9, loc="left")
     ax.tick_params(labelsize=7)
     ax.grid(True, axis="y", linestyle="--", alpha=0.4)
     for side in ("top", "right"):
