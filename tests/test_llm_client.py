@@ -105,3 +105,52 @@ class ParseForecastJsonTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ForecastPromptUnitTests(unittest.TestCase):
+    def build(self, **overrides):
+        from weekly_close.llm.client import _build_forecast_prompt
+
+        args = {
+            "ticker": "SWEC-B.ST",
+            "metrics": {
+                "pe_ratio": 22.042685,
+                "dividend_yield": 0.0257,
+                "market_cap": 52_235_415_552,
+                "eps": 6.56,
+                "beta": None,
+                "currency": "SEK",
+            },
+            "performance": {"today": 0.0035, "one_week": -0.0712, "six_months": 0.108},
+            "news": [],
+            "ownership": {"institutional_percent": 0.73753, "insider_percent": None, "major_holders": "N/A"},
+        }
+        args.update(overrides)
+        return _build_forecast_prompt(**args)
+
+    def test_fractions_are_stated_as_percentages(self) -> None:
+        prompt = self.build()
+        self.assertIn("- Last trading day: +0.35%", prompt)
+        self.assertIn("- 1 week: -7.12%", prompt)
+        self.assertIn("- Dividend yield: 2.57%", prompt)
+        self.assertIn("- Held by institutions: 73.75%", prompt)
+        self.assertNotIn("0.0035", prompt)
+        self.assertNotIn("0.73753", prompt)
+
+    def test_amounts_carry_their_currency(self) -> None:
+        prompt = self.build()
+        self.assertIn("- Market capitalisation: 52.2 billion SEK", prompt)
+        self.assertIn("- Earnings per share (trailing 12 months): 6.56 SEK", prompt)
+        self.assertIn("- P/E ratio (trailing): 22.04", prompt)
+        self.assertIn("- Trading currency: SEK", prompt)
+
+    def test_missing_values_say_unavailable(self) -> None:
+        prompt = self.build()
+        self.assertIn("- Beta: unavailable", prompt)
+        self.assertIn("- Held by insiders: unavailable", prompt)
+        self.assertNotIn("Major holders", prompt)
+        self.assertNotIn("None", prompt)
+
+    def test_unknown_metrics_are_kept(self) -> None:
+        prompt = self.build(metrics={"free_cash_flow_note": "positive"})
+        self.assertIn("- free_cash_flow_note: positive", prompt)
