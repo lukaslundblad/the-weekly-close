@@ -24,6 +24,8 @@ Each item is one branch and one pull request. Released changes are listed in the
 | 4 | `feat/world-status` | World-markets section at the top; large overnight moves flagged |
 | 5 | `feat/html-report` | Newspaper-style HTML report for desktop reading: TL;DR at the top, two columns, colour, small charts, compact stock cards. Design mockups first |
 | 6 | `feat/seen-news-state` | Memory of previous reports, so each report focuses on what's new. Must also work for the scheduled cloud run, not only the local database. *In review:* JSON state file, used for the news list; press releases (`feat/report-news`) use it once both are merged |
+| 5 | `feat/html-report` | Newspaper-style HTML report for desktop reading: TL;DR at the top, two columns, colour, small charts, compact stock cards. Design mockups first. *In review:* first step, the Markdown report converted and laid out as overview sections plus one card per stock |
+| 6 | `feat/seen-news-state` | Memory of previous reports, so each report focuses on what's new. Must also work for the scheduled cloud run, not only the local database |
 | 7 | `feat/weekly-publish` | Scheduled run every Sunday ~07:30 (Stockholm), published to GitHub Pages |
 | 8 | `feat/email-delivery` | Email the report (Gmail SMTP). *In review:* plain-text email with the Markdown file and charts attached; an HTML body follows `feat/html-report` |
 

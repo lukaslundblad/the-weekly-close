@@ -40,6 +40,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
+| `report/html.py` | Markdown report → styled HTML page (Python-Markdown); escapes `<` from outside text |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
 | `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |

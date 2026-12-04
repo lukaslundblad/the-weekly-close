@@ -83,6 +83,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - Email delivery: `python -m weekly_close.email_delivery` sends the newest report through Gmail SMTP (app password from environment variables), with the Markdown file and charts attached; `--dry-run` writes an `.eml` file instead.
+### Added
+
+- HTML version of the report for desktop reading (`python -m weekly_close.report.html`): overview sections in two columns, one card per stock, gains in blue and losses in orange.
 
 ## [0.1.0] - 2026-12-02
 
