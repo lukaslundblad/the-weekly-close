@@ -59,6 +59,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - Add a stock by company name: the menu searches Yahoo Finance, lists matches with Nordic exchanges first, and adds the one you pick with its name. An exact ticker is added directly.
+### Added
+
+- "At a glance" table at the top of the watchlist: every stock's last close, 1-week and 6-month change, best week first, each linking to its section. Stocks without price data are named below it.
 
 ## [0.1.0] - 2026-12-02
 
