@@ -54,6 +54,7 @@ uv run weekly-close                             # run the CLI (or: uv run python
 uv run weekly-close report --no-forecast         # one-off report, prints its path (see --help)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
 uvx ruff check .                                # lint (CI runs the same; config in pyproject.toml)
+uv run --with coverage coverage run --source=src -m unittest discover -s tests; uv run --with coverage coverage report   # coverage (CI shows it on each run's summary page)
 ```
 
 Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_PROVIDER=gemini|none` (default `gemini`; `none` always uses the rule-based fallback), `LLM_MOCK=1` (fixed sample forecast for development).
