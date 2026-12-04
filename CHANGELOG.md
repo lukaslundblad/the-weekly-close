@@ -77,6 +77,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - AI forecasts for an identical prompt are reused for 24 hours (`output/llm_cache.json`), so generating a report again when prices haven't changed, such as at the weekend, doesn't spend free-tier quota. `WEEKLY_CLOSE_NO_LLM_CACHE=1` turns it off.
+### Added
+
+- News items that no earlier report showed are listed first and marked **New**. The memory is a small JSON file (`output/seen_news.json`, or `WEEKLY_CLOSE_STATE_PATH`) so a scheduled cloud run can carry it between runs.
 
 ## [0.1.0] - 2026-12-02
 

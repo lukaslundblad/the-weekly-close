@@ -30,6 +30,7 @@ from weekly_close.report.summary import Move, week_summary_section
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
 from weekly_close.report.upcoming import coming_up_section, upcoming_events
+from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
 from weekly_close.world import build_world_markets_section
 
@@ -409,7 +410,9 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     return (Path(GRAPHS_DIR.name) / image_name).as_posix()
 
 
-def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
+def build_markdown_section(
+    ticker: str, include_forecast: bool = False, seen: SeenNews | None = None
+) -> str:
     history = fetch_stock_data(ticker, 180)
     metrics = fetch_stock_metrics(ticker)
     lines = [f"## {ticker}", ""]
@@ -461,11 +464,7 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     if news:
         lines.append("### Recent news")
         lines.append("")
-        for n in news:
-            title = n.get("title") or "(no title)"
-            publisher = n.get("publisher", "unknown")
-            link = n.get("link") or ""
-            lines.append(f"- [{title}]({link}) — {publisher}")
+        lines.extend(news_lines(ticker, news, seen))
         lines.append("")
 
     snapshot = fetch_company_snapshot(ticker)
@@ -623,14 +622,14 @@ def _warn(message: str) -> None:
     print(f"Warning: {message}", file=sys.stderr)
 
 
-def _build_section_safely(ticker: str, include_forecast: bool) -> str:
+def _build_section_safely(ticker: str, include_forecast: bool, seen: SeenNews | None = None) -> str:
     """Build one stock's section; an unexpected error affects only that stock.
 
     Data sources (yfinance, Cision, the LLM) fail in many small ways. One bad
     ticker or a changed response shape should not cost the whole report.
     """
     try:
-        return build_markdown_section(ticker, include_forecast=include_forecast)
+        return build_markdown_section(ticker, include_forecast=include_forecast, seen=seen)
     except Exception as exc:
         _warn(f"{ticker} section failed: {exc!r}")
         return (
@@ -675,15 +674,48 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
         report_path = save_markdown_report(connection, report, date_str)
         return report_path
 
+    seen = load_seen()
     for ticker in tickers:
-        section = _build_section_safely(ticker, include_forecast=include_forecast)
+        section = _build_section_safely(ticker, include_forecast=include_forecast, seen=seen)
         save_report(connection, ticker, section)
         report_lines.append(section)
         report_lines.append("")
 
     report = "\n".join(report_lines)
     report_path = save_markdown_report(connection, report, date_str)
+    _save_seen_safely(seen)
     return report_path
+
+
+def news_lines(ticker: str, news: list[dict], seen: SeenNews | None = None) -> list[str]:
+    """News bullets: items no earlier report showed come first, marked **New**.
+
+    The items are remembered in ``seen`` so the next report can tell them apart.
+    """
+    from datetime import date
+
+    new, earlier = seen.split(ticker, news) if seen is not None else ([], list(news))
+    lines = []
+    for item, is_new in [(n, True) for n in new] + [(n, False) for n in earlier]:
+        title = item.get("title") or "(no title)"
+        publisher = item.get("publisher", "unknown")
+        link = item.get("link") or ""
+        marker = "**New** · " if is_new else ""
+        lines.append(f"- {marker}[{title}]({link}) — {publisher}")
+    if seen is not None:
+        seen.remember(ticker, news, date.today())
+    return lines
+
+
+def _save_seen_safely(seen: SeenNews) -> None:
+    """Store which news this report showed; a failure must not lose the report."""
+    from datetime import date
+
+    try:
+        seen.prune(date.today())
+        save_seen(seen)
+    except OSError as exc:
+        print(f"Warning: could not save the seen-news state: {exc}")
 
 
 # Report files are output/weekly_close_<date>_<time>.md. Reports written before
