@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Iterable
 
@@ -100,6 +101,11 @@ def format_ratio(value: float | None) -> str:
         return f"{float(value):.2f}"
     except (TypeError, ValueError):
         return "N/A"
+
+
+def _has_value(value) -> bool:
+    """False for empty values and the "N/A" placeholder company_data uses."""
+    return value not in (None, "", "N/A")
 
 
 def _short_summary(text: str | None, max_chars: int = 240) -> str | None:
@@ -339,8 +345,9 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
 
     snapshot = fetch_company_snapshot(ticker)
     facts = [snapshot.get(key) for key in ("sector", "industry", "country", "website")]
-    facts = [str(fact) for fact in facts if fact]
-    summary = _short_summary(snapshot.get("long_business_summary"))
+    facts = [str(fact) for fact in facts if _has_value(fact)]
+    business_summary = snapshot.get("long_business_summary")
+    summary = _short_summary(business_summary) if _has_value(business_summary) else None
     if facts or summary:
         lines.append("### Company")
         lines.append("")
@@ -469,6 +476,27 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     return "\n".join(lines)
 
 
+def _warn(message: str) -> None:
+    print(f"Warning: {message}", file=sys.stderr)
+
+
+def _build_section_safely(ticker: str, include_forecast: bool) -> str:
+    """Build one stock's section; an unexpected error affects only that stock.
+
+    Data sources (yfinance, Cision, the LLM) fail in many small ways. One bad
+    ticker or a changed response shape should not cost the whole report.
+    """
+    try:
+        return build_markdown_section(ticker, include_forecast=include_forecast)
+    except Exception as exc:
+        _warn(f"{ticker} section failed: {exc!r}")
+        return (
+            f"## {ticker}\n\n"
+            "This stock could not be processed for this report "
+            f"({type(exc).__name__}). The other sections are unaffected."
+        )
+
+
 def generate_daily_report(connection, tickers: Iterable[str], include_forecast: bool = True) -> str:
     from datetime import datetime
 
@@ -476,7 +504,11 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
     report_lines = [build_markdown_header(date_str)]
     report_lines.append("## Index summary")
     report_lines.append("")
-    report_lines.append(build_index_summary())
+    try:
+        report_lines.append(build_index_summary())
+    except Exception as exc:
+        _warn(f"index summary failed: {exc!r}")
+        report_lines.append("Index data is unavailable for this report.")
     report_lines.append("")
     report_lines.append("## Watchlist")
     report_lines.append("")
@@ -488,7 +520,7 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
         return report_path
 
     for ticker in tickers:
-        section = build_markdown_section(ticker, include_forecast=include_forecast)
+        section = _build_section_safely(ticker, include_forecast=include_forecast)
         save_report(connection, ticker, section)
         report_lines.append(section)
         report_lines.append("")

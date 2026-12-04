@@ -1,6 +1,12 @@
 import unittest
+from unittest.mock import patch
 import pandas as pd
-from weekly_close.market_data import normalize_ticker, calculate_price_change, summarize_performance
+from weekly_close.market_data import (
+    calculate_price_change,
+    fetch_stock_metrics,
+    normalize_ticker,
+    summarize_performance,
+)
 
 
 class TestDataFetcher(unittest.TestCase):
@@ -8,6 +14,11 @@ class TestDataFetcher(unittest.TestCase):
         self.assertEqual(normalize_ticker("BRAV-B.ST"), "BRAV.ST")
         self.assertEqual(normalize_ticker("pndora.st"), "PNDORA.CO")
         self.assertEqual(normalize_ticker("SOME.TICKER"), "SOME.TICKER")
+
+    @patch("weekly_close.market_data.yf.Ticker")
+    def test_fetch_stock_metrics_returns_empty_on_yfinance_error(self, ticker_mock):
+        ticker_mock.side_effect = RuntimeError("404 Quote not found")
+        self.assertEqual(fetch_stock_metrics("NOPE.ST"), {})
 
     def test_calculate_price_change(self):
         history = pd.DataFrame(

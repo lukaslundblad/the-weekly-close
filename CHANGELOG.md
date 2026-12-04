@@ -4,6 +4,11 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- A stock that fails to load no longer stops the whole report: it gets a short note and the other stocks are still reported. The same applies to the index summary.
+- The Company section no longer shows "N/A · N/A · N/A" for stocks without a profile.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.
