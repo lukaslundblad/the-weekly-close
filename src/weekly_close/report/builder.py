@@ -24,6 +24,7 @@ from weekly_close.market_data import (
 )
 from weekly_close.news.cision import fetch_article_text, fetch_company_press_releases
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
+from weekly_close.report.summary import Move, week_summary_section
 from weekly_close.storage import save_report, save_report_file
 
 
@@ -195,6 +196,31 @@ def build_index_summary() -> str:
             lines.append("")
 
     return "\n".join(lines)
+
+
+def build_week_summary(tickers: Iterable[str]) -> str:
+    """"The week in two minutes" section; empty if the data can't be fetched."""
+    try:
+        indexes = []
+        benchmark = None
+        for name, symbol in INDEX_SYMBOLS.items():
+            best_symbol, history = _select_best_index_history(name, symbol)
+            if history is None:
+                continue
+            label = INDEX_SYMBOL_NAMES.get(best_symbol, best_symbol)
+            performance = summarize_performance(history)
+            indexes.append(Move(label, performance.get("one_week"), performance.get("six_months")))
+            if name == "swedish":
+                benchmark = label
+
+        stocks = []
+        for ticker in tickers:
+            performance = summarize_performance(fetch_stock_data(ticker, 180))
+            stocks.append(Move(ticker, performance.get("one_week"), performance.get("six_months")))
+        return week_summary_section(indexes, stocks, benchmark)
+    except Exception as exc:  # The summary is a bonus; never lose the report over it.
+        print(f"Warning: could not build the week summary: {exc}")
+        return ""
 
 
 def build_stock_section(ticker: str, include_forecast: bool = False) -> str:
@@ -474,6 +500,9 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
 
     date_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     report_lines = [build_markdown_header(date_str)]
+    summary = build_week_summary(tickers)
+    if summary:
+        report_lines.append(summary)
     report_lines.append("## Index summary")
     report_lines.append("")
     report_lines.append(build_index_summary())
