@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- Saved reports saved within the same second are now returned newest first; before, the "latest" report could be the older one.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.
