@@ -68,6 +68,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - Price context for each stock: how far the price is below its 52-week high (and whether it is near the top or bottom of the range), and a note when this week's trading volume was unusually high or low.
+### Added
+
+- Two risk measures for each stock over the last 6 months: volatility (as a yearly rate) and the largest fall from a high.
 
 ## [0.1.0] - 2026-12-02
 

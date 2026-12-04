@@ -26,6 +26,7 @@ from weekly_close.news.cision import company_search_name, fetch_company_press_re
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.report.summary import Move, week_summary_section
 from weekly_close.report.context import price_context_lines
+from weekly_close.report.risk import annualized_volatility, max_drawdown
 from weekly_close.storage import save_report, save_report_file
 from weekly_close.world import build_world_markets_section
 
@@ -406,6 +407,8 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
         f" – {format_currency(metrics.get('fifty_two_week_high'), currency)}"
     )
     lines.append(f"- Average volume: {format_compact(metrics.get('average_volume'))} shares/day")
+    lines.append(f"- Volatility (6 months, yearly rate): {format_fraction(annualized_volatility(history))}")
+    lines.append(f"- Largest fall from a high (6 months): {format_fraction(max_drawdown(history), signed=True)}")
     lines.append("")
 
     news = fetch_ticker_news(ticker, max_items=3)
