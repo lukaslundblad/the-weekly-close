@@ -68,6 +68,36 @@ All code lives in the `weekly_close` package under `src/`:
 
 Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md)).
 
+## Technologies & Tools
+
+The tools used to build the project are listed separately from the technologies the application itself runs on.
+
+### In the application
+
+- **Python 3.14**, packaged with `uv` (src layout, `weekly-close` command).
+- **yfinance** for prices, key metrics, company data, ownership and news.
+- **matplotlib** for the price charts in the report.
+- **SQLite** (standard library) for the watchlist and saved reports.
+- **Google Gemini API** (free tier) for the AI forecast and Q&A, called directly over HTTP.
+- **Cision RSS** for company press releases, with **pdfminer.six** (optional) for PDF text extraction.
+- **unittest** for the test suite.
+
+### AI development tools
+
+- **Claude Code** (Anthropic) for implementing features, writing tests, debugging, refactoring and drafting documentation.
+- **ChatGPT** (OpenAI) as a sounding board for ideas and wording.
+
+### Version control and project management
+
+- **GitHub** for the repository, pull requests and branch protection on `main`.
+- **GitHub Actions** for continuous integration: tests and a package build on every pull request.
+- Planning lives in the repository itself: [roadmap](docs/roadmap.md), [decisions](docs/decisions.md) and [changelog](CHANGELOG.md).
+
+### Hosting and deployment
+
+- Today the application runs locally from the command line.
+- Planned: a scheduled **GitHub Actions** run every Sunday morning that publishes the report to **GitHub Pages** and sends it by email (Gmail SMTP), all on free tiers (see the [roadmap](docs/roadmap.md)).
+
 ## Tests
 
 ```powershell
@@ -84,6 +114,34 @@ See [docs/roadmap.md](docs/roadmap.md) for the plan and [CHANGELOG.md](CHANGELOG
 - A world-markets overview at the top, with large moves flagged.
 - "What changed since last time": each report covers only news not seen before.
 - Add stocks by company name instead of exact ticker symbols.
+
+## Development Process & Contributions
+
+This project was built with an AI-assisted development workflow. I am responsible for the product vision, design, planning and overall direction, and I use AI tools to help with the implementation.
+
+### My contributions
+
+- Came up with the concept and defined what the project should achieve: a briefing that is free to run, clean to read and useful in two minutes or in fifteen.
+- Designed the report's structure, features and content.
+- Wrote the requirements for individual features and set the priorities on the roadmap.
+- Directed the AI development process and made the product and technical decisions, recorded in [docs/decisions.md](docs/decisions.md).
+- Reviewed the generated code and reports, and asked for changes and improvements.
+- Managed the GitHub repository and workflow: branches, pull requests, CI and merges into `main`.
+- Tested the application and identified what to improve next.
+
+### AI contributions
+
+- Wrote most of the application code from my specifications.
+- Helped implement the data integrations (yfinance, Cision, Gemini), the report builder and the CLI.
+- Wrote unit tests and set up the CI workflow.
+- Helped with debugging, troubleshooting and refactoring.
+- Drafted technical documentation, which I reviewed.
+
+### Development philosophy
+
+The project explores how AI-assisted development can speed up the path from an idea to a working application. The focus is on product thinking, communicating technical requirements clearly, developing iteratively and judging the quality of AI-generated solutions.
+
+AI is a development tool here; the product direction, requirements and project decisions remain my responsibility.
 
 ## License
 
