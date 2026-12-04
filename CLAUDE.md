@@ -37,6 +37,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
 | `llm/client.py` | Prompt building, Gemini call (raw `urllib`), structured JSON forecast, fallbacks |
 | `report/builder.py` | Builds the Markdown report and matplotlib charts |
+| `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
 | `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 

@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- World markets section at the top of the report: 14 indices, currencies (USD/SEK, EUR/SEK), Brent, gold, the US 10-year yield and the VIX, with the 1-day and 1-week change. Moves larger than 2.5 times that market's typical move over six months are flagged, and the three biggest weekly moves are named in one line.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.
