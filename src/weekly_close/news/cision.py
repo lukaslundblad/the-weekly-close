@@ -20,7 +20,6 @@ import urllib.request
 import urllib.parse
 import xml.etree.ElementTree as ET
 from typing import Any, Dict, List, Optional
-from datetime import datetime
 from email.utils import parsedate_to_datetime
 import re
 
