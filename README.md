@@ -131,6 +131,7 @@ The tools used to build the project are listed separately from the technologies 
 
 - Today the application runs locally from the command line.
 - Planned: a scheduled **GitHub Actions** run every Sunday morning that publishes the report to **GitHub Pages** and sends it by email (Gmail SMTP), all on free tiers (see the [roadmap](docs/roadmap.md)).
+Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md)).
 
 ## Tests
 
