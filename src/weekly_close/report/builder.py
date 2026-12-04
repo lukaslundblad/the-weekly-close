@@ -27,6 +27,7 @@ from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.report.summary import Move, week_summary_section
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
+from weekly_close.report.upcoming import coming_up_section, upcoming_events
 from weekly_close.storage import save_report, save_report_file
 from weekly_close.world import build_world_markets_section
 
@@ -248,6 +249,19 @@ def _earnings_lines(item: dict, today: str | None = None) -> list[str]:
     if ex_dividend and str(ex_dividend) >= today:
         lines.append(f"Ex-dividend date: {ex_dividend}")
     return lines
+
+
+def build_coming_up(tickers: Iterable[str], today=None) -> str:
+    """The "Coming up" section; never raises, a ticker without data is skipped."""
+    from datetime import date
+
+    records = {}
+    for ticker in tickers:
+        try:
+            records[ticker] = fetch_earnings_calendar(ticker, max_items=3)
+        except Exception:
+            continue
+    return coming_up_section(upcoming_events(records, today or date.today()))
 
 
 def build_index_summary() -> str:
@@ -606,6 +620,10 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
         _warn(f"index summary failed: {exc!r}")
         report_lines.append("Index data is unavailable for this report.")
     report_lines.append("")
+    coming_up = build_coming_up(tickers)
+    if coming_up:
+        report_lines.append(coming_up)
+
     report_lines.append("## Watchlist")
     report_lines.append("")
     overview = build_watchlist_overview(tickers)
