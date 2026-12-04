@@ -28,12 +28,18 @@ def _known(moves: list[Move], attribute: str) -> list[Move]:
     return [move for move in moves if getattr(move, attribute) is not None]
 
 
-def _count_phrase(count: int, total: int) -> str:
+def _beat_sentence(count: int, total: int, index: str) -> str:
+    """E.g. "1 of your 6 stocks did better than OMXS30 this week."."""
+    if total == 1:
+        verb = "did better" if count == 1 else "did not do better"
+        return f"your stock {verb} than {index} this week."
     if count == total:
-        return "all" if total > 2 else ("both" if total == 2 else "1 of 1")
-    if count == 0:
-        return "none"
-    return f"{count} of {total}"
+        who = f"all {total} of your stocks"
+    elif count == 0:
+        who = f"none of your {total} stocks"
+    else:
+        who = f"{count} of your {total} stocks"
+    return f"{who} did better than {index} this week."
 
 
 def week_summary_lines(
@@ -73,8 +79,7 @@ def week_summary_lines(
     if reference is not None and weekly:
         beat = sum(1 for move in weekly if move.one_week > reference.one_week)
         lines.append(
-            f"- **Against {reference.label}:** {_count_phrase(beat, len(weekly))} of your stocks"
-            f" did better than the index this week."
+            f"- **Against {reference.label}:** {_beat_sentence(beat, len(weekly), reference.label)}"
         )
 
     half_year = _known(stocks, "six_months")

@@ -28,7 +28,7 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("**Best and worst week:** BTS-B.ST +8.27%, VOLCAR-B.ST -6.95%.", self.text)
 
     def test_against_the_benchmark(self):
-        self.assertIn("**Against OMXS30:** 1 of 3 of your stocks did better than the index", self.text)
+        self.assertIn("**Against OMXS30:** 1 of your 3 stocks did better than OMXS30 this week.", self.text)
 
     def test_six_months(self):
         self.assertIn("BTS-B.ST leads at +66.73%; VOLCAR-B.ST trails at -54.32%.", self.text)
@@ -44,15 +44,17 @@ class SummaryTests(unittest.TestCase):
         up = [Move("A", 0.05), Move("B", 0.04), Move("C", 0.03)]
         text = "\n".join(week_summary_lines([Move("OMXS30", 0.01)], up, benchmark="OMXS30"))
         self.assertIn("3 of 3 stocks rose", text)
-        self.assertIn("all of your stocks did better", text)
+        self.assertIn("all 3 of your stocks did better than OMXS30", text)
         text = "\n".join(week_summary_lines([Move("OMXS30", 0.10)], up, benchmark="OMXS30"))
-        self.assertIn("none of your stocks did better", text)
+        self.assertIn("none of your 3 stocks did better than OMXS30", text)
 
     def test_single_stock(self):
         text = "\n".join(week_summary_lines([], [Move("A", -0.01, 0.2)]))
         self.assertIn("0 of 1 stock rose", text)
         self.assertNotIn("Best and worst", text)
         self.assertNotIn("Over six months", text)
+        text = "\n".join(week_summary_lines([Move("OMXS30", 0.02)], [Move("A", -0.01)], benchmark="OMXS30"))
+        self.assertIn("your stock did not do better than OMXS30 this week.", text)
 
     def test_empty_section(self):
         self.assertEqual(week_summary_section([], []), "")
