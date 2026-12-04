@@ -288,3 +288,19 @@ class TestReportResilience(unittest.TestCase):
         section = build_markdown_section("TEST.ST")
         self.assertIn("Industrials · Sweden", section)
         self.assertNotIn("Sweden · N/A", section)
+class ChartStyleTests(unittest.TestCase):
+    def test_colours_follow_direction(self):
+        from weekly_close.report.builder import DOWN_COLOR, UP_COLOR, chart_color
+
+        self.assertEqual(chart_color(100.0, 101.0), UP_COLOR)
+        self.assertEqual(chart_color(100.0, 100.0), UP_COLOR)
+        self.assertEqual(chart_color(100.0, 99.0), DOWN_COLOR)
+
+    def test_title_states_the_change(self):
+        from weekly_close.report.builder import chart_title
+
+        self.assertEqual(
+            chart_title("SWEC-B.ST", 100.0, 104.12, 30),
+            "SWEC-B.ST · +4.1% over the last 30 trading days",
+        )
+        self.assertEqual(chart_title("X", 0.0, 1.0, 5), "X · last 5 trading days")

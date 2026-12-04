@@ -25,6 +25,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Changed
 
 - Each price history is downloaded once per run (reused for 15 minutes), so report sections that need the same stock share one download and show identical numbers while markets are open.
+### Changed
+
+- Price charts use blue for gains and orange for losses (readable with red-green colour blindness), state the change in the title, and mark the latest close.
 
 ## [0.1.0] - 2026-12-02
 
