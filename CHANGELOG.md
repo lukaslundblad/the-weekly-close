@@ -48,6 +48,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - One-off commands next to the interactive menu: `weekly-close report [--no-forecast] [--tickers ...]`, `list`, `add`, `remove`. `report` prints only the report's path, so a script or the planned scheduled run can pick it up.
+- CI installs the exact versions pinned in `uv.lock` (it used to resolve the newest versions with pip), fails when the lock file is out of date, and runs on Windows as well as Linux.
 
 ## [0.1.0] - 2026-12-02
 

@@ -14,44 +14,46 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Development happens on Windows; the scheduled run will use Linux.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2  # no moving major tag is published
         with:
-          # Quoted on purpose: an unquoted 3.10 would be read as 3.1.
-          python-version: "3.14"
-          cache: pip
+          enable-cache: true
 
       - name: Install
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install .
+        # --locked: install exactly what uv.lock pins (as `uv sync` does locally),
+        # and fail if the lock file is out of date with pyproject.toml.
+        # uv reads the Python version from .python-version.
+        run: uv sync --locked
 
       - name: CLI entry point is installed
-        run: python -c "import shutil, sys; sys.exit(0 if shutil.which('weekly-close') else 1)"
+        run: uv run python -c "import shutil, sys; sys.exit(0 if shutil.which('weekly-close') else 1)"
 
       - name: CLI commands parse
         run: weekly-close --help && weekly-close report --help
 
       - name: Unit tests
         # No API keys are configured, so this also verifies the no-key fallback paths.
-        run: python -m unittest discover -s tests -p "test_*.py" -v
+        run: uv run python -m unittest discover -s tests -p "test_*.py" -v
 
       - name: Build package
-        run: |
-          python -m pip install --upgrade build
-          python -m build --sdist --wheel
+        run: uv build
 
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
       # Pinned so a new ruff release can't turn CI red on its own.
       - name: Ruff
