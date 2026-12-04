@@ -130,8 +130,13 @@ def fetch_stock_metrics(ticker_symbol: str) -> dict[str, float | None]:
     if not ticker_symbol:
         return {}
 
-    ticker = yf.Ticker(ticker_symbol)
-    info = ticker.info if hasattr(ticker, "info") else ticker.get_info()
+    try:
+        ticker = yf.Ticker(ticker_symbol)
+        info = ticker.info if hasattr(ticker, "info") else ticker.get_info()
+    except Exception:
+        # yfinance raises on unknown symbols and network errors; the report
+        # shows N/A for every metric instead of failing.
+        return {}
     if not info:
         return {}
 
