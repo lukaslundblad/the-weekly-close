@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- Dividend yield was shown 100 times too high (e.g. 31.00% instead of 0.31%): yfinance reports it as a percent number, unlike the other ratios. It is now converted to a fraction when fetched.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.
