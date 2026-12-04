@@ -1,7 +1,9 @@
 """Interactive command-line menu."""
 from __future__ import annotations
 
+import argparse
 import sqlite3
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -144,8 +146,78 @@ def main() -> None:
             print("Invalid choice. Please select 1-6.")
 
 
-def run() -> None:
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="weekly-close",
+        description="Weekly market briefing for a personal watchlist. Without a command, opens the interactive menu.",
+    )
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
+
+    report = commands.add_parser("report", help="generate a report and print its path")
+    report.add_argument(
+        "--forecast",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="include the AI forecast section (rule-based when no LLM is configured)",
+    )
+    report.add_argument(
+        "--tickers",
+        nargs="+",
+        metavar="TICKER",
+        help="report on these tickers instead of the watchlist",
+    )
+
+    commands.add_parser("list", help="show the watchlist")
+
+    add = commands.add_parser("add", help="add a ticker to the watchlist")
+    add.add_argument("ticker", help="Yahoo Finance symbol, e.g. VOLV-B.ST")
+    add.add_argument("--name", help="optional display name")
+
+    remove = commands.add_parser("remove", help="remove a ticker from the watchlist")
+    remove.add_argument("ticker")
+    return parser
+
+
+def run_command(args: argparse.Namespace, connection: sqlite3.Connection) -> int:
+    """Run one non-interactive command; returns the process exit code."""
+    if args.command == "report":
+        if args.tickers:
+            tickers = [ticker.strip().upper() for ticker in args.tickers]
+        else:
+            tickers = [ticker for ticker, _ in list_tickers(connection)]
+        if not tickers:
+            print("Watchlist is empty. Add a ticker first: weekly-close add VOLV-B.ST", file=sys.stderr)
+            return 1
+        print(f"Generating report for {len(tickers)} stock(s)...", file=sys.stderr)
+        # Only the report path goes to stdout, so scripts can capture it.
+        print(generate_daily_report(connection, tickers, include_forecast=args.forecast))
+        return 0
+    if args.command == "list":
+        for ticker, name in list_tickers(connection):
+            print(f"{ticker}\t{name}" if name else ticker)
+        return 0
+    if args.command == "add":
+        add_ticker(connection, args.ticker, args.name)
+        print(f"Added {args.ticker.strip().upper()} to watchlist.")
+        return 0
+    if args.command == "remove":
+        remove_ticker(connection, args.ticker)
+        print(f"Removed {args.ticker.strip().upper()} from watchlist.")
+        return 0
+    raise ValueError(f"unknown command {args.command!r}")
+
+
+def run(argv: list[str] | None = None) -> None:
     """Entry point for the `weekly-close` command."""
+    args = build_parser().parse_args(argv)
+    if args.command:
+        connection = initialize_database(DB_PATH)
+        try:
+            code = run_command(args, connection)
+        finally:
+            connection.close()
+        sys.exit(code)
+
     print("The Weekly Close. Welcome back.")
     try:
         main()

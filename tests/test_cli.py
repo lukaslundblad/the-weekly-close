@@ -42,3 +42,60 @@ class FindLatestReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CommandTests(unittest.TestCase):
+    """Non-interactive commands, as used by scripts and the scheduled run."""
+
+    def setUp(self) -> None:
+        from weekly_close.storage import initialize_database
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.connection = initialize_database(Path(self.tmp.name) / "test.db")
+        self.addCleanup(self.connection.close)
+        # Commands may write files relative to the working directory (reports,
+        # the watchlist file): keep them in the temporary folder.
+        old_cwd = os.getcwd()
+        os.chdir(self.tmp.name)
+        self.addCleanup(os.chdir, old_cwd)
+
+    def run_args(self, *argv: str) -> tuple[int, str, str]:
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+        from weekly_close.cli import build_parser, run_command
+
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = run_command(build_parser().parse_args(list(argv)), self.connection)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_add_list_remove(self) -> None:
+        self.assertEqual(self.run_args("add", "volv-b.st", "--name", "Volvo")[0], 0)
+        self.run_args("add", "SWEC-B.ST")
+        self.assertEqual(self.run_args("list")[1], "SWEC-B.ST\nVOLV-B.ST\tVolvo\n")
+        self.run_args("remove", "volv-b.st")
+        self.assertEqual(self.run_args("list")[1], "SWEC-B.ST\n")
+
+    def test_report_on_empty_watchlist_fails(self) -> None:
+        code, out, err = self.run_args("report")
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("Watchlist is empty", err)
+
+    def test_report_uses_watchlist_and_prints_only_the_path(self) -> None:
+        from unittest.mock import patch
+
+        self.run_args("add", "SWEC-B.ST")
+        with patch("weekly_close.cli.generate_daily_report", return_value="/tmp/report.md") as generate:
+            code, out, _ = self.run_args("report", "--no-forecast")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "/tmp/report.md\n")
+        generate.assert_called_once_with(self.connection, ["SWEC-B.ST"], include_forecast=False)
+
+    def test_report_with_explicit_tickers(self) -> None:
+        from unittest.mock import patch
+
+        with patch("weekly_close.cli.generate_daily_report", return_value="r.md") as generate:
+            self.run_args("report", "--tickers", "volv-b.st", "ERIC-B.ST")
+        generate.assert_called_once_with(self.connection, ["VOLV-B.ST", "ERIC-B.ST"], include_forecast=True)
