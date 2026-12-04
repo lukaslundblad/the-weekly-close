@@ -171,6 +171,31 @@ def _select_best_index_history(name: str, symbol: str):
     return best_symbol, best_history
 
 
+def _earnings_lines(item: dict, today: str | None = None) -> list[str]:
+    """Readable lines for one earnings-calendar record from yfinance."""
+    from datetime import date
+
+    today = today or date.today().isoformat()
+    lines = []
+    event = _pick_value(item, "Earnings Date", "earningsDate", "Date", "date")
+    if event:
+        line = f"Next report: {event}"
+        average = _pick_value(item, "Earnings Average")
+        low = _pick_value(item, "Earnings Low")
+        high = _pick_value(item, "Earnings High")
+        if average is not None:
+            line += f" (EPS estimate {format_ratio(average)}"
+            if low is not None and high is not None:
+                line += f", range {format_ratio(low)}–{format_ratio(high)}"
+            line += ")"
+        lines.append(line)
+    ex_dividend = _pick_value(item, "Ex-Dividend Date")
+    # yfinance also returns the last, already passed ex-dividend date.
+    if ex_dividend and str(ex_dividend) >= today:
+        lines.append(f"Ex-dividend date: {ex_dividend}")
+    return lines
+
+
 def build_index_summary() -> str:
     lines = []
     for name, symbol in INDEX_SYMBOLS.items():
@@ -386,13 +411,13 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
         lines.append(f"- {ratings}")
         lines.append("")
 
-    earnings_calendar = fetch_earnings_calendar(ticker, max_items=3)
-    if earnings_calendar:
+    earnings_lines = [
+        line for item in fetch_earnings_calendar(ticker, max_items=3) for line in _earnings_lines(item)
+    ]
+    if earnings_lines:
         lines.append("### Earnings calendar")
         lines.append("")
-        for item in earnings_calendar:
-            event = _pick_value(item, "Earnings Date", "earningsDate", "Date", "date") or "N/A"
-            lines.append(f"- {event}")
+        lines.extend(f"- {line}" for line in earnings_lines)
         lines.append("")
 
     if include_forecast:

@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- The Earnings calendar section was always missing: current yfinance returns the calendar as a dict, which was dropped. It now shows the next report date with the EPS estimate and range, and an upcoming ex-dividend date.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.

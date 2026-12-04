@@ -52,6 +52,30 @@ class TestFormatting(unittest.TestCase):
         self.assertTrue(_short_summary("x" * 500).endswith("..."))
 
 
+class TestEarningsLines(unittest.TestCase):
+    def test_next_report_with_estimate_range(self):
+        from weekly_close.report.builder import _earnings_lines
+
+        item = {
+            "Earnings Date": "2027-02-11",
+            "Earnings Average": 2.34,
+            "Earnings Low": 2.3,
+            "Earnings High": 2.4,
+            "Ex-Dividend Date": "2027-04-23",
+        }
+        self.assertEqual(
+            _earnings_lines(item, today="2026-12-04"),
+            ["Next report: 2027-02-11 (EPS estimate 2.34, range 2.30–2.40)", "Ex-dividend date: 2027-04-23"],
+        )
+
+    def test_past_ex_dividend_date_is_left_out(self):
+        from weekly_close.report.builder import _earnings_lines
+
+        item = {"Earnings Date": "2027-02-11", "Ex-Dividend Date": "2026-04-23"}
+        self.assertEqual(_earnings_lines(item, today="2026-12-04"), ["Next report: 2027-02-11"])
+        self.assertEqual(_earnings_lines({}, today="2026-12-04"), [])
+
+
 class TestAnalystRatings(unittest.TestCase):
     def test_summarizes_latest_period_counts(self):
         records = [

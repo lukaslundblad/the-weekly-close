@@ -183,6 +183,16 @@ def fetch_analyst_recommendations(ticker_symbol: str, max_items: int = 5) -> Lis
     return _coerce_records(data, max_items=max_items)
 
 
+def _format_calendar_value(value: Any) -> Any:
+    """Dates become ISO strings; a list of dates (a date range) is joined."""
+    if isinstance(value, (list, tuple)):
+        parts = [_format_calendar_value(item) for item in value]
+        return " – ".join(str(part) for part in parts if part is not None) or None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return _clean_value(value)
+
+
 def fetch_earnings_calendar(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, Any]]:
     ticker = yf.Ticker(ticker_symbol)
     try:
@@ -191,4 +201,9 @@ def fetch_earnings_calendar(ticker_symbol: str, max_items: int = 5) -> List[Dict
             data = ticker.get_calendar()
     except Exception:
         data = None
+    # Current yfinance returns one dict, e.g. {"Earnings Date": [date], "Earnings
+    # Average": 2.34, ...}; older versions returned a DataFrame.
+    if isinstance(data, dict):
+        record = {str(key): _format_calendar_value(value) for key, value in data.items()}
+        return [record] if record else []
     return _coerce_records(data, max_items=max_items)
