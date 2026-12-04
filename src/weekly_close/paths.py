@@ -10,3 +10,6 @@ DB_PATH = Path("bot_data.db")
 OUTPUT_DIR = Path("output")
 GRAPHS_DIR = OUTPUT_DIR / "graphs"
 LLM_ERROR_LOG = OUTPUT_DIR / "llm_last_error.txt"
+
+# The watchlist: one Yahoo Finance ticker per line, optional name after it.
+WATCHLIST_PATH = Path("watchlist.txt")
