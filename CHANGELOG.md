@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- Reports are faster when Yahoo's news feed is down or empty: one request per stock instead of two, and none for the rest of the run once Yahoo reports the service as down (6 stocks: 12.3 s to 7.9 s).
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.
