@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- AI forecasts for an identical prompt are reused for 24 hours (`output/llm_cache.json`), so generating a report again when prices haven't changed, such as at the weekend, doesn't spend free-tier quota. `WEEKLY_CLOSE_NO_LLM_CACHE=1` turns it off.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.

@@ -23,6 +23,7 @@ from weekly_close.market_data import (
     summarize_performance,
 )
 from weekly_close.news.cision import fetch_article_text, fetch_company_press_releases
+from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.storage import save_report, save_report_file
 
@@ -408,7 +409,13 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
                         press_texts.append(text)
 
             ai_text = generate_ai_forecast(
-                ticker, metrics, performance, news, ownership, prior_texts=press_texts
+                ticker,
+                metrics,
+                performance,
+                news,
+                ownership,
+                prior_texts=press_texts,
+                cache_path=LLM_CACHE_PATH,
             )
             # Try to parse structured JSON from the LLM so we can reliably render sections.
             parsed = _parse_forecast_json(ai_text)

@@ -50,7 +50,7 @@ uv run weekly-close                             # run the CLI (or: uv run python
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
 ```
 
-Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development).
+Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development), `WEEKLY_CLOSE_NO_LLM_CACHE=1` (skip the 24-hour forecast cache in `output/llm_cache.json`, e.g. while changing the prompt).
 
 CI: one workflow, `.github/workflows/ci.yml` (entry point check, tests, package build) on every PR and push to `main`; can be started by hand (`gh workflow run ci.yml --ref <branch>`). GitHub sometimes starts PR runs several minutes late.
 
