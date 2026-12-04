@@ -24,6 +24,7 @@ from weekly_close.market_data import (
 )
 from weekly_close.news.cision import fetch_article_text, fetch_company_press_releases
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
+from weekly_close.report.upcoming import coming_up_section, upcoming_events
 from weekly_close.storage import save_report, save_report_file
 
 
@@ -194,6 +195,19 @@ def _earnings_lines(item: dict, today: str | None = None) -> list[str]:
     if ex_dividend and str(ex_dividend) >= today:
         lines.append(f"Ex-dividend date: {ex_dividend}")
     return lines
+
+
+def build_coming_up(tickers: Iterable[str], today=None) -> str:
+    """The "Coming up" section; never raises, a ticker without data is skipped."""
+    from datetime import date
+
+    records = {}
+    for ticker in tickers:
+        try:
+            records[ticker] = fetch_earnings_calendar(ticker, max_items=3)
+        except Exception:
+            continue
+    return coming_up_section(upcoming_events(records, today or date.today()))
 
 
 def build_index_summary() -> str:
@@ -503,6 +517,10 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
     report_lines.append("")
     report_lines.append(build_index_summary())
     report_lines.append("")
+    coming_up = build_coming_up(tickers)
+    if coming_up:
+        report_lines.append(coming_up)
+
     report_lines.append("## Watchlist")
     report_lines.append("")
 
