@@ -480,6 +480,10 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
     report_lines.append("")
     report_lines.append("## Watchlist")
     report_lines.append("")
+    overview = build_watchlist_overview(tickers)
+    if overview:
+        report_lines.append(overview)
+        report_lines.append("")
 
     if not tickers:
         report_lines.append("No watched tickers found. Add a ticker to begin.")
@@ -510,3 +514,67 @@ def save_markdown_report(connection, report_text: str, date_str: str) -> str:
         description=f"Daily report generated {date_str}",
     )
     return str(report_path.resolve())
+
+
+def _overview_row(ticker: str) -> dict | None:
+    """Last close and performance for one stock, or None without price data."""
+    history = fetch_stock_data(ticker, 180)
+    if history is None or history.empty or "Close" not in history.columns:
+        return None
+    closes = history["Close"].dropna()
+    if closes.empty:
+        return None
+    performance = summarize_performance(history)
+    return {
+        "ticker": ticker,
+        "last": float(closes.iloc[-1]),
+        "currency": fetch_stock_metrics(ticker).get("currency"),
+        "one_week": performance.get("one_week"),
+        "six_months": performance.get("six_months"),
+    }
+
+
+def build_watchlist_overview(tickers: Iterable[str]) -> str:
+    """A table of every stock's recent moves, best week first, for a quick read.
+
+    Stocks without price data are listed after the table. Never raises.
+    """
+    rows, missing = [], []
+    for ticker in tickers:
+        try:
+            row = _overview_row(ticker)
+        except Exception:
+            row = None
+        if row is None:
+            missing.append(ticker)
+        else:
+            rows.append(row)
+    if not rows and not missing:
+        return ""
+
+    def week_key(row: dict) -> float:
+        value = row["one_week"]
+        return float(value) if value is not None else float("-inf")
+
+    rows.sort(key=week_key, reverse=True)
+    lines = ["### At a glance", ""]
+    if rows:
+        lines.append("| Stock | Last close | 1 week | 6 months |")
+        lines.append("| --- | ---: | ---: | ---: |")
+        for row in rows:
+            lines.append(
+                f"| [{row['ticker']}](#{_heading_anchor(row['ticker'])}) | "
+                f"{format_currency(row['last'], row['currency'])} | "
+                f"{format_fraction(row['one_week'], signed=True)} | "
+                f"{format_fraction(row['six_months'], signed=True)} |"
+            )
+    if missing:
+        lines.append("")
+        lines.append(f"No price data: {', '.join(missing)}.")
+    return "\n".join(lines)
+
+
+def _heading_anchor(heading: str) -> str:
+    """GitHub-style anchor for a Markdown heading: lower case, punctuation dropped."""
+    anchor = re.sub(r"[^\w\- ]", "", heading.strip().lower())
+    return anchor.replace(" ", "-")
