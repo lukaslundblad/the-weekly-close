@@ -238,21 +238,18 @@ def _build_forecast_prompt(
         "Include sections: Summary, Strengths, Risks, and Outlook.",
         "Write clearly and concisely. Do not provide investment advice.",
         "",
-        "Performance:",
-        f"- Today: {performance.get('today')}",
-        f"- 1 week: {performance.get('one_week')}",
-        f"- 6 months: {performance.get('six_months')}",
+        "Share price change:",
+        f"- Last trading day: {_prompt_percent(performance.get('today'), signed=True)}",
+        f"- 1 week: {_prompt_percent(performance.get('one_week'), signed=True)}",
+        f"- 6 months: {_prompt_percent(performance.get('six_months'), signed=True)}",
         "",
         "Metrics:",
     ]
-
-    for key, value in metrics.items():
-        lines.append(f"- {key}: {value}")
+    lines.extend(_prompt_metric_lines(metrics))
 
     lines.append("")
     lines.append("Ownership:")
-    for key, value in ownership.items():
-        lines.append(f"- {key}: {value}")
+    lines.extend(_prompt_ownership_lines(ownership))
 
     if news:
         lines.append("")
@@ -279,3 +276,83 @@ def _build_forecast_prompt(
     lines.append("Each value should be a short plain-text string. Ensure the 'Risks' value contains at least two concise sentences.")
     lines.append("Return only valid JSON — do not include explanatory text outside the JSON object.")
     return "\n".join(lines)
+
+
+# The prompt states every number with its unit. Raw values such as
+# "one_week: 0.0035" or "market_cap: 52235415552" leave the model to guess
+# whether 0.0035 means 0.35% or 0.0035%, and it guesses wrong.
+_UNAVAILABLE = "unavailable"
+
+
+def _as_float(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if number != number else number  # NaN
+
+
+def _prompt_percent(fraction: Any, signed: bool = False) -> str:
+    """A fraction (0.02) as a percentage ("2.00%")."""
+    number = _as_float(fraction)
+    if number is None:
+        return _UNAVAILABLE
+    return f"{number * 100:+.2f}%" if signed else f"{number * 100:.2f}%"
+
+
+def _prompt_number(value: Any, decimals: int = 2, unit: str | None = None) -> str:
+    number = _as_float(value)
+    if number is None:
+        return _UNAVAILABLE
+    text = f"{number:,.{decimals}f}"
+    return f"{text} {unit}" if unit else text
+
+
+def _prompt_compact(value: Any, unit: str | None = None) -> str:
+    """Large numbers in words a model reads reliably: "52.2 billion SEK"."""
+    number = _as_float(value)
+    if number is None:
+        return _UNAVAILABLE
+    for threshold, word in ((1e12, "trillion"), (1e9, "billion"), (1e6, "million")):
+        if abs(number) >= threshold:
+            text = f"{number / threshold:.1f} {word}"
+            break
+    else:
+        text = f"{number:,.0f}"
+    return f"{text} {unit}" if unit else text
+
+
+def _prompt_metric_lines(metrics: dict[str, Any]) -> list[str]:
+    currency = metrics.get("currency")
+    known = {
+        "pe_ratio": ("P/E ratio (trailing)", lambda v: _prompt_number(v)),
+        "forward_pe": ("P/E ratio (forward)", lambda v: _prompt_number(v)),
+        "peg_ratio": ("PEG ratio", lambda v: _prompt_number(v)),
+        "eps": ("Earnings per share (trailing 12 months)", lambda v: _prompt_number(v, unit=currency)),
+        "dividend_yield": ("Dividend yield", lambda v: _prompt_percent(v)),
+        "market_cap": ("Market capitalisation", lambda v: _prompt_compact(v, currency)),
+        "beta": ("Beta", lambda v: _prompt_number(v)),
+        "fifty_two_week_low": ("52-week low", lambda v: _prompt_number(v, unit=currency)),
+        "fifty_two_week_high": ("52-week high", lambda v: _prompt_number(v, unit=currency)),
+        "average_volume": ("Average daily volume", lambda v: _prompt_compact(v, "shares")),
+    }
+    lines = []
+    for key, value in metrics.items():
+        if key == "currency":
+            continue
+        label, formatter = known.get(key, (key, lambda v: _UNAVAILABLE if v is None else str(v)))
+        lines.append(f"- {label}: {formatter(value)}")
+    if currency:
+        lines.append(f"- Trading currency: {currency}")
+    return lines
+
+
+def _prompt_ownership_lines(ownership: dict[str, Any]) -> list[str]:
+    lines = [
+        f"- Held by institutions: {_prompt_percent(ownership.get('institutional_percent'))}",
+        f"- Held by insiders: {_prompt_percent(ownership.get('insider_percent'))}",
+    ]
+    major = ownership.get("major_holders")
+    if major not in (None, "", "N/A", []):
+        lines.append(f"- Major holders: {major}")
+    return lines
