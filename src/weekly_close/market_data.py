@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import time
 
 import yfinance as yf
 
@@ -44,7 +45,35 @@ def _try_download(symbol: str, period: str, interval: str):
         return None
 
 
+# Price histories fetched during this run. Several report sections need the
+# same stock's history; downloading it once makes the report faster and keeps
+# every section's numbers identical while markets are open.
+HISTORY_CACHE_SECONDS = 15 * 60
+_history_cache: dict[tuple[str, str, str], tuple[float, object]] = {}
+
+
+def clear_history_cache() -> None:
+    _history_cache.clear()
+
+
 def fetch_history(ticker_symbol: str, period: str = "1mo", interval: str = "1d"):
+    """Price history from yfinance, reused for 15 minutes within a run.
+
+    Returns a copy, so a caller changing it can't affect the others. Failed
+    fetches are not cached, so the next caller tries again.
+    """
+    key = (normalize_ticker(ticker_symbol), period, interval)
+    cached = _history_cache.get(key)
+    if cached is not None and time.monotonic() - cached[0] < HISTORY_CACHE_SECONDS:
+        return cached[1].copy()
+    history = _fetch_history_uncached(ticker_symbol, period, interval)
+    if history is not None:
+        _history_cache[key] = (time.monotonic(), history)
+        return history.copy()
+    return None
+
+
+def _fetch_history_uncached(ticker_symbol: str, period: str, interval: str):
     ticker_symbol = normalize_ticker(ticker_symbol)
     if not ticker_symbol:
         return None
