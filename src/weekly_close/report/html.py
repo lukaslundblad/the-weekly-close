@@ -24,6 +24,8 @@ from weekly_close.paths import OUTPUT_DIR
 
 # Report sections that are overviews rather than one stock.
 OVERVIEW_SECTIONS = ("world markets", "index summary", "watchlist", "at a glance")
+# Shown full width above everything else, like a newspaper's lead.
+LEAD_SECTIONS = ("the week in two minutes",)
 
 # A signed change such as +2.14%, -0.55%, −7.03% or +23 bp, not inside a word.
 _SIGNED_CHANGE_RE = re.compile(r"(?<![\w.])([+\-−])(\d[\d,]*(?:\.\d+)?)(\s?(?:%|bp))")
@@ -45,6 +47,11 @@ header p { margin:6px 0 0; color:var(--muted); font-size:13px; }
 h2, h3 { font-family: Newsreader, Georgia, serif; }
 h2 { margin:0 0 10px; font-size:26px; }
 h3 { margin:18px 0 6px; font-size:18px; }
+.lead { background:var(--card); border:1px solid var(--rule); border-left:4px solid var(--ink);
+        border-radius:6px; padding:18px 24px; margin-bottom:20px; font-size:16px; }
+.lead ul { margin:0; display:flex; flex-direction:column; gap:4px; }
+nav.jump { display:flex; flex-wrap:wrap; gap:6px 14px; margin:28px 0 0; font-size:13px; color:var(--muted); }
+nav.jump a { font-weight:600; }
 .overview { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:20px; }
 .stocks { display:grid; grid-template-columns:repeat(auto-fill, minmax(520px, 1fr)); gap:20px; margin-top:32px; }
 section, article { background:var(--card); border:1px solid var(--rule); border-radius:6px;
@@ -88,6 +95,12 @@ def _section_title(fragment: str) -> str:
     return re.sub(r"<[^>]+>", "", match.group(1)).strip() if match else ""
 
 
+def _anchor(name: str, index: int) -> str:
+    """A safe, unique element id for a stock card, e.g. ``stock-swec-b-st``."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")
+    return f"stock-{slug}" if slug else f"stock-{index + 1}"
+
+
 def render_html(markdown_text: str) -> str:
     """The full HTML page for a Markdown report."""
     body = markdown.markdown(
@@ -107,16 +120,20 @@ def render_html(markdown_text: str) -> str:
     elif first.strip():
         intro = first.strip()
 
-    overview, stocks = [], []
+    lead, overview, stocks, jump_links = [], [], [], []
     for fragment in rest:
         name = _section_title(fragment)
-        if name.casefold() in OVERVIEW_SECTIONS:
+        if name.casefold() in LEAD_SECTIONS:
+            lead.append(f'<section class="lead">{fragment}</section>')
+        elif name.casefold() in OVERVIEW_SECTIONS:
             # The "Watchlist" heading only introduces the stocks; keep it if it has content.
             if name.casefold() == "watchlist" and not re.sub(r"<h2.*?</h2>", "", fragment, flags=re.S).strip():
                 continue
             overview.append(f"<section>{fragment}</section>")
         else:
-            stocks.append(f"<article>{fragment}</article>")
+            anchor = _anchor(name, len(stocks))
+            stocks.append(f'<article id="{anchor}">{fragment}</article>')
+            jump_links.append(f'<a href="#{anchor}">{html.escape(name)}</a>')
 
     return "\n".join(
         [
@@ -131,7 +148,9 @@ def render_html(markdown_text: str) -> str:
             "<body>",
             '<div class="page">',
             f"<header><h1>{html.escape(title)}</h1>{intro}</header>",
+            "".join(lead),
             f'<div class="overview">{"".join(overview)}</div>' if overview else "",
+            f'<nav class="jump">Stocks: {" ".join(jump_links)}</nav>' if len(jump_links) > 1 else "",
             f'<div class="stocks">{"".join(stocks)}</div>' if stocks else "",
             "<footer>Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>",
             "</div>",

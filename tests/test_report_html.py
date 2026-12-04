@@ -37,7 +37,8 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(self.page.startswith("<!DOCTYPE html>"))
         self.assertIn("<title>The Weekly Close: market report</title>", self.page)
         self.assertIn('<div class="overview"><section><h2>World markets</h2>', self.page)
-        self.assertEqual(self.page.count("<article>"), 1)
+        self.assertEqual(self.page.count("<article "), 1)
+        self.assertIn('<article id="stock-abc-st">', self.page)
         # The empty "Watchlist" heading is dropped; the stock is a card.
         self.assertNotIn("<h2>Watchlist</h2>", self.page)
 
@@ -56,6 +57,21 @@ class RenderTests(unittest.TestCase):
 
     def test_chart_path_stays_relative(self):
         self.assertIn('src="graphs/ABC.ST_last_30d.png"', self.page)
+
+
+class LeadAndJumpTests(unittest.TestCase):
+    def test_week_summary_is_the_lead_and_stocks_get_a_jump_bar(self):
+        text = REPORT.replace(
+            "## World markets",
+            "## The week in two minutes\n\n- **Markets:** OMXS30 +2.14%.\n\n## World markets",
+        ) + "\n## XYZ.ST\n\nText\n"
+        page = render_html(text)
+        self.assertIn('<section class="lead"><h2>The week in two minutes</h2>', page)
+        self.assertLess(page.index('class="lead"'), page.index('class="overview"'))
+        self.assertIn('<a href="#stock-abc-st">ABC.ST</a> <a href="#stock-xyz-st">XYZ.ST</a>', page)
+
+    def test_no_jump_bar_for_a_single_stock(self):
+        self.assertNotIn('class="jump"', render_html(REPORT))
 
 
 class FileTests(unittest.TestCase):
