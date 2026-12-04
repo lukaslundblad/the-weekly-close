@@ -21,3 +21,7 @@ output/
 # Local editor/agent state
 .claude/worktrees/
 .claude/settings.local.json
+
+# Test coverage data
+.coverage
+htmlcov/
