@@ -25,7 +25,7 @@ Each item is one branch and one pull request. Released changes are listed in the
 | 5 | `feat/html-report` | Newspaper-style HTML report for desktop reading: TL;DR at the top, two columns, colour, small charts, compact stock cards. Design mockups first |
 | 6 | `feat/seen-news-state` | Memory of previous reports, so each report focuses on what's new. Must also work for the scheduled cloud run, not only the local database. *In review:* JSON state file, used for the news list; press releases (`feat/report-news`) use it once both are merged |
 | 7 | `feat/weekly-publish` | Scheduled run every Sunday ~07:30 (Stockholm), published to GitHub Pages |
-| 8 | `feat/email-delivery` | Email the report (Gmail SMTP) |
+| 8 | `feat/email-delivery` | Email the report (Gmail SMTP). *In review:* plain-text email with the Markdown file and charts attached; an HTML body follows `feat/html-report` |
 
 Target for **v0.2.0**: items 1–8, i.e. the weekly briefing delivered by web page and email.
 

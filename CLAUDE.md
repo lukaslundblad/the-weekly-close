@@ -42,6 +42,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
 | `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
+| `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
 | `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): saved reports; its watchlist table is only read once, to move it to `watchlist.txt` |
@@ -62,6 +63,7 @@ uv run --with coverage coverage run --source=src -m unittest discover -s tests; 
 
 Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_PROVIDER=gemini|none` (default `gemini`; `none` always uses the rule-based fallback), `LLM_MOCK=1` (fixed sample forecast for development).
 Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development), `WEEKLY_CLOSE_NO_LLM_CACHE=1` (skip the 24-hour forecast cache in `output/llm_cache.json`, e.g. while changing the prompt).
+Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development), `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO` (email delivery). Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 
 CI: one workflow, `.github/workflows/ci.yml` (`uv sync --locked`, entry point check, tests, package build) on Ubuntu and Windows, on every PR and push to `main`. `uv sync --locked` fails when `uv.lock` is out of date: run `uv lock` and commit it with the `pyproject.toml` change; can be started by hand (`gh workflow run ci.yml --ref <branch>`). GitHub sometimes starts PR runs several minutes late.
 
