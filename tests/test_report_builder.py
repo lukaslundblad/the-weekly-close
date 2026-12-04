@@ -196,6 +196,7 @@ class TestReportGenerator(unittest.TestCase):
         self.assertIn("![TEST.ST last 30 days](./graphs/TEST.ST_last_5d.png)", section)
         self.assertIn("**Last close:** 15.00 SEK", section)
         self.assertIn("- Market cap: 1.0B SEK", section)
+        self.assertIn("- Dividend yield: 2.00%", section)
         self.assertNotIn("$", section)
         self.assertNotIn("Data availability", section)
         # Ownership with no data is left out instead of printing N/A lines.

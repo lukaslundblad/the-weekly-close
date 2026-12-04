@@ -226,7 +226,7 @@ def build_stock_section(ticker: str, include_forecast: bool = False) -> str:
     lines.append(f"- Forward P/E: {metrics.get('forward_pe') if metrics.get('forward_pe') is not None else 'N/A'}")
     lines.append(f"- PEG ratio: {metrics.get('peg_ratio') if metrics.get('peg_ratio') is not None else 'N/A'}")
     lines.append(f"- EPS: {format_currency(metrics.get('eps'))}")
-    lines.append(f"- Dividend yield: {format_percentage(metrics.get('dividend_yield'))}")
+    lines.append(f"- Dividend yield: {format_fraction(metrics.get('dividend_yield'))}")
     lines.append(f"- Market cap: {format_number(metrics.get('market_cap'))}")
     lines.append(f"- Beta: {format_number(metrics.get('beta'))}")
     lines.append(f"- 52w low/high: {format_currency(metrics.get('fifty_two_week_low'))} / {format_currency(metrics.get('fifty_two_week_high'))}")
@@ -316,7 +316,7 @@ def build_markdown_section(ticker: str, include_forecast: bool = False) -> str:
     lines.append(f"- Forward P/E: {format_ratio(metrics.get('forward_pe'))}")
     lines.append(f"- PEG ratio: {format_ratio(metrics.get('peg_ratio'))}")
     lines.append(f"- EPS: {format_currency(metrics.get('eps'), currency)}")
-    lines.append(f"- Dividend yield: {format_percentage(metrics.get('dividend_yield'))}")
+    lines.append(f"- Dividend yield: {format_fraction(metrics.get('dividend_yield'))}")
     lines.append(f"- Market cap: {format_compact(metrics.get('market_cap'), currency)}")
     lines.append(f"- Beta: {format_ratio(metrics.get('beta'))}")
     lines.append(

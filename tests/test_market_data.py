@@ -1,6 +1,12 @@
 import unittest
+from unittest.mock import patch
 import pandas as pd
-from weekly_close.market_data import normalize_ticker, calculate_price_change, summarize_performance
+from weekly_close.market_data import (
+    calculate_price_change,
+    fetch_stock_metrics,
+    normalize_ticker,
+    summarize_performance,
+)
 
 
 class TestDataFetcher(unittest.TestCase):
@@ -26,3 +32,17 @@ class TestDataFetcher(unittest.TestCase):
         self.assertAlmostEqual(perf["today"], 0.041666666666666664)
         self.assertAlmostEqual(perf["one_week"], 0.25)
         self.assertAlmostEqual(perf["six_months"], 0.25)
+
+
+class TestStockMetrics(unittest.TestCase):
+    @patch("weekly_close.market_data.yf.Ticker")
+    def test_dividend_yield_is_converted_to_a_fraction(self, ticker_mock):
+        # yfinance reports dividendYield as a percent number: 0.31 means 0.31%.
+        ticker_mock.return_value.info = {"dividendYield": 0.31, "currency": "USD"}
+        metrics = fetch_stock_metrics("AAPL")
+        self.assertAlmostEqual(metrics["dividend_yield"], 0.0031)
+
+    @patch("weekly_close.market_data.yf.Ticker")
+    def test_missing_dividend_yield_stays_none(self, ticker_mock):
+        ticker_mock.return_value.info = {"currency": "SEK"}
+        self.assertIsNone(fetch_stock_metrics("TEST.ST")["dividend_yield"])
