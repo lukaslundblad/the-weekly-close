@@ -71,6 +71,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - Two risk measures for each stock over the last 6 months: volatility (as a yearly rate) and the largest fall from a high.
+### Changed
+
+- The report title names the week ("The Weekly Close: week 49, 2026") and the date the prices are from ("Prices as of Friday 4 December 2026"), instead of a generation timestamp.
 
 ## [0.1.0] - 2026-12-02
 
