@@ -4,6 +4,42 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Press releases in the report: each stock gets a "Press releases" section with the company's own Cision releases from the last 30 days (or the latest one, if older), with financial reports marked. Releases are found by company name, since searching by ticker found nothing.
+- `LLM_PROVIDER` setting (`gemini` or `none`, default `gemini`): `none` keeps the LLM off even when an API key is set. Providers sit behind a small interface, so another free provider can be added later.
+- One automatic retry, after a short pause, when Gemini reports it is busy (503 / overloaded).
+- One-off commands next to the interactive menu: `weekly-close report [--no-forecast] [--tickers ...]`, `list`, `add`, `remove`. `report` prints only the report's path, so a script or the planned scheduled run can pick it up.
+- World markets section at the top of the report: 14 indices, currencies (USD/SEK, EUR/SEK), Brent, gold, the US 10-year yield and the VIX, with the 1-day and 1-week change. Moves larger than 2.5 times that market's typical move over six months are flagged, and the three biggest weekly moves are named in one line.
+- Add a stock by company name: the menu searches Yahoo Finance, lists matches with Nordic exchanges first, and adds the one you pick with its name. An exact ticker is added directly.
+- "At a glance" table at the top of the watchlist: every stock's last close, 1-week and 6-month change, best week first, each linking to its section. Stocks without price data are named below it.
+- "The week in two minutes" at the top of the report: index moves, how many watchlist stocks rose and the average move, best and worst week, how many beat OMXS30, and the six-month leader and laggard.
+- Price context for each stock: how far the price is below its 52-week high (and whether it is near the top or bottom of the range), and a note when this week's trading volume was unusually high or low.
+- Two risk measures for each stock over the last 6 months: volatility (as a yearly rate) and the largest fall from a high.
+- "Coming up" section above the watchlist: results days and ex-dividend days in the next 14 days.
+- Docs: a plain-language [metrics glossary](docs/metrics-glossary.md) and an [architecture overview](docs/architecture.md).
+- AI forecasts for an identical prompt are reused for 24 hours (`output/llm_cache.json`), so generating a report again when prices haven't changed, such as at the weekend, doesn't spend free-tier quota. `WEEKLY_CLOSE_NO_LLM_CACHE=1` turns it off.
+- News items that no earlier report showed are listed first and marked **New**. The memory is a small JSON file (`output/seen_news.json`, or `WEEKLY_CLOSE_STATE_PATH`) so a scheduled cloud run can carry it between runs.
+- Email delivery: `python -m weekly_close.email_delivery` sends the newest report through Gmail SMTP (app password from environment variables), with the Markdown file and charts attached; `--dry-run` writes an `.eml` file instead.
+- HTML version of the report for desktop reading (`python -m weekly_close.report.html`): overview sections in two columns, one card per stock, gains in blue and losses in orange.
+
+### Changed
+
+- Reports are faster when Yahoo's news feed is down or empty: one request per stock instead of two, and none for the rest of the run once Yahoo reports the service as down (6 stocks: 12.3 s to 7.9 s).
+- Report files are named `output/weekly_close_<date>_<time>.md` (was `daily_report_...`), and the menu says "Generate report": the product is a weekly briefing. Older reports are still found for Q&A.
+- Each price history is downloaded once per run (reused for 15 minutes), so report sections that need the same stock share one download and show identical numbers while markets are open.
+- Price charts use blue for gains and orange for losses (readable with red-green colour blindness), state the change in the title, and mark the latest close.
+- The Cision search keeps only releases published by the company itself; it used to mix in releases from other companies that mention the name.
+- More report titles are recognised as financial reports (e.g. "Interim report", "Nine-month report", "the third quarter").
+- The AI forecast reuses the press releases fetched for the report instead of downloading them a second time, and sees their headlines.
+- The watchlist is a plain-text file, `watchlist.txt`, instead of a database table. An existing watchlist is moved to the file automatically the first time it is used.
+- The report title names the week ("The Weekly Close: week 49, 2026") and the date the prices are from ("Prices as of Friday 4 December 2026"), instead of a generation timestamp.
+- CI installs the exact versions pinned in `uv.lock` (it used to resolve the newest versions with pip), fails when the lock file is out of date, and runs on Windows as well as Linux.
+
+### Removed
+
+- The unused plain-text `build_stock_section`, which also downloaded 5 years of price history it never used.
+
 ### Fixed
 
 - The AI forecast prompt stated performance, yields and ownership as raw fractions ("0.0035") and amounts without units, which the model could misread by a factor of 100. Every number now carries its unit: "+0.35%", "52.2 billion SEK", "unavailable" for missing values.
@@ -12,80 +48,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - The Company section no longer shows "N/A · N/A · N/A" for stocks without a profile.
 - The Earnings calendar section was always missing: current yfinance returns the calendar as a dict, which was dropped. It now shows the next report date with the EPS estimate and range, and an upcoming ex-dividend date.
 - Saved reports saved within the same second are now returned newest first; before, the "latest" report could be the older one.
-### Changed
-
-- Reports are faster when Yahoo's news feed is down or empty: one request per stock instead of two, and none for the rest of the run once Yahoo reports the service as down (6 stocks: 12.3 s to 7.9 s).
-### Changed
-
-- Report files are named `output/weekly_close_<date>_<time>.md` (was `daily_report_...`), and the menu says "Generate report": the product is a weekly briefing. Older reports are still found for Q&A.
-
-### Removed
-
-- The unused plain-text `build_stock_section`, which also downloaded 5 years of price history it never used.
-### Changed
-
-- Each price history is downloaded once per run (reused for 15 minutes), so report sections that need the same stock share one download and show identical numbers while markets are open.
-### Changed
-
-- Price charts use blue for gains and orange for losses (readable with red-green colour blindness), state the change in the title, and mark the latest close.
-### Added
-
-- Press releases in the report: each stock gets a "Press releases" section with the company's own Cision releases from the last 30 days (or the latest one, if older), with financial reports marked. Releases are found by company name, since searching by ticker found nothing.
-
-### Changed
-
-- The Cision search keeps only releases published by the company itself; it used to mix in releases from other companies that mention the name.
-- More report titles are recognised as financial reports (e.g. "Interim report", "Nine-month report", "the third quarter").
-- The AI forecast reuses the press releases fetched for the report instead of downloading them a second time, and sees their headlines.
-### Added
-
-- `LLM_PROVIDER` setting (`gemini` or `none`, default `gemini`): `none` keeps the LLM off even when an API key is set. Providers sit behind a small interface, so another free provider can be added later.
-- One automatic retry, after a short pause, when Gemini reports it is busy (503 / overloaded).
 
 ### Security
 
 - The Gemini API key is sent in the `x-goog-api-key` header instead of the URL, so it cannot end up in logged URLs or error messages.
-### Added
-
-- One-off commands next to the interactive menu: `weekly-close report [--no-forecast] [--tickers ...]`, `list`, `add`, `remove`. `report` prints only the report's path, so a script or the planned scheduled run can pick it up.
-- CI installs the exact versions pinned in `uv.lock` (it used to resolve the newest versions with pip), fails when the lock file is out of date, and runs on Windows as well as Linux.
-### Added
-
-- World markets section at the top of the report: 14 indices, currencies (USD/SEK, EUR/SEK), Brent, gold, the US 10-year yield and the VIX, with the 1-day and 1-week change. Moves larger than 2.5 times that market's typical move over six months are flagged, and the three biggest weekly moves are named in one line.
-### Changed
-
-- The watchlist is a plain-text file, `watchlist.txt`, instead of a database table. An existing watchlist is moved to the file automatically the first time it is used.
-
-### Added
-
-- Add a stock by company name: the menu searches Yahoo Finance, lists matches with Nordic exchanges first, and adds the one you pick with its name. An exact ticker is added directly.
-### Added
-
-- "At a glance" table at the top of the watchlist: every stock's last close, 1-week and 6-month change, best week first, each linking to its section. Stocks without price data are named below it.
-### Added
-
-- "The week in two minutes" at the top of the report: index moves, how many watchlist stocks rose and the average move, best and worst week, how many beat OMXS30, and the six-month leader and laggard.
-### Added
-
-- Price context for each stock: how far the price is below its 52-week high (and whether it is near the top or bottom of the range), and a note when this week's trading volume was unusually high or low.
-### Added
-
-- Two risk measures for each stock over the last 6 months: volatility (as a yearly rate) and the largest fall from a high.
-### Changed
-
-- The report title names the week ("The Weekly Close: week 49, 2026") and the date the prices are from ("Prices as of Friday 4 December 2026"), instead of a generation timestamp.
-### Added
-
-- AI forecasts for an identical prompt are reused for 24 hours (`output/llm_cache.json`), so generating a report again when prices haven't changed, such as at the weekend, doesn't spend free-tier quota. `WEEKLY_CLOSE_NO_LLM_CACHE=1` turns it off.
-### Added
-
-- News items that no earlier report showed are listed first and marked **New**. The memory is a small JSON file (`output/seen_news.json`, or `WEEKLY_CLOSE_STATE_PATH`) so a scheduled cloud run can carry it between runs.
-### Added
-
-- Email delivery: `python -m weekly_close.email_delivery` sends the newest report through Gmail SMTP (app password from environment variables), with the Markdown file and charts attached; `--dry-run` writes an `.eml` file instead.
-### Added
-
-- HTML version of the report for desktop reading (`python -m weekly_close.report.html`): overview sections in two columns, one card per stock, gains in blue and losses in orange.
 
 ## [0.1.0] - 2026-12-02
 
