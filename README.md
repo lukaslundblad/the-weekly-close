@@ -28,6 +28,15 @@ uv run weekly-close          # or, after pip install: weekly-close
 
 The interactive menu lets you add or remove tickers (Yahoo Finance symbols, e.g. `VOLV-B.ST`), generate the report, and ask questions. Reports are written to `output/` as Markdown with charts in `output/graphs/`.
 
+The same actions work as one-off commands, for scripts and scheduled runs:
+
+```powershell
+uv run weekly-close add VOLV-B.ST --name Volvo
+uv run weekly-close list
+uv run weekly-close report --no-forecast            # prints the report's path
+uv run weekly-close report --tickers SWEC-B.ST      # report on other tickers than the watchlist
+```
+
 To seed a sample Swedish watchlist:
 
 ```powershell
