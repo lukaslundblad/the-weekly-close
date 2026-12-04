@@ -12,6 +12,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - The Company section no longer shows "N/A · N/A · N/A" for stocks without a profile.
 - The Earnings calendar section was always missing: current yfinance returns the calendar as a dict, which was dropped. It now shows the next report date with the EPS estimate and range, and an upcoming ex-dividend date.
 - Saved reports saved within the same second are now returned newest first; before, the "latest" report could be the older one.
+### Changed
+
+- Reports are faster when Yahoo's news feed is down or empty: one request per stock instead of two, and none for the rest of the run once Yahoo reports the service as down (6 stocks: 12.3 s to 7.9 s).
 
 ## [0.1.0] - 2026-12-02
 
