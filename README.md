@@ -8,7 +8,7 @@ The Weekly Close collects price data, key metrics, news, ownership information a
 
 ## Features
 
-- **Watchlist** stored in SQLite (`bot_data.db`, created on first run).
+- **Watchlist** in a plain-text file, `watchlist.txt` (one ticker per line, optional name after it). Add a stock by company name: the menu searches Yahoo Finance and lists Nordic listings first.
 - **Market overview**: OMXS30 and S&P 500 over today / 1 week / 6 months.
 - **Per-stock section**: performance, key metrics, recent news, analyst notes, ownership, insider activity and price charts (via [yfinance](https://github.com/ranaroussi/yfinance) and matplotlib).
 - **Press release mining** (`news/cision.py`): searches Cision RSS for a company's own releases, classifies financial reports (interim reports, year-end reports, earnings, in English and Swedish), and extracts the full text from the release page, or from the PDF when `pdfminer.six` is installed.
@@ -28,7 +28,7 @@ uv run weekly-close          # or, after pip install: weekly-close
 
 The interactive menu lets you add or remove tickers (Yahoo Finance symbols, e.g. `VOLV-B.ST`), generate the daily report, and ask questions. Reports are written to `output/` as Markdown with charts in `output/graphs/`.
 
-To seed a sample Swedish watchlist:
+To seed a sample Swedish watchlist (writes `watchlist.txt`):
 
 ```powershell
 uv run python scripts/import_watchlist.py

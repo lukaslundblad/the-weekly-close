@@ -4,6 +4,14 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- The watchlist is a plain-text file, `watchlist.txt`, instead of a database table. An existing watchlist is moved to the file automatically the first time it is used.
+
+### Added
+
+- Add a stock by company name: the menu searches Yahoo Finance, lists matches with Nordic exchanges first, and adds the one you pick with its name. An exact ticker is added directly.
+
 ## [0.1.0] - 2026-12-02
 
 First public release: an on-demand Markdown report for a watchlist of stocks.

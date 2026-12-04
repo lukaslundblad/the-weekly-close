@@ -37,8 +37,9 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
 | `llm/client.py` | Prompt building, Gemini call (raw `urllib`), structured JSON forecast, fallbacks |
 | `report/builder.py` | Builds the Markdown report and matplotlib charts |
-| `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
-| `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
+| `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
+| `storage.py` | SQLite (`bot_data.db`, local only, gitignored): saved reports; its watchlist table is only read once, to move it to `watchlist.txt` |
+| `paths.py` | `DB_PATH`, `WATCHLIST_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 
 Outside the package: `tests/` (`unittest`, file names mirror modules; must pass with no API key and without live network assertions), `scripts/` (`import_watchlist.py`; `smoke_*.py` are manual live-network checks, **not** tests), `docs/`.
 

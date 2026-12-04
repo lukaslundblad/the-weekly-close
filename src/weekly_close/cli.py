@@ -8,7 +8,8 @@ from pathlib import Path
 from weekly_close.llm.client import LLMUnavailableError, answer_question, is_llm_enabled
 from weekly_close.paths import DB_PATH, OUTPUT_DIR
 from weekly_close.report.builder import generate_daily_report
-from weekly_close.storage import add_ticker, initialize_database, list_tickers, remove_ticker
+from weekly_close.storage import initialize_database
+from weekly_close.watchlist import add_to_watchlist, load_watchlist, remove_from_watchlist, search_stocks
 
 
 def find_latest_report(reports_dir: Path = OUTPUT_DIR) -> Path | None:
@@ -21,8 +22,8 @@ def prompt_menu() -> str:
     return (
         "\nThe Weekly Close menu:\n"
         "1) List watchlist\n"
-        "2) Add ticker\n"
-        "3) Remove ticker\n"
+        "2) Add a stock (ticker or company name)\n"
+        "3) Remove a stock\n"
         "4) Generate daily report\n"
         "5) Ask a question about the current report\n"
         "6) Quit\n"
@@ -30,27 +31,54 @@ def prompt_menu() -> str:
     )
 
 
+def watchlist_tickers(connection: sqlite3.Connection) -> list[str]:
+    return [entry.ticker for entry in load_watchlist(connection=connection)]
+
+
 def interactive_add_ticker(connection: sqlite3.Connection) -> None:
-    ticker = input("Enter ticker to add (e.g. BRAV-B.ST): ").strip().upper()
-    if ticker:
-        name = input("Optional name for the ticker: ").strip() or None
-        add_ticker(connection, ticker, name)
-        print(f"Added {ticker} to watchlist.")
+    query = input("Ticker or company name (e.g. SWEC-B.ST or Sweco): ").strip()
+    if not query:
+        print("Nothing entered.")
+        return
+    load_watchlist(connection=connection)  # moves an old database watchlist to the file first
+
+    matches = search_stocks(query)
+    exact = next((m for m in matches if m.ticker.upper() == query.upper()), None)
+    if exact:
+        choice = exact
+    elif matches:
+        print("Matches (Nordic exchanges first):")
+        for number, match in enumerate(matches, 1):
+            print(f"  {number}) {match.ticker:<12} {match.name} [{match.exchange}]")
+        picked = input("Number to add (Enter to cancel): ").strip()
+        if not picked.isdigit() or not 1 <= int(picked) <= len(matches):
+            print("Nothing added.")
+            return
+        choice = matches[int(picked) - 1]
     else:
-        print("No ticker entered.")
+        # Search can be down, or the symbol unknown to it: add as typed.
+        print(f"No matches found; adding {query.upper()} as a ticker.")
+        entry = add_to_watchlist(query)
+        print(f"Added {entry.ticker} to watchlist.")
+        return
+
+    entry = add_to_watchlist(choice.ticker, choice.name)
+    print(f"Added {entry.ticker} ({entry.name}) to watchlist.")
 
 
 def interactive_remove_ticker(connection: sqlite3.Connection) -> None:
-    ticker = input("Enter ticker to remove: ").strip().upper()
-    if ticker:
-        remove_ticker(connection, ticker)
+    load_watchlist(connection=connection)
+    ticker = input("Ticker to remove: ").strip().upper()
+    if not ticker:
+        print("No ticker entered.")
+    elif remove_from_watchlist(ticker):
         print(f"Removed {ticker} from watchlist.")
     else:
-        print("No ticker entered.")
+        print(f"{ticker} is not on the watchlist.")
 
 
 def interactive_generate_report(connection: sqlite3.Connection) -> None:
-    tickers = [ticker for ticker, _ in list_tickers(connection)]
+    tickers = watchlist_tickers(connection)
     if not tickers:
         print("Watchlist is empty. Add a ticker first.")
         return
@@ -65,7 +93,7 @@ def interactive_generate_report(connection: sqlite3.Connection) -> None:
 
 
 def interactive_ask_question(connection: sqlite3.Connection) -> None:
-    tickers = [ticker for ticker, _ in list_tickers(connection)]
+    tickers = watchlist_tickers(connection)
     if not tickers:
         print("Watchlist is empty. Add a ticker first.")
         return
@@ -110,13 +138,13 @@ def main() -> None:
     while True:
         choice = input(prompt_menu()).strip()
         if choice == "1":
-            tickers = list_tickers(connection)
-            if not tickers:
+            entries = load_watchlist(connection=connection)
+            if not entries:
                 print("Watchlist is empty.")
             else:
                 print("Current watchlist:")
-                for ticker, name in tickers:
-                    print(f"- {ticker} {f'({name})' if name else ''}")
+                for entry in entries:
+                    print(f"- {entry.ticker} {f'({entry.name})' if entry.name else ''}")
         elif choice == "2":
             interactive_add_ticker(connection)
         elif choice == "3":
