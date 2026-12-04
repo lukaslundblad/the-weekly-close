@@ -48,6 +48,7 @@ Outside the package: `tests/` (`unittest`, file names mirror modules; must pass 
 uv sync                                         # install (add --extra pdf for PDF extraction)
 uv run weekly-close                             # run the CLI (or: uv run python -m weekly_close)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
+uvx ruff check .                                # lint (CI runs the same; config in pyproject.toml)
 ```
 
 Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development).

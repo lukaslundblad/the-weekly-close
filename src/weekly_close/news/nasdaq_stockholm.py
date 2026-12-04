@@ -13,7 +13,6 @@ Public functions:
 import urllib.request
 import json
 from typing import Any, Dict, List, Optional
-import re
 from datetime import datetime
 
 _USER_AGENT = "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-close)"
