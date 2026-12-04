@@ -201,3 +201,69 @@ class TestReportGenerator(unittest.TestCase):
         self.assertNotIn("Data availability", section)
         # Ownership with no data is left out instead of printing N/A lines.
         self.assertNotIn("### Ownership", section)
+
+
+class TestReportResilience(unittest.TestCase):
+    """One failing stock or data source must not cost the whole report."""
+
+    @patch("weekly_close.report.builder.save_report")
+    @patch("weekly_close.report.builder.save_markdown_report")
+    @patch("weekly_close.report.builder.build_index_summary")
+    @patch("weekly_close.report.builder.build_markdown_section")
+    def test_failing_stock_does_not_abort_the_report(
+        self, section_mock, index_mock, save_markdown_mock, save_report_mock
+    ):
+        import io
+        from contextlib import redirect_stderr
+        from weekly_close.report.builder import generate_daily_report
+
+        def build(ticker, **_options):
+            if ticker == "BAD.ST":
+                raise KeyError("Close")
+            return f"## {ticker}\n\nAll good."
+
+        section_mock.side_effect = build
+        index_mock.side_effect = RuntimeError("index source down")
+        save_markdown_mock.side_effect = lambda connection, text, date_str: text
+
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            report = generate_daily_report(MagicMock(), ["BAD.ST", "GOOD.ST"], include_forecast=False)
+
+        self.assertIn("## GOOD.ST\n\nAll good.", report)
+        self.assertIn("## BAD.ST", report)
+        self.assertIn("could not be processed for this report (KeyError)", report)
+        self.assertIn("Index data is unavailable", report)
+        self.assertIn("BAD.ST section failed", stderr.getvalue())
+        self.assertEqual(save_report_mock.call_count, 2)
+
+    @patch("weekly_close.report.builder.fetch_earnings_calendar", return_value=[])
+    @patch("weekly_close.report.builder.fetch_analyst_recommendations", return_value=[])
+    @patch("weekly_close.report.builder.fetch_insider_transactions", return_value=[])
+    @patch("weekly_close.report.builder.fetch_basic_ownership_info", return_value={})
+    @patch("weekly_close.report.builder.fetch_company_snapshot")
+    @patch("weekly_close.report.builder.fetch_ticker_news", return_value=[])
+    @patch("weekly_close.report.builder.plot_recent_history", return_value=None)
+    @patch("weekly_close.report.builder.fetch_stock_metrics", return_value={})
+    @patch("weekly_close.report.builder.fetch_stock_data")
+    def test_company_placeholders_are_left_out(self, stock_data_mock, _metrics, _plot, _news, snapshot_mock, *_):
+        from weekly_close.report.builder import build_markdown_section
+
+        stock_data_mock.return_value = pd.DataFrame(
+            {"Close": [10.0, 11.0]}, index=pd.date_range("2026-01-01", periods=2, freq="D")
+        )
+        snapshot_mock.return_value = {
+            "sector": "N/A",
+            "industry": "N/A",
+            "country": "N/A",
+            "website": "N/A",
+            "long_business_summary": "N/A",
+        }
+        section = build_markdown_section("TEST.ST")
+        self.assertNotIn("### Company", section)
+        self.assertNotIn("N/A · N/A", section)
+
+        snapshot_mock.return_value = {"sector": "Industrials", "country": "Sweden", "website": "N/A"}
+        section = build_markdown_section("TEST.ST")
+        self.assertIn("Industrials · Sweden", section)
+        self.assertNotIn("Sweden · N/A", section)

@@ -15,6 +15,11 @@ class TestDataFetcher(unittest.TestCase):
         self.assertEqual(normalize_ticker("pndora.st"), "PNDORA.CO")
         self.assertEqual(normalize_ticker("SOME.TICKER"), "SOME.TICKER")
 
+    @patch("weekly_close.market_data.yf.Ticker")
+    def test_fetch_stock_metrics_returns_empty_on_yfinance_error(self, ticker_mock):
+        ticker_mock.side_effect = RuntimeError("404 Quote not found")
+        self.assertEqual(fetch_stock_metrics("NOPE.ST"), {})
+
     def test_calculate_price_change(self):
         history = pd.DataFrame(
             {"Close": [100.0, 110.0, 115.0, 120.0, 130.0, 135.0]},
