@@ -260,7 +260,8 @@ class TestReportGenerator(unittest.TestCase):
                     report_path = save_markdown_report(connection, "Hello report", "2026-01-01 00:00:00")
 
                 expected_path = Path(tmpdir) / "output" / "weekly_close_2026-01-01_00-00-00.md"
-                self.assertEqual(Path(report_path), expected_path)
+                # resolve(): Windows temp folders can be given as short 8.3 paths.
+                self.assertEqual(Path(report_path).resolve(), expected_path.resolve())
                 self.assertTrue(expected_path.exists())
                 self.assertEqual(expected_path.read_text(encoding="utf-8"), "Hello report")
                 save_mock.assert_called_once()
