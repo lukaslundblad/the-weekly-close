@@ -216,7 +216,7 @@ class TestReportResilience(unittest.TestCase):
         from contextlib import redirect_stderr
         from weekly_close.report.builder import generate_daily_report
 
-        def build(ticker, include_forecast=False):
+        def build(ticker, **_options):
             if ticker == "BAD.ST":
                 raise KeyError("Close")
             return f"## {ticker}\n\nAll good."
