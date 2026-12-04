@@ -41,6 +41,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
+| `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): saved reports; its watchlist table is only read once, to move it to `watchlist.txt` |
