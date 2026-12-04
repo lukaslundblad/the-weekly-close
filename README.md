@@ -42,7 +42,7 @@ Set a Google AI Studio (Gemini) API key in your environment:
 $env:GOOGLE_API_KEY = "<your key>"
 ```
 
-Without a key, reports still generate and the AI section uses the rule-based fallback. Set `LLM_MOCK=1` to use a fixed sample forecast during development.
+Without a key, reports still generate and the AI section uses the rule-based fallback. When Gemini is busy, the request is retried once before falling back. Set `LLM_PROVIDER=none` to turn the LLM off even when a key is set, and `LLM_MOCK=1` to use a fixed sample forecast during development.
 
 ### Optional: PDF extraction
 

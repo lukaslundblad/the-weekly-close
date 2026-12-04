@@ -35,7 +35,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
-| `llm/client.py` | Prompt building, Gemini call (raw `urllib`), structured JSON forecast, fallbacks |
+| `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, one retry when busy), structured JSON forecast, fallbacks |
 | `report/builder.py` | Builds the Markdown report and matplotlib charts |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
 | `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
@@ -51,13 +51,13 @@ uv run python -m unittest discover -s tests     # tests (CI runs the same)
 uvx ruff check .                                # lint (CI runs the same; config in pyproject.toml)
 ```
 
-Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development).
+Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_PROVIDER=gemini|none` (default `gemini`; `none` always uses the rule-based fallback), `LLM_MOCK=1` (fixed sample forecast for development).
 
 CI: one workflow, `.github/workflows/ci.yml` (entry point check, tests, package build) on every PR and push to `main`; can be started by hand (`gh workflow run ci.yml --ref <branch>`). GitHub sometimes starts PR runs several minutes late.
 
 ## Gotchas
 
-- `GOOGLE_API_KEY` is read **at import time** in `llm/client.py`; tests must patch `weekly_close.llm.client.GOOGLE_API_KEY`, not `os.environ`, and patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`. Run tests with the key unset too: CI has no key.
+- `GOOGLE_API_KEY` is read **at import time** in `llm/client.py`; tests must patch `weekly_close.llm.client.GOOGLE_API_KEY`, not `os.environ`, and patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`. Run tests with the key unset too: CI has no key. `LLM_PROVIDER` is read at call time, so tests patch it with `patch.dict(os.environ, ...)`; patch `weekly_close.llm.client.time.sleep` to skip the busy-retry pause.
 - Windows / PowerShell 5.1: `Set-Content -Encoding utf8` writes a BOM, which breaks `pyproject.toml` parsing. Write files with editor tools or .NET `UTF8Encoding($false)`. Passing strings with embedded double quotes to native commands (e.g. `git commit -m`) can break; use `-F <file>`.
 - yfinance: tests with fake tickers print 404 noise (expected). Yahoo's news endpoint is unreliable; `fetch_ticker_news` returns an empty list when it is down.
 - Python ≥ 3.14, managed with `uv`. Use `unittest` (pytest is not installed).

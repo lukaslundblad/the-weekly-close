@@ -37,6 +37,14 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - The Cision search keeps only releases published by the company itself; it used to mix in releases from other companies that mention the name.
 - More report titles are recognised as financial reports (e.g. "Interim report", "Nine-month report", "the third quarter").
 - The AI forecast reuses the press releases fetched for the report instead of downloading them a second time, and sees their headlines.
+### Added
+
+- `LLM_PROVIDER` setting (`gemini` or `none`, default `gemini`): `none` keeps the LLM off even when an API key is set. Providers sit behind a small interface, so another free provider can be added later.
+- One automatic retry, after a short pause, when Gemini reports it is busy (503 / overloaded).
+
+### Security
+
+- The Gemini API key is sent in the `x-goog-api-key` header instead of the URL, so it cannot end up in logged URLs or error messages.
 
 ## [0.1.0] - 2026-12-02
 
