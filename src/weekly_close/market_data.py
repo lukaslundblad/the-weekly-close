@@ -1,4 +1,7 @@
 from __future__ import annotations
+
+import math
+
 import yfinance as yf
 
 INDEX_SYMBOLS = {
@@ -76,9 +79,6 @@ def fetch_stock_data(ticker_symbol: str, days: int):
 
 def fetch_index_data(index_symbol: str, days: int):
     return fetch_stock_data(index_symbol, days)
-
-
-import math
 
 
 def calculate_price_change(history, lookback_days: int):
