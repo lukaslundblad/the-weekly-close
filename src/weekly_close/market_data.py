@@ -113,6 +113,18 @@ def calculate_intraday_change(history):
     return (close_price - open_price) / open_price
 
 
+def _percent_to_fraction(value):
+    """Convert a percent number (2.47 == 2.47%) to a fraction (0.0247).
+
+    yfinance reports ``dividendYield`` as a percent number, unlike most other
+    ratios, so it is converted here to keep every metric a fraction.
+    """
+    try:
+        return float(value) / 100
+    except (TypeError, ValueError):
+        return None
+
+
 def fetch_stock_metrics(ticker_symbol: str) -> dict[str, float | None]:
     ticker_symbol = normalize_ticker(ticker_symbol)
     if not ticker_symbol:
@@ -128,7 +140,7 @@ def fetch_stock_metrics(ticker_symbol: str) -> dict[str, float | None]:
         "forward_pe": info.get("forwardPE"),
         "peg_ratio": info.get("pegRatio"),
         "eps": info.get("epsTrailingTwelveMonths"),
-        "dividend_yield": info.get("dividendYield"),
+        "dividend_yield": _percent_to_fraction(info.get("dividendYield")),
         "market_cap": info.get("marketCap"),
         "beta": info.get("beta"),
         "fifty_two_week_low": info.get("fiftyTwoWeekLow"),
