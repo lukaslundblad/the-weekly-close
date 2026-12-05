@@ -37,12 +37,14 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
 | `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, `v1beta`, one retry when busy), AI outlook as structured JSON (`OUTLOOK_SCHEMA`; `generate_ai_outlook` returns a dict), rule-based fallback; the API key is read at call time |
-| `report/builder.py` | Builds the Markdown report and matplotlib charts; `generate_weekly_report` is the run, stocks built in parallel |
+| `report/builder.py` | Collects the run into a `WeeklyReport` (fetching, computing, charts; stocks in parallel) and saves `.json`, `.md` and `.html`; `generate_weekly_report` is the run. No wording or layout here |
+| `report/model.py` | The report as data: `WeeklyReport`, `StockSnapshot` and friends (dataclasses, JSON round trip). Changes are fractions, dates ISO strings, missing values `None` |
+| `report/render.py`, `report/templates/` | Jinja2 templates turning a `WeeklyReport` into Markdown (`report.md.j2`, `stock.md.j2`) and HTML (`report.html.j2`, `stock.html.j2`); number formats come from `report/formatting.py` as filters. A new output is a new template |
 | `run_summary.py` | Records what worked and failed during a run and logs one summary line at the end; recording outside a run is a no-op |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
-| `report/html.py` | Markdown report → styled HTML page (Python-Markdown); escapes `<` from outside text |
+| `report/html.py` | Page style (`STYLE`) and the command that rebuilds a report's HTML page from its `.json` |
 | `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
@@ -78,6 +80,8 @@ CI: one workflow, `.github/workflows/ci.yml` (`uv sync --locked`, entry point ch
 ## Gotchas
 
 - The Gemini key and `LLM_PROVIDER` are read at call time: tests set them with `patch.dict(os.environ, {"GOOGLE_API_KEY": ..., "GEMINI_API_KEY": ""})` (an empty value counts as unset). Patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`, and `weekly_close.llm.client.time.sleep` to skip the busy-retry pause. Run tests with the key unset too: CI has no key.
+- The Markdown report is checked byte for byte against `tests/data/golden_report.md`, built from fixed offline data (`tests/report_fixture.py`). After an intended change to the report text, regenerate it with `uv run python tests/report_fixture.py` and review the diff.
+- Templates use `trim_blocks`/`lstrip_blocks`: a line ending in a `{% ... %}` tag loses its newline, so blank lines in `.md.j2` templates are deliberate.
 - Stock sections are built in parallel threads: anything they share (caches, files, charts) needs a lock, and the SQLite connection must only be used on the calling thread.
 - Windows / PowerShell 5.1: `Set-Content -Encoding utf8` writes a BOM, which breaks `pyproject.toml` parsing. Write files with editor tools or .NET `UTF8Encoding($false)`. Passing strings with embedded double quotes to native commands (e.g. `git commit -m`) can break; use `-F <file>`.
 - yfinance: tests with fake tickers print 404 noise (expected). Yahoo's news endpoint is unreliable; `fetch_ticker_news` returns an empty list when it is down.

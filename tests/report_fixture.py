@@ -1,0 +1,205 @@
+"""A whole report built from fixed, offline data, for end-to-end render tests.
+
+Every network source the builder uses is replaced with deterministic data,
+and "now" is fixed, so the same inputs always give the same report. The
+golden files in ``tests/data/`` were produced with this fixture.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import math
+from contextlib import ExitStack, contextmanager
+from unittest.mock import patch
+
+import pandas as pd
+
+NOW = dt.datetime(2026, 12, 6, 7, 30, 0)
+TICKERS = ["SWEC-B.ST", "VOLV-B.ST", "NOPRICE.ST", "BROKEN.ST"]
+
+
+class FixedDatetime(dt.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return NOW.replace(tzinfo=tz) if tz else NOW
+
+
+class FixedDate(dt.date):
+    @classmethod
+    def today(cls):
+        return NOW.date()
+
+
+def _history(seed: float, drift: float, days: int = 180) -> pd.DataFrame:
+    index = pd.bdate_range(end=NOW.date() - dt.timedelta(days=2), periods=days)
+    closes = [seed * (1 + drift) ** i * (1 + 0.02 * math.sin(i / 3)) for i in range(days)]
+    opens = [c * 0.995 for c in closes]
+    volumes = [100_000 + 5_000 * (i % 7) + (60_000 if i >= days - 5 else 0) for i in range(days)]
+    return pd.DataFrame({"Open": opens, "Close": closes, "Volume": volumes}, index=index)
+
+
+HISTORIES = {
+    "SWEC-B.ST": _history(150.0, 0.001),
+    "VOLV-B.ST": _history(280.0, -0.0008),
+    "BROKEN.ST": _history(50.0, 0.0),
+    "^OMX": _history(2500.0, 0.0005),
+    "^OMXSPI": _history(900.0, 0.0005, days=100),
+    "^OMXS30": _history(2400.0, 0.0005, days=90),
+    "^GSPC": _history(6000.0, 0.0007),
+}
+
+METRICS = {
+    "SWEC-B.ST": {
+        "pe_ratio": 24.31, "forward_pe": 21.5, "peg_ratio": None, "eps": 6.12,
+        "dividend_yield": 0.0185, "market_cap": 52_235_415_552, "beta": 0.92,
+        "fifty_two_week_low": 120.0, "fifty_two_week_high": 190.5,
+        "average_volume": 310_000, "currency": "SEK",
+    },
+    "VOLV-B.ST": {
+        "pe_ratio": 11.2, "forward_pe": None, "peg_ratio": 1.4, "eps": 22.4,
+        "dividend_yield": None, "market_cap": 520_000_000_000, "beta": 1.21,
+        "fifty_two_week_low": 230.0, "fifty_two_week_high": 320.0,
+        "average_volume": 4_200_000, "currency": "SEK",
+    },
+    "BROKEN.ST": {"currency": "SEK"},
+}
+
+NEWS = {
+    "SWEC-B.ST": [
+        {"title": "Sweco wins <big> contract", "publisher": "Reuters", "link": "https://example.com/a?utm=1"},
+        {"title": "Sweco CEO interview", "publisher": "DI", "link": "https://example.com/b"},
+    ],
+}
+
+SNAPSHOTS = {
+    "SWEC-B.ST": {
+        "name": "Sweco AB (publ)", "sector": "Industrials", "industry": "Engineering & Construction",
+        "country": "Sweden", "website": "https://www.sweco.se",
+        "long_business_summary": "Sweco AB provides architecture and engineering consultancy services. It was founded in 1889.",
+    },
+    "VOLV-B.ST": {"name": None, "sector": "N/A", "industry": "N/A", "country": "N/A", "website": "N/A",
+                  "long_business_summary": "N/A"},
+}
+
+PRESS = {
+    "Sweco AB": [
+        {"title": "Interim report January-September 2026", "link": "https://news.cision.com/sweco/r/q3",
+         "pubDate": "2026-11-12T07:00:00+00:00", "type": "FinancialReport", "content": "Net sales rose 6%."},
+        {"title": "Sweco appoints new CFO", "link": "https://news.cision.com/sweco/r/cfo",
+         "pubDate": "2026-11-20T08:00:00+00:00", "type": "Other"},
+    ],
+}
+
+OWNERSHIP = {
+    "SWEC-B.ST": {"major_holders": "Investment AB Latour (21%)", "institutional_percent": 0.4512,
+                  "insider_percent": 0.0231},
+}
+
+INSIDERS = {
+    "VOLV-B.ST": [{"Insider": "Jane Doe", "Transaction": "Purchase", "Shares": 1000, "Value": 280000}],
+}
+
+ANALYSTS = {
+    "SWEC-B.ST": [{"period": "0m", "strongBuy": 1, "buy": 3, "hold": 2, "sell": 0, "strongSell": 0}],
+}
+
+CALENDAR = {
+    "SWEC-B.ST": [{"Earnings Date": "2026-12-10", "Earnings Average": 1.85, "Earnings Low": 1.7,
+                   "Earnings High": 2.0, "Ex-Dividend Date": "2026-04-23"}],
+    "VOLV-B.ST": [{"Earnings Date": "2027-01-28"}],
+}
+
+WORLD_SYMBOLS = ("^OMX", "^GSPC", "SEK=X", "GC=F", "^TNX")
+
+
+def _world_closes():
+    closes = {}
+    for i, symbol in enumerate(WORLD_SYMBOLS):
+        base = {"^TNX": 4.2, "SEK=X": 10.5}.get(symbol, 1000.0 * (i + 1))
+        values = [base * (1 + 0.004 * math.sin(n / 2 + i)) for n in range(130)]
+        values[-1] *= 1.06 if symbol == "GC=F" else 1.0
+        closes[symbol] = pd.Series(values, index=pd.bdate_range(end="2026-12-04", periods=130))
+    return closes
+
+
+def _section_patch(name, value=None, **kwargs):
+    return patch(f"weekly_close.report.builder.{name}", value, **kwargs) if value is not None else patch(
+        f"weekly_close.report.builder.{name}", **kwargs
+    )
+
+
+def _stock_data(ticker, days):
+    if ticker == "BROKEN.ST":
+        return HISTORIES[ticker]
+    history = HISTORIES.get(ticker)
+    return None if history is None else history.copy()
+
+
+def _metrics(ticker):
+    if ticker == "BROKEN.ST":
+        raise RuntimeError("unexpected response shape")
+    return dict(METRICS.get(ticker, {}))
+
+
+def _press(name, ticker=None, max_items=5, fetch_content=False):
+    return [dict(item) for item in PRESS.get(name, [])]
+
+
+@contextmanager
+def offline_report(tmp_dir):
+    """Patch every source; reports, charts and state are written under ``tmp_dir``."""
+    from pathlib import Path
+
+    tmp_dir = Path(tmp_dir)
+    with ExitStack() as stack:
+        enter = stack.enter_context
+        enter(patch.dict("os.environ", {
+            "WEEKLY_CLOSE_STATE_PATH": str(tmp_dir / "seen_news.json"),
+            "LLM_MOCK": "1", "LLM_PROVIDER": "none", "GOOGLE_API_KEY": "", "GEMINI_API_KEY": "",
+        }))
+        enter(_section_patch("datetime", FixedDatetime))
+        enter(_section_patch("date", FixedDate))
+        enter(_section_patch("fetch_stock_data", side_effect=_stock_data))
+        enter(_section_patch("fetch_index_data", side_effect=lambda symbol, days: HISTORIES.get(symbol)))
+        enter(_section_patch("fetch_stock_metrics", side_effect=_metrics))
+        enter(_section_patch("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in NEWS.get(t, [])]))
+        enter(_section_patch("fetch_company_snapshot", side_effect=lambda t: dict(SNAPSHOTS.get(t, {}))))
+        enter(_section_patch("fetch_company_press_releases", side_effect=_press))
+        enter(_section_patch("fetch_basic_ownership_info", side_effect=lambda t: dict(OWNERSHIP.get(t, {}))))
+        enter(_section_patch("fetch_insider_transactions", side_effect=lambda t, max_items=5: INSIDERS.get(t, [])))
+        enter(_section_patch("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: ANALYSTS.get(t, [])))
+        enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
+        enter(_section_patch("prefetch_prices"))
+        enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))
+        enter(_section_patch(
+            "plot_recent_history",
+            side_effect=lambda history, ticker, days=30: f"graphs/{ticker}_last_30d.png",
+        ))
+        enter(_section_patch("OUTPUT_DIR", tmp_dir))
+        enter(_section_patch("save_report_file"))
+        yield
+
+
+def seed_seen_news(tmp_dir) -> None:
+    """Earlier state, so one Sweco news item is old and the other new."""
+    import json
+    from pathlib import Path
+
+    state = {"version": 1, "tickers": {"SWEC-B.ST": {"https://example.com/b": "2026-11-29"}}}
+    (Path(tmp_dir) / "seen_news.json").write_text(json.dumps(state), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    # Regenerate tests/data/golden_report.md after an intended report change.
+    import shutil
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import MagicMock
+
+    from weekly_close.report.builder import generate_weekly_report
+
+    target = Path(__file__).parent / "data" / "golden_report.md"
+    with tempfile.TemporaryDirectory() as tmp:
+        seed_seen_news(tmp)
+        with offline_report(tmp):
+            shutil.copy(generate_weekly_report(MagicMock(), list(TICKERS), include_outlook=True), target)
+    print(target)

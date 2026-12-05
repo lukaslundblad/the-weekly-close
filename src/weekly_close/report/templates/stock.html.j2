@@ -1,0 +1,109 @@
+{% set m = s.metrics %}
+<article id="stock-{{ s.ticker | anchor }}"><h2>{{ s.ticker }}</h2>
+{% if s.error == "no_prices" %}
+<p>Unable to fetch price history.</p>
+{% elif s.error %}
+<p>This stock could not be processed for this report ({{ s.error }}). The other sections are unaffected.</p>
+{% else %}
+<h3>Performance</h3>
+<ul>
+<li>Today: {{ change(s.performance.today) }}</li>
+<li>1 week: {{ change(s.performance.one_week) }}</li>
+<li>6 months: {{ change(s.performance.six_months) }}</li>
+</ul>
+<p><strong>Last close:</strong> {{ s.last_close | currency(s.currency) }}</p>
+{% if s.context %}
+<ul>
+{% for line in s.context %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if s.chart %}
+<h3>Recent price chart</h3>
+<p><img src="{{ s.chart }}" alt="{{ s.ticker }} last 30 days"></p>
+{% endif %}
+<h3>Metrics</h3>
+<ul>
+<li>P/E ratio: {{ m.pe_ratio | ratio }}</li>
+<li>Forward P/E: {{ m.forward_pe | ratio }}</li>
+<li>PEG ratio: {{ m.peg_ratio | ratio }}</li>
+<li>EPS: {{ m.eps | currency(s.currency) }}</li>
+<li>Dividend yield: {{ m.dividend_yield | percent }}</li>
+<li>Market cap: {{ m.market_cap | compact(s.currency) }}</li>
+<li>Beta: {{ m.beta | ratio }}</li>
+<li>52-week range: {{ m.fifty_two_week_low | currency(s.currency) }} – {{ m.fifty_two_week_high | currency(s.currency) }}</li>
+<li>Average volume: {{ m.average_volume | compact }} shares/day</li>
+<li>Volatility (6 months, yearly rate): {{ m.volatility | percent }}</li>
+<li>Largest fall from a high (6 months): {{ change(m.max_drawdown) }}</li>
+</ul>
+{% if s.news %}
+<h3>Recent news</h3>
+<ul>
+{% for item in s.news %}
+<li>{% if item.is_new %}<strong>New</strong> · {% endif %}<a href="{{ item.link }}">{{ item.title }}</a> — {{ item.publisher }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if s.press_releases %}
+<h3>Press releases</h3>
+<ul>
+{% for pr in s.press_releases %}
+<li>{% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{{ pr.day }} · {% if pr.link %}<a href="{{ pr.link }}">{{ pr.title }}</a>{% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} <em>(financial report)</em>{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if s.company.facts or s.company.summary %}
+<h3>Company</h3>
+{% if s.company.facts %}
+<p>{{ s.company.facts | join(" · ") }}</p>
+{% endif %}
+{% if s.company.summary %}
+<p>{{ s.company.summary }}</p>
+{% endif %}
+{% endif %}
+{% if s.ownership %}
+<h3>Ownership</h3>
+<ul>
+<li>Institutions: {{ s.ownership.institutions | percent }}</li>
+<li>Insiders: {{ s.ownership.insiders | percent }}</li>
+{% if s.ownership.major_holders %}
+<li>Major holders: {{ s.ownership.major_holders }}</li>
+{% endif %}
+</ul>
+{% endif %}
+{% if s.insider_trades %}
+<h3>Insider activity</h3>
+<ul>
+{% for t in s.insider_trades %}
+<li>{{ t.owner }}: {{ t.transaction }} ({{ t.shares }} shares, {{ t.value }})</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if s.analysts %}
+<h3>Analyst ratings</h3>
+<ul><li>{{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analysts)</li></ul>
+{% endif %}
+{% if s.earnings %}
+<h3>Earnings calendar</h3>
+<ul>
+{% for line in s.earnings %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if s.outlook_requested %}
+<h3>AI outlook</h3>
+{% if s.outlook %}
+{% if s.outlook.summary %}
+<p><strong>Summary:</strong> {{ s.outlook.summary }}</p>
+{% endif %}
+{% for label, text in [("Strengths", s.outlook.strengths), ("Risks", s.outlook.risks), ("Outlook", s.outlook.outlook)] if text %}
+<p><strong>{{ label }}:</strong><br>{{ text }}</p>
+{% endfor %}
+{% else %}
+<p>AI outlook unavailable right now. The report still includes the latest market data and ownership summary.</p>
+{% endif %}
+{% endif %}
+{% endif %}
+</article>

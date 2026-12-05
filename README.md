@@ -53,13 +53,13 @@ $env:GOOGLE_API_KEY = "<your key>"
 
 Without a key, reports still generate and the AI section uses the rule-based fallback. When Gemini is busy, the request is retried once before falling back. Set `LLM_PROVIDER=none` to turn the LLM off even when a key is set, and `LLM_MOCK=1` to use a fixed sample outlook during development.
 
-### HTML version of the report
+### Report files
+
+Each report is saved three ways in `output/`, with the same name: `.json` (the data), `.md` (Markdown) and `.html` (a page for desktop reading; open it in a browser). To rebuild the HTML page, for example after changing a template:
 
 ```powershell
-uv run python -m weekly_close.report.html     # newest report in output/, or pass a path
+uv run python -m weekly_close.report.html     # newest report in output/, or pass its .json or .md
 ```
-
-Writes an `.html` page next to the Markdown report; open it in a browser.
 
 ### Optional: PDF extraction
 
@@ -94,14 +94,16 @@ All code lives in the `weekly_close` package under `src/`:
 | `news/cision.py` | Cision RSS press release discovery, classification and text extraction |
 | `news/nasdaq_stockholm.py` | Nasdaq Stockholm announcements (work in progress) |
 | `llm/client.py` | Prompt building, Gemini calls, structured AI outlook and rule-based fallback |
-| `report/builder.py` | Builds the Markdown report and charts |
+| `report/builder.py` | Collects the week's data into one report object and draws the charts |
+| `report/model.py` | The report as data, saved as JSON next to each report |
+| `report/render.py` | Renders the report to Markdown and HTML with Jinja2 templates (`report/templates/`) |
 | `world.py` | World markets table (indices, currencies, commodities, rates) |
 | `watchlist.py` | The watchlist file and search by company name |
 | `run_summary.py` | One-line summary of each run in the log: what worked, what failed |
 | `storage.py` | SQLite storage for saved reports |
 | `seen_news.py` | Remembers which news earlier reports showed, so new items are marked |
 | `email_delivery.py` | Emails a report over SMTP (Gmail by default) |
-| `report/html.py` | HTML page for a report, laid out for desktop reading |
+| `report/html.py` | Page style, and a command to rebuild a report's HTML page |
 | `paths.py` | Where the database and generated output live |
 
 Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md), [metrics glossary](docs/metrics-glossary.md)).
@@ -115,6 +117,7 @@ The tools used to build the project are listed separately from the technologies 
 - **Python 3.14**, packaged with `uv` (src layout, `weekly-close` command).
 - **yfinance** for prices, key metrics, company data, ownership and news.
 - **matplotlib** for the price charts in the report.
+- **Jinja2** templates to render the report data as Markdown and HTML.
 - **SQLite** (standard library) for the watchlist and saved reports.
 - **Google Gemini API** (free tier) for the AI outlook and Q&A, called directly over HTTP.
 - **Cision RSS** for company press releases, with **pdfminer.six** (optional) for PDF text extraction.

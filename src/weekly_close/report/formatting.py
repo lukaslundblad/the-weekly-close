@@ -1,0 +1,71 @@
+"""How numbers read in the report: shared by the Markdown and HTML renderers.
+
+Every function takes a missing value (None, or text that isn't a number) and
+returns "N/A", so templates never need to check first.
+"""
+from __future__ import annotations
+
+import re
+
+
+def format_fraction(value: float | None, signed: bool = False) -> str:
+    """Format a value that is known to be a fraction (0.02 == 2%)."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    return f"{v * 100:+.2f}%" if signed else f"{v * 100:.2f}%"
+
+
+def format_currency(value: float | None, currency: str | None = None) -> str:
+    if value is None:
+        return "N/A"
+    amount = f"{value:,.2f}"
+    return f"{amount} {currency}" if currency else amount
+
+
+def format_number(value: float | None) -> str:
+    if value is None:
+        return "N/A"
+    return f"{value:,.2f}"
+
+
+def format_compact(value: float | None, unit: str | None = None) -> str:
+    """Format large numbers readably: 31.8B, 620.4K."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    for threshold, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if abs(v) >= threshold:
+            text = f"{v / threshold:.1f}{suffix}"
+            break
+    else:
+        text = f"{v:.0f}"
+    return f"{text} {unit}" if unit else text
+
+
+def format_ratio(value: float | None) -> str:
+    try:
+        return f"{float(value):.2f}"
+    except (TypeError, ValueError):
+        return "N/A"
+
+
+def heading_anchor(heading: str) -> str:
+    """GitHub-style anchor for a Markdown heading: lower case, punctuation dropped."""
+    anchor = re.sub(r"[^\w\- ]", "", heading.strip().lower())
+    return anchor.replace(" ", "-")
+
+
+def direction(value: float | None) -> str:
+    """CSS class for a signed change: "up", "down", or "" when unknown or zero."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if v > 0:
+        return "up"
+    if v < 0:
+        return "down"
+    return ""

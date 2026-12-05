@@ -1,0 +1,189 @@
+# The Weekly Close: week 49, 2026
+
+*Prices as of Friday 4 December 2026 · generated 2026-12-06 07:30*
+
+
+## The week in two minutes
+
+- **Markets this week:** OMXS30 -1.66%, S&P 500 -1.56%.
+- **Your watchlist:** 0 of 3 stocks rose this week; the average move was -1.87%.
+- **Best and worst week:** SWEC-B.ST -1.41%, VOLV-B.ST -2.29%.
+- **Against OMXS30:** 1 of your 3 stocks did better than OMXS30 this week.
+- **Over six months:** SWEC-B.ST leads at +15.62%; VOLV-B.ST trails at -7.84%.
+- **No price data this week:** NOPRICE.ST.
+
+## World markets
+
+Biggest moves this week, relative to each market's usual swings: Gold +5.23%, OMX Stockholm 30 +0.70%, USD/SEK -0.57%.
+
+| Market | Last close | 1 day | 1 week | Note |
+| --- | ---: | ---: | ---: | --- |
+| OMX Stockholm 30 | 1,003.98 | +0.03% | +0.70% |  |
+| S&P 500 (US) | 2,003.65 | -0.15% | +0.12% |  |
+| USD/SEK | 10.48 | -0.19% | -0.57% |  |
+| Gold | 4,223.06 USD | +5.94% | +5.23% | **Large 1-day move (42.1x typical); large 1-week move (16.6x typical)** |
+| US 10-year yield | 4.19% | +1 bp | -1 bp |  |
+
+*Last close per market (dates differ by time zone). Flagged: moves over 2.5 times the market's typical move over six months.* *No data: STOXX Europe 600, DAX (Germany), FTSE 100 (UK), Nasdaq Composite (US), Nikkei 225 (Japan), Hang Seng (Hong Kong), EUR/SEK, Brent crude, VIX (US volatility).*
+
+## Index summary
+
+- Sweden (OMXS30): today -0.60%, 1 week -1.66%, 6 months +8.56%
+
+![^OMX last 30 days](graphs/^OMX_last_30d.png)
+
+- United States (S&P 500): today -0.58%, 1 week -1.56%, 6 months +11.33%
+
+![^GSPC last 30 days](graphs/^GSPC_last_30d.png)
+
+
+## Coming up
+
+*Scheduled in the next 14 days.*
+
+- **Thu 10 Dec:** SWEC-B.ST reports results
+
+## Watchlist
+
+### At a glance
+
+| Stock | Last close | 1 week | 6 months |
+| --- | ---: | ---: | ---: |
+| [SWEC-B.ST](#swec-bst) | 179.47 SEK | -1.41% | +15.62% |
+| [VOLV-B.ST](#volv-bst) | 242.74 SEK | -2.29% | -7.84% |
+
+No price data: NOPRICE.ST, BROKEN.ST.
+
+## SWEC-B.ST
+
+### Performance
+
+- Today: -0.55%
+- 1 week: -1.41%
+- 6 months: +15.62%
+
+**Last close:** 179.47 SEK
+
+- The price is 6% below its 52-week high.
+
+### Recent price chart
+
+![SWEC-B.ST last 30 days](graphs/SWEC-B.ST_last_30d.png)
+
+### Metrics
+
+- P/E ratio: 24.31
+- Forward P/E: 21.50
+- PEG ratio: N/A
+- EPS: 6.12 SEK
+- Dividend yield: 1.85%
+- Market cap: 52.2B SEK
+- Beta: 0.92
+- 52-week range: 120.00 SEK – 190.50 SEK
+- Average volume: 310.0K shares/day
+- Volatility (6 months, yearly rate): 7.47%
+- Largest fall from a high (6 months): -3.04%
+
+### Recent news
+
+- **New** · [Sweco wins <big> contract](https://example.com/a?utm=1) — Reuters
+- [Sweco CEO interview](https://example.com/b) — DI
+
+### Press releases
+
+- 2026-11-20 · [Sweco appoints new CFO](https://news.cision.com/sweco/r/cfo)
+- 2026-11-12 · [Interim report January-September 2026](https://news.cision.com/sweco/r/q3) *(financial report)*
+
+### Company
+
+Industrials · Engineering & Construction · Sweden · https://www.sweco.se
+
+Sweco AB provides architecture and engineering consultancy services.
+
+### Ownership
+
+- Institutions: 45.12%
+- Insiders: 2.31%
+- Major holders: Investment AB Latour (21%)
+
+### Analyst ratings
+
+- 4 buy · 2 hold · 0 sell (6 analysts)
+
+### Earnings calendar
+
+- Next report: 2026-12-10 (EPS estimate 1.85, range 1.70–2.00)
+
+### AI outlook
+
+**Summary:** SWEC-B.ST recent momentum mixed; limited new high-signal news.
+
+**Strengths:**
+Solid balance sheet and resilient margins.
+
+**Risks:**
+Revenue cyclicality may pressure near-term results. Dependence on a few large clients raises concentration risk.
+
+**Outlook:**
+Neutral-to-moderate upside if market conditions stabilize.
+
+
+## VOLV-B.ST
+
+### Performance
+
+- Today: -0.73%
+- 1 week: -2.29%
+- 6 months: -7.84%
+
+**Last close:** 242.74 SEK
+
+- The price is 24% below its 52-week high.
+
+### Recent price chart
+
+![VOLV-B.ST last 30 days](graphs/VOLV-B.ST_last_30d.png)
+
+### Metrics
+
+- P/E ratio: 11.20
+- Forward P/E: N/A
+- PEG ratio: 1.40
+- EPS: 22.40 SEK
+- Dividend yield: N/A
+- Market cap: 520.0B SEK
+- Beta: 1.21
+- 52-week range: 230.00 SEK – 320.00 SEK
+- Average volume: 4.2M shares/day
+- Volatility (6 months, yearly rate): 7.46%
+- Largest fall from a high (6 months): -15.49%
+
+### Insider activity
+
+- Jane Doe: Purchase (1000 shares, 280000)
+
+### Earnings calendar
+
+- Next report: 2027-01-28
+
+### AI outlook
+
+**Summary:** VOLV-B.ST recent momentum mixed; limited new high-signal news.
+
+**Strengths:**
+Solid balance sheet and resilient margins.
+
+**Risks:**
+Revenue cyclicality may pressure near-term results. Dependence on a few large clients raises concentration risk.
+
+**Outlook:**
+Neutral-to-moderate upside if market conditions stabilize.
+
+
+## NOPRICE.ST
+
+Unable to fetch price history.
+
+## BROKEN.ST
+
+This stock could not be processed for this report (RuntimeError). The other sections are unaffected.

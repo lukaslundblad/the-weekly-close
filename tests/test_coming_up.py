@@ -2,7 +2,8 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from weekly_close.report.upcoming import coming_up_section, upcoming_events
+from weekly_close.report.render import short_date
+from weekly_close.report.upcoming import upcoming_events
 
 TODAY = date(2026, 12, 4)  # a Friday
 
@@ -27,11 +28,9 @@ class UpcomingEventsTests(unittest.TestCase):
         records = {"X.ST": [{"Earnings Date": None}, {"Ex-Dividend Date": "soon"}, {}], "Y.ST": []}
         self.assertEqual(upcoming_events(records, TODAY), [])
 
-    def test_section_lists_events_and_is_empty_without_any(self):
-        section = coming_up_section([(date(2026, 12, 8), "VOLV-B.ST", "reports results")])
-        self.assertIn("## Coming up", section)
-        self.assertIn("- **Tue 8 Dec:** VOLV-B.ST reports results", section)
-        self.assertEqual(coming_up_section([]), "")
+    def test_day_label(self):
+        self.assertEqual(short_date(date(2026, 12, 8)), "Tue 8 Dec")
+        self.assertEqual(short_date("2027-01-28"), "Thu 28 Jan")
 
 
 class BuildComingUpTests(unittest.TestCase):
@@ -44,9 +43,8 @@ class BuildComingUpTests(unittest.TestCase):
             return [{"Earnings Date": "2026-12-09"}]
 
         with patch.object(builder, "fetch_earnings_calendar", side_effect=calendar):
-            section = builder.build_coming_up(["BAD.ST", "GOOD.ST"], today=TODAY)
-        self.assertIn("GOOD.ST reports results", section)
-        self.assertNotIn("BAD.ST", section)
+            events = builder.collect_coming_up(["BAD.ST", "GOOD.ST"], today=TODAY)
+        self.assertEqual([(e.day, e.ticker, e.what) for e in events], [("2026-12-09", "GOOD.ST", "reports results")])
 
 
 if __name__ == "__main__":

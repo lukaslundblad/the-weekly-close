@@ -1,0 +1,105 @@
+{% macro colored(css, text) %}{% if css %}<span class="{{ css }}">{{ text }}</span>{% else %}{{ text }}{% endif %}{% endmacro %}
+{% macro change(value) %}{{ colored(value | direction, value | signed) }}{% endmacro %}
+{% macro world_change(value, kind) %}{{ colored(value | direction, value | world_change(kind)) }}{% endmacro %}
+{% set title = "The Weekly Close: week %d, %d" | format(r.week, r.week_year) %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>{{ style | safe }}</style>
+</head>
+<body>
+<div class="page">
+<header><h1>{{ title }}</h1><p><em>Prices as of {{ r.prices_as_of | long_date }} · generated {{ r.generated[:16] }}</em></p></header>
+{% if r.week_summary %}
+<section class="lead"><h2>The week in two minutes</h2>
+<ul>
+{% for line in r.week_summary %}
+<li>{{ line | inline_md | color_changes }}</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+<div class="overview">
+<section><h2>World markets</h2>
+{% if not r.world.moves %}
+<p>World market data is unavailable for this report.</p>
+{% else %}
+{% if standouts %}
+<p>Biggest moves this week, relative to each market's usual swings: {{ standouts | join(", ") | color_changes }}.</p>
+{% endif %}
+<table>
+<thead><tr><th>Market</th><th align="right">Last close</th><th align="right">1 day</th><th align="right">1 week</th><th>Note</th></tr></thead>
+<tbody>
+{% for move in r.world.moves %}
+<tr><td>{{ move.name }}</td><td align="right">{{ move | world_last }}</td><td align="right">{{ world_change(move.day, move.change_kind) }}</td><td align="right">{{ world_change(move.week, move.change_kind) }}</td><td>{% set flag = move | world_flag(r.world.threshold) %}{% if flag %}<strong>{{ flag }}</strong>{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p><em>Last close per market (dates differ by time zone). Flagged: moves over {{ "%g" | format(r.world.threshold) }} times the market's typical move over six months.{% if r.world.missing %} No data: {{ r.world.missing | join(", ") }}.{% endif %}</em></p>
+{% endif %}
+</section>
+<section><h2>Index summary</h2>
+{% if r.indexes_failed %}
+<p>Index data is unavailable for this report.</p>
+{% elif r.indexes %}
+<ul>
+{% for index in r.indexes %}
+{% if index.performance %}
+<li>{{ index.label }} ({{ index.name }}): today {{ change(index.performance.today) }}, 1 week {{ change(index.performance.one_week) }}, 6 months {{ change(index.performance.six_months) }}</li>
+{% else %}
+<li>{{ index.label }} ({{ index.name }}): data unavailable</li>
+{% endif %}
+{% endfor %}
+</ul>
+{% for index in r.indexes if index.chart %}
+<p><img src="{{ index.chart }}" alt="{{ index.symbol }} last 30 days"></p>
+{% endfor %}
+{% endif %}
+</section>
+{% if r.coming_up %}
+<section><h2>Coming up</h2>
+<p><em>Scheduled in the next {{ r.coming_up_days }} days.</em></p>
+<ul>
+{% for event in r.coming_up %}
+<li><strong>{{ event.day | short_date }}:</strong> {{ event.ticker }} {{ event.what }}</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+{% if r.overview or r.overview_missing %}
+<section><h2>At a glance</h2>
+{% if r.overview %}
+<table>
+<thead><tr><th>Stock</th><th align="right">Last close</th><th align="right">1 week</th><th align="right">6 months</th></tr></thead>
+<tbody>
+{% for row in r.overview %}
+<tr><td><a href="#stock-{{ row.ticker | anchor }}">{{ row.ticker }}</a></td><td align="right">{{ row.last | currency(row.currency) }}</td><td align="right">{{ change(row.one_week) }}</td><td align="right">{{ change(row.six_months) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% if r.overview_missing %}
+<p>No price data: {{ r.overview_missing | join(", ") }}.</p>
+{% endif %}
+</section>
+{% endif %}
+</div>
+{% if r.stocks | length > 1 %}
+<nav class="jump">Stocks: {% for s in r.stocks %}<a href="#stock-{{ s.ticker | anchor }}">{{ s.ticker }}</a>{% if not loop.last %} {% endif %}{% endfor %}</nav>
+{% endif %}
+{% if r.stocks %}
+<div class="stocks">
+{% for s in r.stocks %}
+{% include "stock.html.j2" %}
+{% endfor %}
+</div>
+{% elif not r.stocks %}
+<p>No watched tickers found. Add a ticker to begin.</p>
+{% endif %}
+<footer>Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
+</div>
+</body>
+</html>

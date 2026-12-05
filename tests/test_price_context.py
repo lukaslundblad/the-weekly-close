@@ -54,7 +54,7 @@ class LinesTests(unittest.TestCase):
         lines = price_context_lines(history, {"fifty_two_week_low": 10, "fifty_two_week_high": 20})
         self.assertEqual(
             lines,
-            ["- The price is 25% below its 52-week high.", "- Trading volume this week was 3.0x its usual level."],
+            ["The price is 25% below its 52-week high.", "Trading volume this week was 3.0x its usual level."],
         )
 
     def test_nothing_known(self):

@@ -45,7 +45,7 @@ def _beat_sentence(count: int, total: int, index: str) -> str:
 def week_summary_lines(
     indexes: list[Move], stocks: list[Move], benchmark: str | None = None
 ) -> list[str]:
-    """Markdown bullets; empty when there is nothing to say.
+    """Summary sentences (with Markdown bold labels); empty when there is nothing to say.
 
     ``benchmark`` names the index in ``indexes`` that stocks are compared to
     (the Swedish index for a Swedish watchlist).
@@ -55,7 +55,7 @@ def week_summary_lines(
     markets = _known(indexes, "one_week")
     if markets:
         parts = ", ".join(f"{move.label} {_pct(move.one_week)}" for move in markets)
-        lines.append(f"- **Markets this week:** {parts}.")
+        lines.append(f"**Markets this week:** {parts}.")
 
     weekly = _known(stocks, "one_week")
     if weekly:
@@ -63,7 +63,7 @@ def week_summary_lines(
         average = sum(move.one_week for move in weekly) / len(weekly)
         noun = "stock" if len(weekly) == 1 else "stocks"
         lines.append(
-            f"- **Your watchlist:** {risers} of {len(weekly)} {noun} rose this week;"
+            f"**Your watchlist:** {risers} of {len(weekly)} {noun} rose this week;"
             f" the average move was {_pct(average)}."
         )
 
@@ -71,7 +71,7 @@ def week_summary_lines(
         ranked = sorted(weekly, key=lambda move: move.one_week, reverse=True)
         best, worst = ranked[0], ranked[-1]
         lines.append(
-            f"- **Best and worst week:** {best.label} {_pct(best.one_week)},"
+            f"**Best and worst week:** {best.label} {_pct(best.one_week)},"
             f" {worst.label} {_pct(worst.one_week)}."
         )
 
@@ -79,28 +79,19 @@ def week_summary_lines(
     if reference is not None and weekly:
         beat = sum(1 for move in weekly if move.one_week > reference.one_week)
         lines.append(
-            f"- **Against {reference.label}:** {_beat_sentence(beat, len(weekly), reference.label)}"
+            f"**Against {reference.label}:** {_beat_sentence(beat, len(weekly), reference.label)}"
         )
 
     half_year = _known(stocks, "six_months")
     if len(half_year) >= 2:
         ranked = sorted(half_year, key=lambda move: move.six_months, reverse=True)
         lines.append(
-            f"- **Over six months:** {ranked[0].label} leads at {_pct(ranked[0].six_months)};"
+            f"**Over six months:** {ranked[0].label} leads at {_pct(ranked[0].six_months)};"
             f" {ranked[-1].label} trails at {_pct(ranked[-1].six_months)}."
         )
 
     missing = [move.label for move in stocks if move.one_week is None]
     if missing:
-        lines.append(f"- **No price data this week:** {', '.join(missing)}.")
+        lines.append(f"**No price data this week:** {', '.join(missing)}.")
 
     return lines
-
-
-def week_summary_section(
-    indexes: list[Move], stocks: list[Move], benchmark: str | None = None
-) -> str:
-    lines = week_summary_lines(indexes, stocks, benchmark)
-    if not lines:
-        return ""
-    return "\n".join([f"## {SECTION_TITLE}", "", *lines, ""])

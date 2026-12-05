@@ -3,7 +3,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from weekly_close.report.builder import _heading_anchor, build_watchlist_overview
+from weekly_close.report.builder import collect_watchlist_overview
+from weekly_close.report.formatting import heading_anchor
 
 
 def _history(closes):
@@ -23,27 +24,25 @@ HISTORIES = {
 @patch("weekly_close.report.builder.fetch_stock_data", side_effect=lambda ticker, days: HISTORIES[ticker])
 class WatchlistOverviewTests(unittest.TestCase):
     def test_sorted_by_week_with_missing_listed(self, _data, _metrics):
-        overview = build_watchlist_overview(["DOWN.ST", "NODATA.ST", "FLAT.ST", "UP.ST"])
-        rows = [line for line in overview.splitlines() if line.startswith("| [")]
-        self.assertEqual([row.split("]")[0][3:] for row in rows], ["UP.ST", "FLAT.ST", "DOWN.ST"])
-        self.assertIn("| [UP.ST](#upst) | 110.00 SEK | +10.00% |", overview)
-        self.assertIn("No price data: NODATA.ST.", overview)
+        rows, missing = collect_watchlist_overview(["DOWN.ST", "NODATA.ST", "FLAT.ST", "UP.ST"])
+        self.assertEqual([row.ticker for row in rows], ["UP.ST", "FLAT.ST", "DOWN.ST"])
+        self.assertEqual((rows[0].last, rows[0].currency), (110.0, "SEK"))
+        self.assertAlmostEqual(rows[0].one_week, 0.10)
+        self.assertEqual(missing, ["NODATA.ST"])
 
     def test_errors_count_as_missing(self, data_mock, _metrics):
         data_mock.side_effect = RuntimeError("yfinance changed again")
-        overview = build_watchlist_overview(["UP.ST"])
-        self.assertNotIn("| Stock |", overview)
-        self.assertIn("No price data: UP.ST.", overview)
+        self.assertEqual(collect_watchlist_overview(["UP.ST"]), ([], ["UP.ST"]))
 
     def test_empty_watchlist(self, _data, _metrics):
-        self.assertEqual(build_watchlist_overview([]), "")
+        self.assertEqual(collect_watchlist_overview([]), ([], []))
 
 
 class HeadingAnchorTests(unittest.TestCase):
     def test_github_style_anchors(self):
-        self.assertEqual(_heading_anchor("BRAV.ST"), "bravst")
-        self.assertEqual(_heading_anchor("VOLCAR-B.ST"), "volcar-bst")
-        self.assertEqual(_heading_anchor("^OMX"), "omx")
+        self.assertEqual(heading_anchor("BRAV.ST"), "bravst")
+        self.assertEqual(heading_anchor("VOLCAR-B.ST"), "volcar-bst")
+        self.assertEqual(heading_anchor("^OMX"), "omx")
 
 
 if __name__ == "__main__":

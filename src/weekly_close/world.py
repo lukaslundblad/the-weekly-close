@@ -16,6 +16,7 @@ from typing import Literal
 import yfinance as yf
 
 from weekly_close import run_summary
+from weekly_close.report.model import WorldMarkets, WorldMove
 
 log = logging.getLogger(__name__)
 
@@ -135,7 +136,7 @@ def summarize_market(market: Market, closes) -> MarketMove:
     )
 
 
-def _format_change(value: float | None, kind: ChangeKind) -> str:
+def format_world_change(value: float | None, kind: str) -> str:
     if value is None:
         return "N/A"
     if kind == "points":
@@ -143,21 +144,21 @@ def _format_change(value: float | None, kind: ChangeKind) -> str:
     return f"{value * 100:+.2f}%"
 
 
-def _format_last(move: MarketMove) -> str:
-    unit = move.market.unit
-    if unit == "%":
+def format_world_last(move: WorldMove) -> str:
+    if move.unit == "%":
         return f"{move.last:.2f}%"
     text = f"{move.last:,.2f}"
-    return f"{text} {unit}" if unit else text
+    return f"{text} {move.unit}" if move.unit else text
 
 
-def _flag(move: MarketMove) -> str:
+def world_flag(move: WorldMove, threshold: float = LARGE_MOVE_THRESHOLD) -> str:
+    """E.g. "Large 1-day move (3.1x typical)"; empty when the move is ordinary."""
     flags = []
-    if move.day_ratio is not None and move.day_ratio >= LARGE_MOVE_THRESHOLD:
+    if move.day_ratio is not None and move.day_ratio >= threshold:
         flags.append(f"large 1-day move ({move.day_ratio:.1f}x typical)")
-    if move.week_ratio is not None and move.week_ratio >= LARGE_MOVE_THRESHOLD:
+    if move.week_ratio is not None and move.week_ratio >= threshold:
         flags.append(f"large 1-week move ({move.week_ratio:.1f}x typical)")
-    return "**" + "; ".join(flags).capitalize() + "**" if flags else ""
+    return "; ".join(flags).capitalize()
 
 
 def biggest_weekly_moves(moves: list[MarketMove], count: int = 3) -> list[MarketMove]:
@@ -167,51 +168,40 @@ def biggest_weekly_moves(moves: list[MarketMove], count: int = 3) -> list[Market
     return ranked[:count]
 
 
-def build_world_section(closes_by_symbol: dict, markets: tuple[Market, ...] = WORLD_MARKETS) -> str:
-    """Markdown for the world-markets section."""
+def world_snapshot(closes_by_symbol: dict, markets: tuple[Market, ...] | None = None) -> WorldMarkets:
+    """The world-markets data for the report, from daily closes per symbol."""
+    markets = WORLD_MARKETS if markets is None else markets
     moves = [
         summarize_market(market, closes_by_symbol[market.symbol])
         for market in markets
         if market.symbol in closes_by_symbol
     ]
-    lines = ["## World markets", ""]
-    if not moves:
-        lines.append("World market data is unavailable for this report.")
-        return "\n".join(lines)
-
-    standouts = biggest_weekly_moves(moves)
-    if standouts:
-        summary = ", ".join(
-            f"{move.market.name} {_format_change(move.week, move.market.change)}" for move in standouts
-        )
-        lines.append(f"Biggest moves this week, relative to each market's usual swings: {summary}.")
-        lines.append("")
-
-    lines.append("| Market | Last close | 1 day | 1 week | Note |")
-    lines.append("| --- | ---: | ---: | ---: | --- |")
-    for move in moves:
-        lines.append(
-            f"| {move.market.name} | {_format_last(move)} | "
-            f"{_format_change(move.day, move.market.change)} | "
-            f"{_format_change(move.week, move.market.change)} | {_flag(move)} |"
-        )
-    missing = [market.name for market in markets if market.symbol not in closes_by_symbol]
-    lines.append("")
-    note = (
-        f"*Last close per market (dates differ by time zone). Flagged: moves over "
-        f"{LARGE_MOVE_THRESHOLD:g} times the market's typical move over six months.*"
+    return WorldMarkets(
+        moves=[
+            WorldMove(
+                name=move.market.name,
+                symbol=move.market.symbol,
+                change_kind=move.market.change,
+                unit=move.market.unit,
+                last=move.last,
+                day=move.day,
+                week=move.week,
+                day_ratio=move.day_ratio,
+                week_ratio=move.week_ratio,
+            )
+            for move in moves
+        ],
+        standouts=[move.market.symbol for move in biggest_weekly_moves(moves)],
+        missing=[market.name for market in markets if market.symbol not in closes_by_symbol],
+        threshold=LARGE_MOVE_THRESHOLD,
     )
-    if missing:
-        note += f" *No data: {', '.join(missing)}.*"
-    lines.append(note)
-    return "\n".join(lines)
 
 
-def build_world_markets_section() -> str:
-    """Fetch and build the section; never raises, so the report always completes."""
+def fetch_world_markets() -> WorldMarkets:
+    """Fetch and summarise; never raises, so the report always completes."""
     try:
-        return build_world_section(fetch_world_closes())
+        return world_snapshot(fetch_world_closes())
     except Exception as exc:
         log.warning("world markets section failed: %r", exc)
         run_summary.section_failed("world markets")
-        return "## World markets\n\nWorld market data is unavailable for this report."
+        return WorldMarkets(failed=True)

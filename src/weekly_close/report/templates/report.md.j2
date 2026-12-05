@@ -1,0 +1,86 @@
+# The Weekly Close: week {{ r.week }}, {{ r.week_year }}
+
+*Prices as of {{ r.prices_as_of | long_date }} · generated {{ r.generated[:16] }}*
+
+{% if r.week_summary %}
+
+## The week in two minutes
+
+{% for line in r.week_summary %}
+- {{ line }}
+{% endfor %}
+{% endif %}
+
+## World markets
+
+{% if not r.world.moves %}
+World market data is unavailable for this report.
+{% else %}
+{% if r.world.standouts %}
+Biggest moves this week, relative to each market's usual swings: {{ standouts | join(", ") }}.
+
+{% endif %}
+| Market | Last close | 1 day | 1 week | Note |
+| --- | ---: | ---: | ---: | --- |
+{% for move in r.world.moves %}
+| {{ move.name }} | {{ move | world_last }} | {{ move.day | world_change(move.change_kind) }} | {{ move.week | world_change(move.change_kind) }} | {% set flag = move | world_flag(r.world.threshold) %}{% if flag %}**{{ flag }}**{% endif %} |
+{% endfor %}
+
+*Last close per market (dates differ by time zone). Flagged: moves over {{ "%g" | format(r.world.threshold) }} times the market's typical move over six months.*{% if r.world.missing %} *No data: {{ r.world.missing | join(", ") }}.*{% endif %}
+
+{% endif %}
+
+## Index summary
+
+{% if r.indexes_failed %}
+Index data is unavailable for this report.
+{% else %}
+{% for index in r.indexes %}
+{% if index.performance %}
+- {{ index.label }} ({{ index.name }}): today {{ index.performance.today | signed }}, 1 week {{ index.performance.one_week | signed }}, 6 months {{ index.performance.six_months | signed }}
+{% if index.chart %}
+
+![{{ index.symbol }} last 30 days]({{ index.chart }})
+
+{% endif %}
+{% else %}
+- {{ index.label }} ({{ index.name }}): data unavailable
+{% endif %}
+{% endfor %}
+{% endif %}
+
+{% if r.coming_up %}
+## Coming up
+
+*Scheduled in the next {{ r.coming_up_days }} days.*
+
+{% for event in r.coming_up %}
+- **{{ event.day | short_date }}:** {{ event.ticker }} {{ event.what }}
+{% endfor %}
+
+{% endif %}
+## Watchlist
+
+{% if r.overview or r.overview_missing %}
+### At a glance
+
+{% if r.overview %}
+| Stock | Last close | 1 week | 6 months |
+| --- | ---: | ---: | ---: |
+{% for row in r.overview %}
+| [{{ row.ticker }}](#{{ row.ticker | anchor }}) | {{ row.last | currency(row.currency) }} | {{ row.one_week | signed }} | {{ row.six_months | signed }} |
+{% endfor %}
+{% endif %}
+{% if r.overview_missing %}
+
+No price data: {{ r.overview_missing | join(", ") }}.
+{% endif %}
+
+{% endif %}
+{% if not r.stocks %}
+No watched tickers found. Add a ticker to begin.
+{% endif %}
+{% for s in r.stocks %}
+{{ stock_markdown(s) }}
+
+{% endfor %}

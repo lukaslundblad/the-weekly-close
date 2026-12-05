@@ -1,4 +1,3 @@
-import os
 import tempfile
 import unittest
 from datetime import date
@@ -11,10 +10,12 @@ from weekly_close.report.builder import (
     format_currency,
     format_fraction,
     format_ratio,
+    analyst_ratings,
     plot_recent_history,
-    save_markdown_report,
-    summarize_analyst_ratings,
+    save_report_files,
+    select_press_releases,
 )
+from weekly_close.report.model import AnalystRatings, Outlook, PressRelease, StockSnapshot, WorldMarkets
 
 
 class TestFormatting(unittest.TestCase):
@@ -80,12 +81,12 @@ class TestAnalystRatings(unittest.TestCase):
             {"period": "0m", "strongBuy": 1, "buy": 3, "hold": 4, "sell": 0, "strongSell": 1},
             {"period": "-1m", "strongBuy": 0, "buy": 0, "hold": 9, "sell": 0, "strongSell": 0},
         ]
-        self.assertEqual(summarize_analyst_ratings(records), "4 buy · 4 hold · 1 sell (9 analysts)")
+        self.assertEqual(analyst_ratings(records), AnalystRatings(buy=4, hold=4, sell=1))
 
     def test_returns_none_without_usable_data(self):
-        self.assertIsNone(summarize_analyst_ratings([]))
-        self.assertIsNone(summarize_analyst_ratings([{"period": "0m", "buy": 0, "hold": 0, "sell": 0}]))
-        self.assertIsNone(summarize_analyst_ratings([{"Firm": "X", "To Grade": "Buy"}]))
+        self.assertIsNone(analyst_ratings([]))
+        self.assertIsNone(analyst_ratings([{"period": "0m", "buy": 0, "hold": 0, "sell": 0}]))
+        self.assertIsNone(analyst_ratings([{"Firm": "X", "To Grade": "Buy"}]))
 
 
 class TestPressReleaseLines(unittest.TestCase):
@@ -95,41 +96,38 @@ class TestPressReleaseLines(unittest.TestCase):
         self.now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
 
     def test_recent_releases_newest_first(self):
-        from weekly_close.report.builder import press_release_lines
-
         releases = [
             {"title": "Old news", "link": "https://x/1", "pubDate": "2026-11-10T08:00:00+00:00", "type": "News"},
             {"title": "Q3 report", "link": "https://x/2", "pubDate": "2026-11-28T07:00:00+00:00", "type": "FinancialReport"},
         ]
         self.assertEqual(
-            press_release_lines(releases, now=self.now),
-            [
-                "- 2026-11-28 · [Q3 report](https://x/2) *(financial report)*",
-                "- 2026-11-10 · [Old news](https://x/1)",
-            ],
+            select_press_releases(releases, now=self.now),
+            (
+                [
+                    PressRelease("2026-11-28", "Q3 report", "https://x/2", financial_report=True),
+                    PressRelease("2026-11-10", "Old news", "https://x/1"),
+                ],
+                None,
+            ),
         )
 
     def test_only_latest_when_nothing_is_recent(self):
-        from weekly_close.report.builder import press_release_lines
-
         releases = [
             {"title": "A", "link": "https://x/a", "pubDate": "2026-08-01T08:00:00+00:00"},
             {"title": "B", "link": "https://x/b", "pubDate": "2026-09-01T08:00:00+00:00"},
         ]
         self.assertEqual(
-            press_release_lines(releases, now=self.now),
-            ["- Nothing in the last 30 days. Latest: 2026-09-01 · [B](https://x/b)"],
+            select_press_releases(releases, now=self.now),
+            ([PressRelease("2026-09-01", "B", "https://x/b")], "Nothing in the last 30 days."),
         )
 
     def test_stale_or_undated_releases_are_left_out(self):
-        from weekly_close.report.builder import press_release_lines
-
         releases = [
             {"title": "2008 news", "link": "https://x/old", "pubDate": "2008-08-18T08:00:00+00:00"},
             {"title": "No date", "link": "https://x/nodate", "pubDate": None},
         ]
-        self.assertEqual(press_release_lines(releases, now=self.now), [])
-        self.assertEqual(press_release_lines([], now=self.now), [])
+        self.assertEqual(select_press_releases(releases, now=self.now), ([], None))
+        self.assertEqual(select_press_releases([], now=self.now), ([], None))
 
 
 class TestPressReleasesInSection(unittest.TestCase):
@@ -236,29 +234,33 @@ class TestReportGenerator(unittest.TestCase):
             self.assertEqual(path, "graphs/TEST.ST_last_6d.png")
             self.assertGreater((graphs / "TEST.ST_last_6d.png").stat().st_size, 0)
 
-    def test_save_markdown_report_writes_file(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            old_cwd = os.getcwd()
-            try:
-                os.chdir(tmpdir)
-                connection = MagicMock()
-                with patch("weekly_close.report.builder.save_report_file") as save_mock:
-                    report_path = save_markdown_report(connection, "Hello report", "2026-01-01 00:00:00")
+    def test_save_report_files_writes_data_markdown_and_html(self):
+        from datetime import datetime
+        from weekly_close.report.builder import new_report
+        from weekly_close.report.model import WeeklyReport
 
-                expected_path = Path(tmpdir) / "output" / "weekly_close_2026-01-01_00-00-00.md"
-                # resolve(): Windows temp folders can be given as short 8.3 paths.
-                self.assertEqual(Path(report_path).resolve(), expected_path.resolve())
-                self.assertTrue(expected_path.exists())
-                self.assertEqual(expected_path.read_text(encoding="utf-8"), "Hello report")
-                save_mock.assert_called_once()
-                save_mock.assert_called_with(
-                    connection,
-                    str(expected_path.resolve()),
-                    "Hello report",
-                    description="Report generated 2026-01-01 00:00:00",
-                )
-            finally:
-                os.chdir(old_cwd)
+        report = new_report(datetime(2026, 1, 1, 0, 0, 0))
+        report.stocks = [StockSnapshot(ticker="TEST.ST", error="no_prices")]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = Path(tmpdir) / "output"
+            connection = MagicMock()
+            with patch("weekly_close.report.builder.OUTPUT_DIR", output), \
+                    patch("weekly_close.report.builder.save_report_file") as save_mock:
+                report_path = save_report_files(connection, report)
+
+            expected_path = output / "weekly_close_2026-01-01_00-00-00.md"
+            # resolve(): Windows temp folders can be given as short 8.3 paths.
+            self.assertEqual(Path(report_path).resolve(), expected_path.resolve())
+            text = expected_path.read_text(encoding="utf-8")
+            self.assertIn("## TEST.ST\n\nUnable to fetch price history.", text)
+            self.assertIn("<article", expected_path.with_suffix(".html").read_text(encoding="utf-8"))
+            self.assertEqual(WeeklyReport.load(expected_path.with_suffix(".json")), report)
+            save_mock.assert_called_once_with(
+                connection,
+                str(expected_path.resolve()),
+                text,
+                description="Report generated 2026-01-01 00:00:00",
+            )
 
     @patch("weekly_close.report.builder.fetch_stock_data")
     @patch("weekly_close.report.builder.fetch_stock_metrics")
@@ -316,17 +318,19 @@ class TestReportGenerator(unittest.TestCase):
 class TestReportResilience(unittest.TestCase):
     """One failing stock or data source must not cost the whole report."""
 
+    @patch("weekly_close.report.builder.load_seen")
+    @patch("weekly_close.report.builder._save_seen_safely")
     @patch("weekly_close.report.builder.prefetch_prices")
-    @patch("weekly_close.report.builder.build_watchlist_overview", return_value="")
-    @patch("weekly_close.report.builder.build_coming_up", return_value="")
-    @patch("weekly_close.report.builder.build_world_markets_section", return_value="")
-    @patch("weekly_close.report.builder.build_week_summary", return_value="")
+    @patch("weekly_close.report.builder.collect_watchlist_overview", return_value=([], []))
+    @patch("weekly_close.report.builder.collect_coming_up", return_value=[])
+    @patch("weekly_close.report.builder.fetch_world_markets", side_effect=WorldMarkets)
+    @patch("weekly_close.report.builder.collect_week_summary", return_value=[])
     @patch("weekly_close.report.builder.save_report")
-    @patch("weekly_close.report.builder.save_markdown_report")
-    @patch("weekly_close.report.builder.build_index_summary", return_value="")
-    @patch("weekly_close.report.builder.build_markdown_section")
+    @patch("weekly_close.report.builder.save_report_files")
+    @patch("weekly_close.report.builder.collect_indexes", return_value=[])
+    @patch("weekly_close.report.builder.collect_stock")
     def test_sections_keep_watchlist_order_when_built_in_parallel(
-        self, section_mock, _index, save_markdown_mock, save_report_mock, *_unused
+        self, section_mock, _index, save_files_mock, save_report_mock, *_unused
     ):
         import time
         from weekly_close.report.builder import generate_weekly_report
@@ -334,40 +338,42 @@ class TestReportResilience(unittest.TestCase):
         def build(ticker, **_options):
             # The first stock finishes last.
             time.sleep(0.2 if ticker == "A.ST" else 0)
-            return f"## {ticker}"
+            return StockSnapshot(ticker=ticker, error="no_prices")
 
         section_mock.side_effect = build
-        save_markdown_mock.side_effect = lambda connection, text, date_str: text
+        save_files_mock.side_effect = lambda connection, report: report
         tickers = ["A.ST", "B.ST", "C.ST", "D.ST", "E.ST"]
         report = generate_weekly_report(MagicMock(), tickers, include_outlook=False)
 
-        positions = [report.index(f"## {ticker}") for ticker in tickers]
-        self.assertEqual(positions, sorted(positions))
+        self.assertEqual([stock.ticker for stock in report.stocks], tickers)
         self.assertEqual([c.args[1] for c in save_report_mock.call_args_list], tickers)
 
+    @patch("weekly_close.report.builder.prefetch_prices")
     @patch("weekly_close.report.builder.save_report")
-    @patch("weekly_close.report.builder.save_markdown_report")
-    @patch("weekly_close.report.builder.build_index_summary")
-    @patch("weekly_close.report.builder.build_markdown_section")
+    @patch("weekly_close.report.builder.save_report_files")
+    @patch("weekly_close.report.builder.collect_indexes")
+    @patch("weekly_close.report.builder.collect_stock")
     def test_failing_stock_does_not_abort_the_report(
-        self, section_mock, index_mock, save_markdown_mock, save_report_mock
+        self, section_mock, index_mock, save_files_mock, save_report_mock, _prefetch
     ):
         from weekly_close.report.builder import generate_weekly_report
+
+        from weekly_close.report.render import render_markdown
 
         def build(ticker, **_options):
             if ticker == "BAD.ST":
                 raise KeyError("Close")
-            return f"## {ticker}\n\nAll good."
+            return StockSnapshot(ticker=ticker, error="no_prices")
 
         section_mock.side_effect = build
         index_mock.side_effect = RuntimeError("index source down")
-        save_markdown_mock.side_effect = lambda connection, text, date_str: text
+        save_files_mock.side_effect = lambda connection, report: render_markdown(report)
 
         with self.assertLogs("weekly_close", level="INFO") as logs:
             report = generate_weekly_report(MagicMock(), ["BAD.ST", "GOOD.ST"], include_outlook=False)
         output = "\n".join(logs.output)
 
-        self.assertIn("## GOOD.ST\n\nAll good.", report)
+        self.assertIn("## GOOD.ST\n\nUnable to fetch price history.", report)
         self.assertIn("## BAD.ST", report)
         self.assertIn("could not be processed for this report (KeyError)", report)
         self.assertIn("Index data is unavailable", report)
@@ -423,11 +429,17 @@ class ChartStyleTests(unittest.TestCase):
             "SWEC-B.ST · +4.1% over the last 30 trading days",
         )
         self.assertEqual(chart_title("X", 0.0, 1.0, 5), "X · last 5 trading days")
+def _header(generated: str) -> str:
+    from datetime import datetime
+    from weekly_close.report.builder import new_report
+    from weekly_close.report.render import render_markdown
+
+    return render_markdown(new_report(datetime.strptime(generated, "%Y-%m-%d %H:%M:%S")))
+
+
 class HeaderTests(unittest.TestCase):
     def test_weekend_report_names_the_week_and_friday(self):
-        from weekly_close.report.builder import build_markdown_header
-
-        header = build_markdown_header("2026-12-06 07:30:00")  # A Sunday.
+        header = _header("2026-12-06 07:30:00")  # A Sunday.
         self.assertTrue(header.startswith("# The Weekly Close: week 49, 2026\n"))
         self.assertIn("*Prices as of Friday 4 December 2026 · generated 2026-12-06 07:30*", header)
 
@@ -438,20 +450,57 @@ class HeaderTests(unittest.TestCase):
         self.assertEqual(last_trading_day(date(2026, 12, 5)), date(2026, 12, 4))
 
     def test_iso_week_year_at_new_year(self):
-        from weekly_close.report.builder import build_markdown_header
-
         # 1 January 2027 is a Friday in ISO week 53 of 2026.
-        self.assertIn("week 53, 2026", build_markdown_header("2027-01-01 08:00:00"))
+        self.assertIn("week 53, 2026", _header("2027-01-01 08:00:00"))
 
 
-class TestOutlookLines(unittest.TestCase):
+class TestOutlookRendering(unittest.TestCase):
+    def _section(self, **stock):
+        from weekly_close.report.render import render_stock_markdown
+
+        return render_stock_markdown(StockSnapshot(ticker="X.ST", last_close=1.0, outlook_requested=True, **stock))
+
     def test_renders_the_four_fields_and_skips_empty_ones(self):
-        from weekly_close.report.builder import outlook_lines
-
-        text = "\n".join(
-            outlook_lines({"Summary": "Calm week.", "Strengths": "", "Risks": "Two. Risks.", "Outlook": "Watch Q4."})
-        )
-        self.assertIn("**Summary:** Calm week.", text)
+        text = self._section(outlook=Outlook(summary="Calm week.", strengths="", risks="Two. Risks.", outlook="Watch Q4."))
+        self.assertIn("### AI outlook\n\n**Summary:** Calm week.", text)
         self.assertNotIn("**Strengths:**", text)
         self.assertIn("**Risks:**\nTwo. Risks.", text)
         self.assertIn("**Outlook:**\nWatch Q4.", text)
+
+    def test_unavailable_outlook_says_so(self):
+        self.assertIn("AI outlook unavailable right now.", self._section(outlook=None))
+
+
+class GoldenReportTests(unittest.TestCase):
+    """A whole report from fixed offline data, compared with saved files.
+
+    The golden Markdown was produced by the builder before the report was
+    split into data and templates, so this proves the split changed nothing
+    a reader sees. After an intended change to the report, regenerate with
+    ``python tests/report_fixture.py``.
+    """
+
+    def test_markdown_matches_the_golden_file_and_data_round_trips(self):
+        import sys
+
+        sys.path.insert(0, str(Path(__file__).parent))
+        import report_fixture as fx
+        from weekly_close.report.builder import generate_weekly_report
+        from weekly_close.report.model import WeeklyReport
+        from weekly_close.report.render import render_markdown
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fx.seed_seen_news(tmp)
+            with fx.offline_report(tmp), self.assertLogs("weekly_close", level="INFO"):
+                path = Path(generate_weekly_report(MagicMock(), list(fx.TICKERS), include_outlook=True))
+            markdown = path.read_text(encoding="utf-8")
+            data = WeeklyReport.load(path.with_suffix(".json"))
+            html = path.with_suffix(".html").read_text(encoding="utf-8")
+
+        golden = Path(__file__).parent / "data" / "golden_report.md"
+        self.maxDiff = None
+        self.assertEqual(markdown, golden.read_text(encoding="utf-8"))
+        # The saved data renders to the same Markdown.
+        self.assertEqual(render_markdown(data), markdown)
+        self.assertEqual(html.count("<article "), len(fx.TICKERS))
+        self.assertIn("Sweco wins &lt;big&gt; contract", html)
