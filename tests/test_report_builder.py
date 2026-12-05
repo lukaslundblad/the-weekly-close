@@ -1,7 +1,5 @@
 import os
-import sys
 import tempfile
-import types
 import unittest
 from datetime import date
 from pathlib import Path
@@ -215,21 +213,12 @@ class TestReportGenerator(unittest.TestCase):
             index=pd.date_range("2026-01-01", periods=6, freq="D"),
         )
 
-        fake_fig = MagicMock()
-        fake_ax = MagicMock()
-        fake_pyplot = types.SimpleNamespace(subplots=MagicMock(return_value=(fake_fig, fake_ax)), close=MagicMock())
-        fake_matplotlib = types.SimpleNamespace(pyplot=fake_pyplot)
-
-        sys.modules["matplotlib"] = fake_matplotlib
-        sys.modules["matplotlib.pyplot"] = fake_pyplot
-        try:
+        with patch("weekly_close.report.builder._draw_chart") as draw_mock:
             path = plot_recent_history(history, "BRAV.ST")
-            self.assertEqual(path, "graphs/BRAV.ST_last_6d.png")
-            fake_pyplot.subplots.assert_called_once()
-            fake_fig.savefig.assert_called_once()
-        finally:
-            sys.modules.pop("matplotlib", None)
-            sys.modules.pop("matplotlib.pyplot", None)
+        self.assertEqual(path, "graphs/BRAV.ST_last_6d.png")
+        draw_mock.assert_called_once()
+        # The image goes where the returned path points.
+        self.assertTrue(str(draw_mock.call_args.args[-1]).replace("\\", "/").endswith("graphs/BRAV.ST_last_6d.png"))
 
     def test_plot_recent_history_sanitizes_ticker_for_filename(self):
         history = pd.DataFrame(
@@ -237,19 +226,21 @@ class TestReportGenerator(unittest.TestCase):
             index=pd.date_range("2026-01-01", periods=6, freq="D"),
         )
 
-        fake_fig = MagicMock()
-        fake_ax = MagicMock()
-        fake_pyplot = types.SimpleNamespace(subplots=MagicMock(return_value=(fake_fig, fake_ax)), close=MagicMock())
-        fake_matplotlib = types.SimpleNamespace(pyplot=fake_pyplot)
-
-        sys.modules["matplotlib"] = fake_matplotlib
-        sys.modules["matplotlib.pyplot"] = fake_pyplot
-        try:
+        with patch("weekly_close.report.builder._draw_chart"):
             path = plot_recent_history(history, "BRAV/ST")
-            self.assertEqual(path, "graphs/BRAV_ST_last_6d.png")
-        finally:
-            sys.modules.pop("matplotlib", None)
-            sys.modules.pop("matplotlib.pyplot", None)
+        self.assertEqual(path, "graphs/BRAV_ST_last_6d.png")
+
+    def test_plot_recent_history_draws_a_real_chart(self):
+        history = pd.DataFrame(
+            {"Close": [100.0, 105.0, 103.0, 108.0, 110.0, 112.0]},
+            index=pd.date_range("2026-01-01", periods=6, freq="D"),
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            graphs = Path(tmpdir) / "graphs"
+            with patch("weekly_close.report.builder.GRAPHS_DIR", graphs):
+                path = plot_recent_history(history, "TEST.ST")
+            self.assertEqual(path, "graphs/TEST.ST_last_6d.png")
+            self.assertGreater((graphs / "TEST.ST_last_6d.png").stat().st_size, 0)
 
     def test_save_markdown_report_writes_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -329,6 +320,35 @@ class TestReportGenerator(unittest.TestCase):
 
 class TestReportResilience(unittest.TestCase):
     """One failing stock or data source must not cost the whole report."""
+
+    @patch("weekly_close.report.builder.prefetch_prices")
+    @patch("weekly_close.report.builder.build_watchlist_overview", return_value="")
+    @patch("weekly_close.report.builder.build_coming_up", return_value="")
+    @patch("weekly_close.report.builder.build_world_markets_section", return_value="")
+    @patch("weekly_close.report.builder.build_week_summary", return_value="")
+    @patch("weekly_close.report.builder.save_report")
+    @patch("weekly_close.report.builder.save_markdown_report")
+    @patch("weekly_close.report.builder.build_index_summary", return_value="")
+    @patch("weekly_close.report.builder.build_markdown_section")
+    def test_sections_keep_watchlist_order_when_built_in_parallel(
+        self, section_mock, _index, save_markdown_mock, save_report_mock, *_unused
+    ):
+        import time
+        from weekly_close.report.builder import generate_daily_report
+
+        def build(ticker, **_options):
+            # The first stock finishes last.
+            time.sleep(0.2 if ticker == "A.ST" else 0)
+            return f"## {ticker}"
+
+        section_mock.side_effect = build
+        save_markdown_mock.side_effect = lambda connection, text, date_str: text
+        tickers = ["A.ST", "B.ST", "C.ST", "D.ST", "E.ST"]
+        report = generate_daily_report(MagicMock(), tickers, include_forecast=False)
+
+        positions = [report.index(f"## {ticker}") for ticker in tickers]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual([c.args[1] for c in save_report_mock.call_args_list], tickers)
 
     @patch("weekly_close.report.builder.save_report")
     @patch("weekly_close.report.builder.save_markdown_report")

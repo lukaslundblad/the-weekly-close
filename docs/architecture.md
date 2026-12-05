@@ -15,9 +15,10 @@ flowchart LR
     WL["watchlist.txt"] --> CLI["cli.py<br/>menu or<br/>weekly-close report"]
     CLI --> B["report/builder.py"]
 
-    YF --> MD["market_data.py<br/>(history cache)"]
+    YF --> YC["yahoo.py<br/>(one Ticker and .info<br/>per symbol per run)"]
+    YC --> MD["market_data.py<br/>(history cache)"]
     YF --> WD["world.py<br/>14 world markets"]
-    YF --> CD["company_data.py"]
+    YC --> CD["company_data.py"]
     CI --> NW["news/cision.py"]
 
     MD --> B
@@ -50,7 +51,7 @@ flowchart LR
 - **Rules for facts, the LLM for prose.** Numbers, rankings and flags (the two-minute summary, unusual moves and volume) are computed, so they are always right. The LLM only writes the per-stock outlook, from numbers it is given with their units, and the prompt tells it not to give investment advice.
 - **Relative, not absolute, thresholds.** A 2% move is noise for the VIX and news for gold, so world markets are flagged against their own volatility, and volume against the stock's own usual level.
 - **State as plain files.** The watchlist (`watchlist.txt`) and the seen-news memory (`seen_news.json`) are small text files, so a scheduled cloud run that starts from a fresh checkout can carry them; the local SQLite database only keeps report history.
-- **Fetch once.** Price histories are cached for the run, so sections share one download and show identical numbers.
+- **Fetch once, in parallel.** Price histories and each stock's `.info` are cached for the run, so sections share one download and show identical numbers. Stocks are fetched four at a time; sections are still assembled in watchlist order.
 
 ## Testing
 

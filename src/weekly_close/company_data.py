@@ -1,15 +1,13 @@
+"""Company data from yfinance: news, ownership, profile, insiders, analysts, calendar.
+
+Every helper goes through ``weekly_close.yahoo``, so within a report run each
+stock has one ``yf.Ticker`` and its ``.info`` is fetched only once.
+"""
 from __future__ import annotations
-import yfinance as yf
+
 from typing import Any, Dict, List
 
-"""Minimal news fetcher utilities.
-
-Provides small helpers built on top of `yfinance` to retrieve recent news
-items, basic ownership info, company snapshots, insider transactions,
-analyst recommendations and earnings calendar entries. This is intentionally
-lightweight — richer data sources (Finnhub, Avanza) can be integrated later
-if needed.
-"""
+from weekly_close import yahoo
 
 
 def _clean_value(value: Any) -> Any:
@@ -69,7 +67,7 @@ def fetch_ticker_news(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, 
     global _news_service_down
     if _news_service_down:
         return []
-    ticker = yf.Ticker(ticker_symbol)
+    ticker = yahoo.ticker(ticker_symbol)
     news_items = []
 
     def add_items(items):
@@ -100,11 +98,7 @@ def fetch_ticker_news(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, 
 
 
 def fetch_basic_ownership_info(ticker_symbol: str) -> Dict[str, str]:
-    ticker = yf.Ticker(ticker_symbol)
-    try:
-        info = ticker.info
-    except Exception:
-        info = {}
+    info = yahoo.info(ticker_symbol)
 
     # yfinance info may contain majorHolders or majorHoldersBreakdown in different shapes.
     major_raw = info.get("majorHolders") or info.get("majorHoldersBreakdown") or info.get("majorHoldersRaw")
@@ -151,11 +145,7 @@ def fetch_basic_ownership_info(ticker_symbol: str) -> Dict[str, str]:
 
 
 def fetch_company_snapshot(ticker_symbol: str) -> Dict[str, Any]:
-    ticker = yf.Ticker(ticker_symbol)
-    try:
-        info = ticker.info
-    except Exception:
-        info = {}
+    info = yahoo.info(ticker_symbol)
 
     return {
         "name": info.get("longName") or info.get("shortName"),
@@ -170,7 +160,7 @@ def fetch_company_snapshot(ticker_symbol: str) -> Dict[str, Any]:
 
 
 def fetch_insider_transactions(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, Any]]:
-    ticker = yf.Ticker(ticker_symbol)
+    ticker = yahoo.ticker(ticker_symbol)
     try:
         data = getattr(ticker, "insider_transactions", None)
         if data is None and hasattr(ticker, "get_insider_transactions"):
@@ -181,7 +171,7 @@ def fetch_insider_transactions(ticker_symbol: str, max_items: int = 5) -> List[D
 
 
 def fetch_analyst_recommendations(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, Any]]:
-    ticker = yf.Ticker(ticker_symbol)
+    ticker = yahoo.ticker(ticker_symbol)
     try:
         data = getattr(ticker, "recommendations", None)
         if data is None and hasattr(ticker, "get_recommendations"):
@@ -202,7 +192,7 @@ def _format_calendar_value(value: Any) -> Any:
 
 
 def fetch_earnings_calendar(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, Any]]:
-    ticker = yf.Ticker(ticker_symbol)
+    ticker = yahoo.ticker(ticker_symbol)
     try:
         data = getattr(ticker, "calendar", None)
         if data is None and hasattr(ticker, "get_calendar"):
