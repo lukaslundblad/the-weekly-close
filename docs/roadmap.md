@@ -11,6 +11,7 @@ Each item is one branch and one pull request. Released changes are listed in the
 - **v0.1.0** released on 2026-12-02 (on-demand Markdown report).
 - Merged for **v0.2.0** (see the changelog under *Unreleased*): press releases in the report, `LLM_PROVIDER` setting, watchlist file with search by name, world markets, HTML report, memory of earlier news, email delivery, plus the weekly summary, at-a-glance table, price context, risk measures, "Coming up" and several fixes.
 - Code cleanup from the backlog research (B1 to B4): faster, parallel data fetching; structured Gemini output; "AI outlook" naming and run-summary logging; the report saved as data and rendered with templates.
+- In progress: insider purchases (B6) and short interest (B7) from Finansinspektionen's registers.
 - Next up: item 7, the scheduled weekly run.
 
 ## Next

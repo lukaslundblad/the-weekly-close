@@ -108,6 +108,26 @@ CALENDAR = {
     "VOLV-B.ST": [{"Earnings Date": "2027-01-28"}],
 }
 
+def _registers():
+    """Finansinspektionen data: two Sweco insiders bought (a cluster), and last week's short interest."""
+    from weekly_close.fi_registers import Purchase, Registers, ShortHistory, ShortPosition
+
+    purchases = [
+        Purchase(issuer="Sweco AB (publ)", person="Åsa Bergman", role="CEO", published="2026-12-03",
+                 trade_date="2026-12-02", shares=5_000, price=152.4, currency="SEK"),
+        Purchase(issuer="Sweco AB (publ)", person="Jonas Eriksson", role="CFO", published="2026-11-27",
+                 trade_date="2026-11-26", shares=1_200, price=148.0, currency="SEK"),
+        Purchase(issuer="Other Company AB", person="Someone Else", role="Chair", published="2026-12-01",
+                 trade_date="2026-12-01", shares=100, price=10.0, currency="SEK"),
+    ]
+    shorts = {
+        "sweco": ShortPosition(issuer="Sweco AB (publ)", percent=0.0123, as_of="2026-12-03"),
+        "volvo": ShortPosition(issuer="AB Volvo", percent=0.0051, as_of="2026-12-01"),
+    }
+    history = ShortHistory(tickers={"SWEC-B.ST": {"2026-11-29": 0.0087}})
+    return Registers(today=NOW.date(), purchases=purchases, shorts=shorts, history=history)
+
+
 WORLD_SYMBOLS = ("^OMX", "^GSPC", "SEK=X", "GC=F", "^TNX")
 
 
@@ -161,6 +181,7 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_stock_data", side_effect=_stock_data))
         enter(_section_patch("fetch_index_data", side_effect=lambda symbol, days: HISTORIES.get(symbol)))
         enter(_section_patch("fetch_stock_metrics", side_effect=_metrics))
+        enter(_section_patch("collect_registers", side_effect=_registers))
         enter(_section_patch("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in NEWS.get(t, [])]))
         enter(_section_patch("fetch_company_snapshot", side_effect=lambda t: dict(SNAPSHOTS.get(t, {}))))
         enter(_section_patch("fetch_company_press_releases", side_effect=_press))

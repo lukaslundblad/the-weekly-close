@@ -80,6 +80,24 @@
 {% endfor %}
 </ul>
 {% endif %}
+{% if s.insider_buying %}
+<h3>Insider purchases</h3>
+{% if s.insider_buying.cluster %}
+<p><strong>Cluster buy:</strong> {{ s.insider_buying.people }} different insiders bought shares in the last {{ s.insider_buying.window_days }} days.</p>
+{% endif %}
+<ul>
+{% for p in s.insider_buying.purchases %}
+<li>{{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}</li>
+{% endfor %}
+</ul>
+<p><em>Source: Finansinspektionen, purchases published in the last {{ s.insider_buying.window_days }} days.</em></p>
+{% endif %}
+{% if s.short_interest %}
+{% set si = s.short_interest %}
+<h3>Short interest</h3>
+<ul><li>{% if si.percent is not none %}{{ si.percent | percent }} of the shares sold short{% else %}Below 0.1% (no reported positions){% endif %}{% if si.change is not none %} ({{ si.change | points }} on last week){% endif %}{% if si.as_of %}, latest position {{ si.as_of }}{% endif %}</li></ul>
+<p><em>Source: Finansinspektionen, net short positions of 0.1% or more.</em></p>
+{% endif %}
 {% if s.analysts %}
 <h3>Analyst ratings</h3>
 <ul><li>{{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analysts)</li></ul>
