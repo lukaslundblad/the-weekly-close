@@ -543,6 +543,15 @@ def _prompt_metric_lines(metrics: dict[str, Any]) -> list[str]:
         "fifty_two_week_low": ("52-week low", lambda v: _prompt_number(v, unit=currency)),
         "fifty_two_week_high": ("52-week high", lambda v: _prompt_number(v, unit=currency)),
         "average_volume": ("Average daily volume", lambda v: _prompt_compact(v, "shares")),
+        "ev_to_ebit": ("EV/EBIT (enterprise value over operating profit)", lambda v: _prompt_number(v)),
+        "gross_profit_to_assets": ("Gross profit to total assets (last year)", lambda v: _prompt_percent(v)),
+        "roic": ("Return on invested capital (last year)", lambda v: _prompt_percent(v)),
+        "operating_margin": ("Operating margin (last year)", lambda v: _prompt_percent(v)),
+        "operating_margin_change": (
+            "Change in operating margin on the year before",
+            lambda v: _UNAVAILABLE if v is None else f"{v * 100:+.1f} percentage points",
+        ),
+        "momentum_12_1": ("Price change from 12 months ago to 1 month ago", lambda v: _prompt_percent(v, signed=True)),
     }
     lines = []
     for key, value in metrics.items():
