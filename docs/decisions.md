@@ -4,6 +4,7 @@ Product and technical decisions, newest first, with the reasoning behind them.
 
 | Date | Decision | Why |
 |------|----------|-----|
+| 2026-12-05 | The forecast is requested with Gemini's structured output (JSON schema in `generationConfig`, `v1beta` endpoint) and the instructions go in `systemInstruction`; an answer that doesn't match is replaced by the rule-based forecast | The schema makes the four fields a guarantee instead of a request, so the regex fallback that hunted for "Risks:" in prose can go. Rules about tone and advice belong in the system instruction, not mixed into the task |
 | 2026-12-05 | Stocks are fetched four at a time, and each symbol's `yf.Ticker` and `.info` are shared within one run (`weekly_close.yahoo.run_cache`) | `.info` was fetched up to four times per stock; a small pool cuts run time without looking like a burst to Yahoo. Nothing is cached outside a run, so one-off calls and tests always see fresh data |
 | 2026-12-04 | Gains are blue, losses orange, in charts and the HTML report | Green/red is unreadable for the most common colour blindness; blue/orange works for it and matches the design mockup |
 | 2026-12-04 | Press releases are found by searching Cision for the company name (from yfinance) and keeping only the issuer whose URL slug best matches that name; no match means no press releases | Cision's search matches any release that mentions the name, so results mix in partners and peers; per-company RSS URLs return the global feed. Showing nothing beats showing another company's news |

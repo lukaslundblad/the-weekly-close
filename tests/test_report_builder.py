@@ -446,3 +446,16 @@ class HeaderTests(unittest.TestCase):
 
         # 1 January 2027 is a Friday in ISO week 53 of 2026.
         self.assertIn("week 53, 2026", build_markdown_header("2027-01-01 08:00:00"))
+
+
+class TestForecastLines(unittest.TestCase):
+    def test_renders_the_four_fields_and_skips_empty_ones(self):
+        from weekly_close.report.builder import forecast_lines
+
+        text = "\n".join(
+            forecast_lines({"Summary": "Calm week.", "Strengths": "", "Risks": "Two. Risks.", "Outlook": "Watch Q4."})
+        )
+        self.assertIn("**Summary:** Calm week.", text)
+        self.assertNotIn("**Strengths:**", text)
+        self.assertIn("**Risks:**\nTwo. Risks.", text)
+        self.assertIn("**Outlook:**\nWatch Q4.", text)

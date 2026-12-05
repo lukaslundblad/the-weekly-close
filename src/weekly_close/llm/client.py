@@ -41,23 +41,48 @@ class LLMProvider(Protocol):
 
     name: str
 
-    def complete(self, prompt: str, *, system_prompt: str, max_tokens: int, temperature: float) -> str:
-        """Return the model's text for `prompt`; raise LLMUnavailableError on failure."""
+    def complete(
+        self,
+        prompt: str,
+        *,
+        system_prompt: str,
+        max_tokens: int,
+        temperature: float,
+        response_schema: dict[str, Any] | None = None,
+    ) -> str:
+        """Return the model's text for `prompt`; raise LLMUnavailableError on failure.
+
+        With ``response_schema`` (a JSON Schema), the text is JSON matching it.
+        """
         ...
 
 
 class GeminiProvider:
     name = "gemini"
 
-    def complete(self, prompt: str, *, system_prompt: str, max_tokens: int, temperature: float) -> str:
+    def complete(
+        self,
+        prompt: str,
+        *,
+        system_prompt: str,
+        max_tokens: int,
+        temperature: float,
+        response_schema: dict[str, Any] | None = None,
+    ) -> str:
+        options = dict(
+            system_prompt=system_prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            response_schema=response_schema,
+        )
         try:
-            return _call_gemini(prompt, system_prompt=system_prompt, max_tokens=max_tokens, temperature=temperature)
+            return _call_gemini(prompt, **options)
         except LLMUnavailableError as exc:
             if not _is_busy_error(exc):
                 raise
             # The free tier is often briefly overloaded; one retry usually gets through.
             time.sleep(_RETRY_DELAY_SECONDS)
-            return _call_gemini(prompt, system_prompt=system_prompt, max_tokens=max_tokens, temperature=temperature)
+            return _call_gemini(prompt, **options)
 
 
 def _is_busy_error(error: Exception) -> bool:
@@ -89,11 +114,62 @@ def is_llm_enabled() -> bool:
     return get_provider() is not None
 
 
-def _complete(prompt: str, *, system_prompt: str, max_tokens: int, temperature: float) -> str:
+def _complete(
+    prompt: str,
+    *,
+    system_prompt: str,
+    max_tokens: int,
+    temperature: float,
+    response_schema: dict[str, Any] | None = None,
+) -> str:
     provider = get_provider()
     if provider is None:
         raise LLMUnavailableError("No LLM provider configured (set GOOGLE_API_KEY, or LLM_PROVIDER)")
-    return provider.complete(prompt, system_prompt=system_prompt, max_tokens=max_tokens, temperature=temperature)
+    return provider.complete(
+        prompt,
+        system_prompt=system_prompt,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        response_schema=response_schema,
+    )
+
+
+# The forecast is always these four plain-text fields, in this order.
+FORECAST_KEYS = ("Summary", "Strengths", "Risks", "Outlook")
+
+# JSON Schema sent with the request, so the model can only answer with the
+# four fields as strings. No more hunting for "Risks:" in free text.
+FORECAST_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {key: {"type": "string"} for key in FORECAST_KEYS},
+    "required": list(FORECAST_KEYS),
+    "propertyOrdering": list(FORECAST_KEYS),
+}
+
+FORECAST_SYSTEM_PROMPT = (
+    "You are a careful equity research assistant writing the outlook section of a weekly "
+    "market briefing for a private investor. Write in English, in plain sentences. Use only "
+    "the facts you are given; if something is missing, say it is unavailable rather than "
+    "guessing. Give takeaways and things to watch, never buy, sell or hold recommendations "
+    "or price targets."
+)
+
+
+def parse_forecast(text: str) -> dict[str, str] | None:
+    """The four forecast fields from a JSON answer, or None if it doesn't match."""
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    forecast = {}
+    for key in FORECAST_KEYS:
+        value = data.get(key)
+        if not isinstance(value, str):
+            return None
+        forecast[key] = value.strip()
+    return forecast
 
 
 def generate_ai_forecast(
@@ -104,20 +180,21 @@ def generate_ai_forecast(
     ownership: dict[str, Any],
     prior_texts: list[str] | None = None,
     cache_path: Path | None = None,
-) -> str:
-    """Forecast as a JSON string. With ``cache_path``, an answer to the exact
-    same prompt from the last 24 hours is reused instead of calling the model.
+) -> dict[str, str]:
+    """The forecast's four fields (`FORECAST_KEYS`), each a plain-text string.
+
+    With ``cache_path``, an answer to the exact same prompt from the last 24
+    hours is reused instead of calling the model. When the model is busy or
+    its answer doesn't match the schema, a rule-based forecast is returned.
     """
     # Without an LLM, first respect an explicit developer mock (LLM_MOCK=1).
     if not is_llm_enabled() and os.getenv("LLM_MOCK") == "1":
-        return json.dumps(
-            {
-                "Summary": f"{ticker} recent momentum mixed; limited new high-signal news.",
-                "Strengths": "Solid balance sheet and resilient margins.",
-                "Risks": "Revenue cyclicality may pressure near-term results. Dependence on a few large clients raises concentration risk.",
-                "Outlook": "Neutral-to-moderate upside if market conditions stabilize.",
-            }
-        )
+        return {
+            "Summary": f"{ticker} recent momentum mixed; limited new high-signal news.",
+            "Strengths": "Solid balance sheet and resilient margins.",
+            "Risks": "Revenue cyclicality may pressure near-term results. Dependence on a few large clients raises concentration risk.",
+            "Outlook": "Neutral-to-moderate upside if market conditions stabilize.",
+        }
 
     # No API key and no explicit mock: generate a deterministic, rule-based forecast
     # so reports remain useful even without external LLM access.
@@ -132,21 +209,19 @@ def generate_ai_forecast(
     prompt = _build_forecast_prompt(ticker, metrics, performance, news, ownership, prior_texts=prior_texts)
 
     if cache_path is not None:
-        cached = answer_cache.get_cached(prompt, cache_path)
+        cached = parse_forecast(answer_cache.get_cached(prompt, cache_path) or "")
         if cached is not None:
             return cached
 
     try:
         answer = _complete(
             prompt,
-            system_prompt="You are a helpful financial research assistant.",
-            # Increase allowed output tokens so the model can produce full sections.
+            system_prompt=FORECAST_SYSTEM_PROMPT,
+            # Room for all four fields; 1200 tokens is plenty for a few sentences each.
             max_tokens=1200,
             temperature=0.7,
+            response_schema=FORECAST_SCHEMA,
         )
-        if cache_path is not None:
-            answer_cache.store(prompt, answer, cache_path)
-        return answer
     except LLMUnavailableError as e:
         # If the model is temporarily unavailable (503 / high demand), fall back
         # to a deterministic local forecast so reports remain useful.
@@ -157,6 +232,18 @@ def generate_ai_forecast(
                 ticker, metrics, performance, reason="until the LLM service is available"
             )
         raise
+
+    forecast = parse_forecast(answer)
+    if forecast is None:
+        # Should not happen with the schema, but a truncated answer can still
+        # break the JSON. Never cache it; the next run asks again.
+        _log_llm_error(ValueError(f"Forecast answer did not match the schema: {answer[:2000]}"))
+        return _fallback_forecast(
+            ticker, metrics, performance, reason="because the AI answer could not be read"
+        )
+    if cache_path is not None:
+        answer_cache.store(prompt, json.dumps(forecast, ensure_ascii=False), cache_path)
+    return forecast
 
 
 _TRANSIENT_ERROR_MARKERS = (
@@ -182,8 +269,8 @@ def _fallback_forecast(
     performance: dict[str, Any],
     *,
     reason: str,
-) -> str:
-    """Rule-based forecast in the same JSON shape the LLM is asked to return."""
+) -> dict[str, str]:
+    """Rule-based forecast with the same four fields the LLM returns."""
     try:
         today = float(performance.get("today") or 0)
         one_week = float(performance.get("one_week") or 0)
@@ -216,14 +303,12 @@ def _fallback_forecast(
     if not risks:
         risks.append("Limited data or headwinds may affect near-term performance.")
 
-    return json.dumps(
-        {
-            "Summary": f"Automated fallback forecast for {ticker}: {direction} momentum detected.",
-            "Strengths": " ".join(strengths),
-            "Risks": " ".join(risks),
-            "Outlook": f"This is an automated, non-LLM summary intended as a placeholder {reason}.",
-        }
-    )
+    return {
+        "Summary": f"Automated fallback forecast for {ticker}: {direction} momentum detected.",
+        "Strengths": " ".join(strengths),
+        "Risks": " ".join(risks),
+        "Outlook": f"This is an automated, non-LLM summary intended as a placeholder {reason}.",
+    }
 
 
 def _log_llm_error(error: Exception) -> None:
@@ -255,33 +340,49 @@ def answer_question(question: str, context: str) -> str:
     )
 
 
-def _call_gemini(prompt: str, *, system_prompt: str, max_tokens: int, temperature: float) -> str:
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+# v1beta: system instructions and JSON-schema output are documented there.
+GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+
+
+def _gemini_payload(
+    prompt: str,
+    *,
+    system_prompt: str,
+    max_tokens: int,
+    temperature: float,
+    response_schema: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    generation_config: dict[str, Any] = {"maxOutputTokens": max_tokens, "temperature": temperature}
+    if response_schema is not None:
+        generation_config["responseMimeType"] = "application/json"
+        generation_config["responseJsonSchema"] = response_schema
+    return {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": generation_config,
+    }
+
+
+def _call_gemini(
+    prompt: str,
+    *,
+    system_prompt: str,
+    max_tokens: int,
+    temperature: float,
+    response_schema: dict[str, Any] | None = None,
+) -> str:
     if not GOOGLE_API_KEY:
         raise LLMUnavailableError("Google AI Studio API key not configured")
 
-    # We include the system instruction as a "user" role first in the conversation.
-    # This is fully compatible with all Gemini endpoints and models.
-    payload = {
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "text": f"Instruction: {system_prompt}\n\nTask: {prompt}"
-                    }
-                ]
-            }
-        ],
-        "generationConfig": {
-            "maxOutputTokens": max_tokens,
-            "temperature": temperature,
-        },
-    }
-
-    url = (
-        "https://generativelanguage.googleapis.com/v1/models/"
-        "gemini-3.1-flash-lite:generateContent"
+    payload = _gemini_payload(
+        prompt,
+        system_prompt=system_prompt,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        response_schema=response_schema,
     )
+    url = GEMINI_URL
 
     # The key goes in a header, not the URL, so it cannot leak into error
     # messages, logs or proxy access logs that record URLs.
@@ -327,9 +428,7 @@ def _build_forecast_prompt(
 ) -> str:
     lines = [
         f"Generate a short investment research-style summary for {ticker}.",
-        "Use the facts below and write in English.",
-        "Include sections: Summary, Strengths, Risks, and Outlook.",
-        "Write clearly and concisely. Do not provide investment advice.",
+        "Use the facts below.",
         "",
         "Share price change:",
         f"- Last trading day: {_prompt_percent(performance.get('today'), signed=True)}",
@@ -363,11 +462,10 @@ def _build_forecast_prompt(
             lines.append(snippet)
 
     lines.append("")
-    lines.append("If data is missing, note it as unavailable.")
-    lines.append("")
-    lines.append("Return the output as a JSON object with the following keys: Summary, Strengths, Risks, Outlook.")
-    lines.append("Each value should be a short plain-text string. Ensure the 'Risks' value contains at least two concise sentences.")
-    lines.append("Return only valid JSON — do not include explanatory text outside the JSON object.")
+    lines.append(
+        "Fill in Summary, Strengths, Risks and Outlook, each as a few short plain-text sentences. "
+        "Risks needs at least two sentences."
+    )
     return "\n".join(lines)
 
 

@@ -25,6 +25,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- The AI forecast is requested as structured JSON: Gemini gets a JSON schema with the four fields (Summary, Strengths, Risks, Outlook) and a real system instruction, on the `v1beta` endpoint. The free-text fallback that searched the answer for a "Risks:" paragraph is gone; an answer that still doesn't match the schema is logged and replaced by the rule-based forecast, and is never cached.
 - Faster reports: each stock's Yahoo company data (`.info`) is fetched once per run instead of up to four times, and up to four stocks are fetched at the same time. Sections still appear in watchlist order, and one failing stock still affects only its own section.
 - Reports are faster when Yahoo's news feed is down or empty: one request per stock instead of two, and none for the rest of the run once Yahoo reports the service as down (6 stocks: 12.3 s to 7.9 s).
 - Report files are named `output/weekly_close_<date>_<time>.md` (was `daily_report_...`), and the menu says "Generate report": the product is a weekly briefing. Older reports are still found for Q&A.

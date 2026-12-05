@@ -1,6 +1,5 @@
 """Builds the Markdown report: index summary, one section per stock, charts."""
 from __future__ import annotations
-import json
 import re
 import sys
 import threading
@@ -36,22 +35,6 @@ from weekly_close.report.upcoming import coming_up_section, upcoming_events
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
 from weekly_close.world import build_world_markets_section
-
-
-def _parse_forecast_json(ai_text: str) -> dict | None:
-    """Parse the LLM's JSON forecast, tolerating surrounding text or ``` fences."""
-    candidates = [ai_text]
-    first, last = ai_text.find("{"), ai_text.rfind("}")
-    if first != -1 and last > first:
-        candidates.append(ai_text[first : last + 1])
-    for candidate in candidates:
-        try:
-            parsed = json.loads(candidate)
-        except (ValueError, TypeError):
-            continue
-        if isinstance(parsed, dict):
-            return parsed
-    return None
 
 
 def format_percentage(value: float | None) -> str:
@@ -562,7 +545,7 @@ def build_markdown_section(
             llm_news = list(news) + [
                 {"title": pr.get("title"), "publisher": "company press release"} for pr in press_releases
             ]
-            ai_text = generate_ai_forecast(
+            forecast = generate_ai_forecast(
                 ticker,
                 metrics,
                 performance,
@@ -571,54 +554,7 @@ def build_markdown_section(
                 prior_texts=press_texts,
                 cache_path=LLM_CACHE_PATH,
             )
-            # Try to parse structured JSON from the LLM so we can reliably render sections.
-            parsed = _parse_forecast_json(ai_text)
-
-            lines.append("### AI forecast")
-            lines.append("")
-            if parsed:
-                def _field(name: str) -> str:
-                    value = parsed.get(name) or parsed.get(name.lower()) or ""
-                    if isinstance(value, list):
-                        value = " ".join(str(item) for item in value)
-                    return str(value)
-
-                summary = _field("Summary")
-                strengths = _field("Strengths")
-                risks = _field("Risks")
-                outlook = _field("Outlook")
-
-                if summary:
-                    lines.append(f"**Summary:** {summary}")
-                if strengths:
-                    lines.append("")
-                    lines.append("**Strengths:**")
-                    lines.append(strengths)
-                if risks:
-                    lines.append("")
-                    lines.append("**Risks:**")
-                    lines.append(risks)
-                if outlook:
-                    lines.append("")
-                    lines.append("**Outlook:**")
-                    lines.append(outlook)
-
-                lines.append("")
-            else:
-                # Fallback: try to heuristically extract the 'Risks' paragraph
-                # Look for a 'Risks:' label and take the following 1-2 sentences
-                risks = None
-                m = re.search(r"(?i)(Risks?:\s*)([\s\S]{20,500})", ai_text)
-                if m:
-                    sents = re.split(r"(?<=[.!?])\s+", m.group(2).strip())
-                    risks = " ".join(sents[:2]).strip()
-
-                lines.append(ai_text)
-                if risks:
-                    lines.append("")
-                    lines.append("**Extracted Risks (heuristic):**")
-                    lines.append(risks)
-                lines.append("")
+            lines.extend(forecast_lines(forecast))
         except LLMUnavailableError:
             lines.append("### AI forecast")
             lines.append("")
@@ -628,6 +564,18 @@ def build_markdown_section(
             lines.append("")
 
     return "\n".join(lines)
+
+
+def forecast_lines(forecast: dict[str, str]) -> list[str]:
+    """The AI forecast section; empty fields are left out."""
+    lines = ["### AI forecast", ""]
+    if forecast.get("Summary"):
+        lines.append(f"**Summary:** {forecast['Summary']}")
+    for label in ("Strengths", "Risks", "Outlook"):
+        if forecast.get(label):
+            lines.extend(["", f"**{label}:**", forecast[label]])
+    lines.append("")
+    return lines
 
 
 def _warn(message: str) -> None:

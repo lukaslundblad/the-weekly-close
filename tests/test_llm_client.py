@@ -7,14 +7,18 @@ from pathlib import Path
 from unittest.mock import patch
 
 from weekly_close.llm.client import (
+    FORECAST_KEYS,
+    FORECAST_SCHEMA,
     LLMUnavailableError,
     _call_gemini,
     answer_question,
     generate_ai_forecast,
     get_provider,
     is_llm_enabled,
+    parse_forecast,
 )
-from weekly_close.report.builder import _parse_forecast_json
+
+VALID_ANSWER = json.dumps({key: f"{key} text." for key in FORECAST_KEYS})
 
 FORECAST_ARGS = (
     "AAPL",
@@ -39,11 +43,27 @@ class LLMClientTests(unittest.TestCase):
     def test_generate_ai_forecast_uses_gemini_backend(self) -> None:
         # GOOGLE_API_KEY is read at import time, so patch the module constant.
         with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"):
-            with patch("weekly_close.llm.client._call_gemini", return_value="Gemini summary") as mock_call:
+            with patch("weekly_close.llm.client._call_gemini", return_value=VALID_ANSWER) as mock_call:
                 result = generate_ai_forecast(*FORECAST_ARGS)
 
-        self.assertEqual(result, "Gemini summary")
+        self.assertEqual(result["Summary"], "Summary text.")
         mock_call.assert_called_once()
+        # The schema and a real system instruction are sent with the request.
+        self.assertEqual(mock_call.call_args.kwargs["response_schema"], FORECAST_SCHEMA)
+        self.assertIn("never buy, sell or hold", mock_call.call_args.kwargs["system_prompt"])
+
+    def test_answer_that_does_not_match_the_schema_falls_back(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log_path = Path(tmp) / "llm_last_error.txt"
+            cache_path = Path(tmp) / "llm_cache.json"
+            with patch("weekly_close.llm.client.LLM_ERROR_LOG", log_path), \
+                    patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"), \
+                    patch("weekly_close.llm.client._call_gemini", return_value='{"Summary": "cut off'):
+                result = generate_ai_forecast(*FORECAST_ARGS, cache_path=cache_path)
+
+            self.assertIn("could not be read", result["Outlook"])
+            self.assertTrue(log_path.exists())
+            self.assertFalse(cache_path.exists())
 
     def test_generate_ai_forecast_without_key_returns_fallback_json(self) -> None:
         with patch("weekly_close.llm.client.GOOGLE_API_KEY", None), patch.dict(os.environ, {"LLM_MOCK": ""}):
@@ -57,7 +77,7 @@ class LLMClientTests(unittest.TestCase):
                 )
 
         mock_call.assert_not_called()
-        data = json.loads(result)
+        data = result
         self.assertEqual(set(data), {"Summary", "Strengths", "Risks", "Outlook"})
         self.assertIn("positive", data["Summary"])
         self.assertIn("Large market cap", data["Strengths"])
@@ -73,7 +93,7 @@ class LLMClientTests(unittest.TestCase):
                 ) as mock_call:
                     result = generate_ai_forecast(*FORECAST_ARGS)
 
-            self.assertIn("Automated fallback forecast", json.loads(result)["Summary"])
+            self.assertIn("Automated fallback forecast", result["Summary"])
             self.assertTrue(log_path.exists())
             # Tried once, retried once, then fell back.
             self.assertEqual(mock_call.call_count, 2)
@@ -90,7 +110,7 @@ class LLMClientTests(unittest.TestCase):
                 ):
                     result = generate_ai_forecast(*FORECAST_ARGS)
 
-        self.assertIn("Automated fallback forecast", json.loads(result)["Summary"])
+        self.assertIn("Automated fallback forecast", result["Summary"])
 
     def test_call_gemini_wraps_connection_errors(self) -> None:
         with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"):
@@ -121,11 +141,11 @@ class ProviderSettingTests(unittest.TestCase):
         with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": "gemini"}):
             with patch(
                 "weekly_close.llm.client._call_gemini",
-                side_effect=[LLMUnavailableError("HTTP 503 UNAVAILABLE"), '{"Summary": "ok"}'],
+                side_effect=[LLMUnavailableError("HTTP 503 UNAVAILABLE"), VALID_ANSWER],
             ) as mock_call:
                 result = generate_ai_forecast(*FORECAST_ARGS)
 
-        self.assertEqual(result, '{"Summary": "ok"}')
+        self.assertEqual(result["Risks"], "Risks text.")
         self.assertEqual(mock_call.call_count, 2)
         self.sleep_mock.assert_called_once()
 
@@ -149,7 +169,7 @@ class ProviderSettingTests(unittest.TestCase):
                     answer_question("Why?", "context")
 
         mock_call.assert_not_called()
-        self.assertIn("LLM_PROVIDER=none", json.loads(result)["Outlook"])
+        self.assertIn("LLM_PROVIDER=none", result["Outlook"])
 
     def test_unknown_provider_warns_and_uses_fallback(self) -> None:
         import io
@@ -178,16 +198,39 @@ class ProviderSettingTests(unittest.TestCase):
         self.assertEqual(request.get_header("X-goog-api-key"), "secret-key")
 
 
-class ParseForecastJsonTests(unittest.TestCase):
-    def test_parses_plain_json(self) -> None:
-        self.assertEqual(_parse_forecast_json('{"Summary": "ok"}'), {"Summary": "ok"})
+class GeminiRequestTests(unittest.TestCase):
+    def test_schema_request_asks_for_json_with_a_system_instruction(self) -> None:
+        from weekly_close.llm.client import GEMINI_URL, _gemini_payload
 
-    def test_parses_fenced_json(self) -> None:
-        text = '```json\n{"Summary": "ok", "Risks": "a. b."}\n```'
-        self.assertEqual(_parse_forecast_json(text)["Risks"], "a. b.")
+        payload = _gemini_payload(
+            "task", system_prompt="be careful", max_tokens=10, temperature=0.1, response_schema=FORECAST_SCHEMA
+        )
+        self.assertEqual(payload["systemInstruction"], {"parts": [{"text": "be careful"}]})
+        self.assertEqual(payload["contents"][0]["parts"][0]["text"], "task")
+        self.assertEqual(payload["generationConfig"]["responseMimeType"], "application/json")
+        self.assertEqual(payload["generationConfig"]["responseJsonSchema"], FORECAST_SCHEMA)
+        self.assertIn("/v1beta/", GEMINI_URL)
 
-    def test_returns_none_for_prose(self) -> None:
-        self.assertIsNone(_parse_forecast_json("Summary: things look fine."))
+    def test_plain_request_has_no_schema(self) -> None:
+        from weekly_close.llm.client import _gemini_payload
+
+        payload = _gemini_payload("q", system_prompt="s", max_tokens=10, temperature=0.1)
+        self.assertNotIn("responseJsonSchema", payload["generationConfig"])
+
+
+class ParseForecastTests(unittest.TestCase):
+    def test_parses_the_four_fields(self) -> None:
+        self.assertEqual(parse_forecast(VALID_ANSWER)["Outlook"], "Outlook text.")
+
+    def test_missing_field_is_rejected(self) -> None:
+        self.assertIsNone(parse_forecast('{"Summary": "ok"}'))
+
+    def test_non_string_field_is_rejected(self) -> None:
+        answer = json.dumps({key: ["a", "b"] for key in FORECAST_KEYS})
+        self.assertIsNone(parse_forecast(answer))
+
+    def test_prose_is_rejected(self) -> None:
+        self.assertIsNone(parse_forecast("Summary: things look fine."))
 
 
 if __name__ == "__main__":
