@@ -8,12 +8,16 @@ ordinary for oil and rare for the S&P 500.
 """
 from __future__ import annotations
 
+import logging
 import math
-import sys
 from dataclasses import dataclass
 from typing import Literal
 
 import yfinance as yf
+
+from weekly_close import run_summary
+
+log = logging.getLogger(__name__)
 
 ChangeKind = Literal["percent", "points"]
 
@@ -76,7 +80,7 @@ def fetch_world_closes(markets: tuple[Market, ...] = WORLD_MARKETS, period: str 
         )
         closes = data["Close"]
     except Exception as exc:
-        print(f"Warning: world markets download failed: {exc!r}", file=sys.stderr)
+        log.warning("world markets download failed: %r", exc)
         return {}
     result = {}
     for symbol in symbols:
@@ -208,5 +212,6 @@ def build_world_markets_section() -> str:
     try:
         return build_world_section(fetch_world_closes())
     except Exception as exc:
-        print(f"Warning: world markets section failed: {exc!r}", file=sys.stderr)
+        log.warning("world markets section failed: %r", exc)
+        run_summary.section_failed("world markets")
         return "## World markets\n\nWorld market data is unavailable for this report."

@@ -1,28 +1,36 @@
-"""LLM client: forecast and Q&A prompts, with deterministic fallbacks.
+"""LLM client: outlook and Q&A prompts, with deterministic fallbacks.
 
 The provider is a setting, ``LLM_PROVIDER``:
 
 - ``gemini`` (default): Google's Gemini free tier; needs ``GOOGLE_API_KEY``
   or ``GEMINI_API_KEY``.
-- ``none``: never call an LLM; forecasts use the rule-based fallback.
+- ``none``: never call an LLM; outlooks use the rule-based fallback.
 
 Each provider implements the small `LLMProvider` interface, so another free
 provider can be added without touching the prompt or fallback code.
 """
 from __future__ import annotations
 import json
+import logging
 import os
-import sys
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Protocol
 
+from weekly_close import run_summary
 from weekly_close.llm import cache as answer_cache
 from weekly_close.paths import LLM_ERROR_LOG
 
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+
+
+log = logging.getLogger(__name__)
+
+
+def api_key() -> str | None:
+    """The Gemini key (``GOOGLE_API_KEY``, else ``GEMINI_API_KEY``), read at call time."""
+    return (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip() or None
 
 DEFAULT_PROVIDER = "gemini"
 PROVIDERS = ("gemini", "none")
@@ -94,10 +102,10 @@ def provider_name() -> str:
     """The configured provider (``LLM_PROVIDER``); an unknown value counts as "none"."""
     name = (os.getenv("LLM_PROVIDER") or DEFAULT_PROVIDER).strip().lower()
     if name not in PROVIDERS:
-        print(
-            f"Warning: unknown LLM_PROVIDER {name!r}; expected one of {', '.join(PROVIDERS)}. "
-            "Using the rule-based fallback.",
-            file=sys.stderr,
+        log.warning(
+            "unknown LLM_PROVIDER %r; expected one of %s. Using the rule-based fallback.",
+            name,
+            ", ".join(PROVIDERS),
         )
         return "none"
     return name
@@ -105,7 +113,7 @@ def provider_name() -> str:
 
 def get_provider() -> LLMProvider | None:
     """The provider to call, or None when no LLM is configured or wanted."""
-    if provider_name() == "gemini" and GOOGLE_API_KEY:
+    if provider_name() == "gemini" and api_key():
         return GeminiProvider()
     return None
 
@@ -134,19 +142,19 @@ def _complete(
     )
 
 
-# The forecast is always these four plain-text fields, in this order.
-FORECAST_KEYS = ("Summary", "Strengths", "Risks", "Outlook")
+# The outlook is always these four plain-text fields, in this order.
+OUTLOOK_KEYS = ("Summary", "Strengths", "Risks", "Outlook")
 
 # JSON Schema sent with the request, so the model can only answer with the
 # four fields as strings. No more hunting for "Risks:" in free text.
-FORECAST_SCHEMA: dict[str, Any] = {
+OUTLOOK_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "properties": {key: {"type": "string"} for key in FORECAST_KEYS},
-    "required": list(FORECAST_KEYS),
-    "propertyOrdering": list(FORECAST_KEYS),
+    "properties": {key: {"type": "string"} for key in OUTLOOK_KEYS},
+    "required": list(OUTLOOK_KEYS),
+    "propertyOrdering": list(OUTLOOK_KEYS),
 }
 
-FORECAST_SYSTEM_PROMPT = (
+OUTLOOK_SYSTEM_PROMPT = (
     "You are a careful equity research assistant writing the outlook section of a weekly "
     "market briefing for a private investor. Write in English, in plain sentences. Use only "
     "the facts you are given; if something is missing, say it is unavailable rather than "
@@ -155,24 +163,24 @@ FORECAST_SYSTEM_PROMPT = (
 )
 
 
-def parse_forecast(text: str) -> dict[str, str] | None:
-    """The four forecast fields from a JSON answer, or None if it doesn't match."""
+def parse_outlook(text: str) -> dict[str, str] | None:
+    """The four outlook fields from a JSON answer, or None if it doesn't match."""
     try:
         data = json.loads(text)
     except (TypeError, ValueError):
         return None
     if not isinstance(data, dict):
         return None
-    forecast = {}
-    for key in FORECAST_KEYS:
+    outlook = {}
+    for key in OUTLOOK_KEYS:
         value = data.get(key)
         if not isinstance(value, str):
             return None
-        forecast[key] = value.strip()
-    return forecast
+        outlook[key] = value.strip()
+    return outlook
 
 
-def generate_ai_forecast(
+def generate_ai_outlook(
     ticker: str,
     metrics: dict[str, Any],
     performance: dict[str, Any],
@@ -181,14 +189,15 @@ def generate_ai_forecast(
     prior_texts: list[str] | None = None,
     cache_path: Path | None = None,
 ) -> dict[str, str]:
-    """The forecast's four fields (`FORECAST_KEYS`), each a plain-text string.
+    """The outlook's four fields (`OUTLOOK_KEYS`), each a plain-text string.
 
     With ``cache_path``, an answer to the exact same prompt from the last 24
     hours is reused instead of calling the model. When the model is busy or
-    its answer doesn't match the schema, a rule-based forecast is returned.
+    its answer doesn't match the schema, a rule-based outlook is returned.
     """
     # Without an LLM, first respect an explicit developer mock (LLM_MOCK=1).
     if not is_llm_enabled() and os.getenv("LLM_MOCK") == "1":
+        run_summary.outlook("mock")
         return {
             "Summary": f"{ticker} recent momentum mixed; limited new high-signal news.",
             "Strengths": "Solid balance sheet and resilient margins.",
@@ -196,7 +205,7 @@ def generate_ai_forecast(
             "Outlook": "Neutral-to-moderate upside if market conditions stabilize.",
         }
 
-    # No API key and no explicit mock: generate a deterministic, rule-based forecast
+    # No API key and no explicit mock: generate a deterministic, rule-based outlook
     # so reports remain useful even without external LLM access.
     if not is_llm_enabled():
         reason = (
@@ -204,46 +213,53 @@ def generate_ai_forecast(
             if provider_name() == "none"
             else "until an LLM key is configured"
         )
-        return _fallback_forecast(ticker, metrics, performance, reason=reason)
+        run_summary.outlook("rule-based")
+        return _fallback_outlook(ticker, metrics, performance, reason=reason)
 
-    prompt = _build_forecast_prompt(ticker, metrics, performance, news, ownership, prior_texts=prior_texts)
+    prompt = _build_outlook_prompt(ticker, metrics, performance, news, ownership, prior_texts=prior_texts)
 
     if cache_path is not None:
-        cached = parse_forecast(answer_cache.get_cached(prompt, cache_path) or "")
+        cached = parse_outlook(answer_cache.get_cached(prompt, cache_path) or "")
         if cached is not None:
+            run_summary.outlook("cached")
             return cached
 
     try:
         answer = _complete(
             prompt,
-            system_prompt=FORECAST_SYSTEM_PROMPT,
+            system_prompt=OUTLOOK_SYSTEM_PROMPT,
             # Room for all four fields; 1200 tokens is plenty for a few sentences each.
             max_tokens=1200,
             temperature=0.7,
-            response_schema=FORECAST_SCHEMA,
+            response_schema=OUTLOOK_SCHEMA,
         )
     except LLMUnavailableError as e:
         # If the model is temporarily unavailable (503 / high demand), fall back
-        # to a deterministic local forecast so reports remain useful.
+        # to a deterministic local outlook so reports remain useful.
         msg = str(e).lower()
         if any(marker in msg for marker in _TRANSIENT_ERROR_MARKERS):
             _log_llm_error(e)
-            return _fallback_forecast(
+            log.warning("%s: Gemini unavailable, using the rule-based outlook: %s", ticker, str(e)[:200])
+            run_summary.outlook("fallback (busy)")
+            return _fallback_outlook(
                 ticker, metrics, performance, reason="until the LLM service is available"
             )
         raise
 
-    forecast = parse_forecast(answer)
-    if forecast is None:
+    outlook = parse_outlook(answer)
+    if outlook is None:
         # Should not happen with the schema, but a truncated answer can still
         # break the JSON. Never cache it; the next run asks again.
-        _log_llm_error(ValueError(f"Forecast answer did not match the schema: {answer[:2000]}"))
-        return _fallback_forecast(
+        _log_llm_error(ValueError(f"Outlook answer did not match the schema: {answer[:2000]}"))
+        log.warning("%s: the AI answer did not match the schema; using the rule-based outlook", ticker)
+        run_summary.outlook("fallback (unreadable)")
+        return _fallback_outlook(
             ticker, metrics, performance, reason="because the AI answer could not be read"
         )
     if cache_path is not None:
-        answer_cache.store(prompt, json.dumps(forecast, ensure_ascii=False), cache_path)
-    return forecast
+        answer_cache.store(prompt, json.dumps(outlook, ensure_ascii=False), cache_path)
+    run_summary.outlook("model")
+    return outlook
 
 
 _TRANSIENT_ERROR_MARKERS = (
@@ -255,7 +271,7 @@ _TRANSIENT_ERROR_MARKERS = (
     "connection error",
 )
 
-# Full forecasts can take a while on the free tier when it is busy.
+# Full outlooks can take a while on the free tier when it is busy.
 _REQUEST_TIMEOUT_SECONDS = 60
 
 # Performance values from summarize_performance are fractions (0.02 == 2%).
@@ -263,14 +279,14 @@ _MOMENTUM_THRESHOLD = 0.02
 _LARGE_CAP_THRESHOLD = 10_000_000_000
 
 
-def _fallback_forecast(
+def _fallback_outlook(
     ticker: str,
     metrics: dict[str, Any],
     performance: dict[str, Any],
     *,
     reason: str,
 ) -> dict[str, str]:
-    """Rule-based forecast with the same four fields the LLM returns."""
+    """Rule-based outlook with the same four fields the LLM returns."""
     try:
         today = float(performance.get("today") or 0)
         one_week = float(performance.get("one_week") or 0)
@@ -304,7 +320,7 @@ def _fallback_forecast(
         risks.append("Limited data or headwinds may affect near-term performance.")
 
     return {
-        "Summary": f"Automated fallback forecast for {ticker}: {direction} momentum detected.",
+        "Summary": f"Automated fallback outlook for {ticker}: {direction} momentum detected.",
         "Strengths": " ".join(strengths),
         "Risks": " ".join(risks),
         "Outlook": f"This is an automated, non-LLM summary intended as a placeholder {reason}.",
@@ -372,7 +388,8 @@ def _call_gemini(
     temperature: float,
     response_schema: dict[str, Any] | None = None,
 ) -> str:
-    if not GOOGLE_API_KEY:
+    key = api_key()
+    if not key:
         raise LLMUnavailableError("Google AI Studio API key not configured")
 
     payload = _gemini_payload(
@@ -389,7 +406,7 @@ def _call_gemini(
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "x-goog-api-key": GOOGLE_API_KEY},
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
         method="POST",
     )
 
@@ -418,7 +435,7 @@ def _call_gemini(
     except (KeyError, IndexError, TypeError):
         raise LLMUnavailableError("No response received from Google AI Studio") from None
 
-def _build_forecast_prompt(
+def _build_outlook_prompt(
     ticker: str,
     metrics: dict[str, Any],
     performance: dict[str, Any],

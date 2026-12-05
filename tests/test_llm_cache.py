@@ -6,11 +6,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from weekly_close.llm import cache
-from weekly_close.llm.client import FORECAST_KEYS, generate_ai_forecast
+from weekly_close.llm.client import OUTLOOK_KEYS, generate_ai_outlook
 
-VALID_ANSWER = json.dumps({key: key for key in FORECAST_KEYS})
+VALID_ANSWER = json.dumps({key: key for key in OUTLOOK_KEYS})
 
-FORECAST_ARGS = ("ABC.ST", {"pe_ratio": 10.0}, {"one_week": 0.01}, [], {})
+OUTLOOK_ARGS = ("ABC.ST", {"pe_ratio": 10.0}, {"one_week": 0.01}, [], {})
 
 
 class CacheTests(unittest.TestCase):
@@ -43,30 +43,29 @@ class CacheTests(unittest.TestCase):
             self.assertFalse(self.path.exists())
 
 
-class ForecastCacheTests(unittest.TestCase):
+class OutlookCacheTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "llm_cache.json"
-        for target, value in (
-            ("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),
-            ("weekly_close.llm.client.LLM_ERROR_LOG", Path(self.tmp.name) / "err.txt"),
+        for patcher in (
+            patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": "", "LLM_PROVIDER": ""}),
+            patch("weekly_close.llm.client.LLM_ERROR_LOG", Path(self.tmp.name) / "err.txt"),
         ):
-            patcher = patch(target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
 
     def test_second_identical_request_uses_the_cache(self):
         with patch("weekly_close.llm.client._call_gemini", return_value=VALID_ANSWER) as call:
-            first = generate_ai_forecast(*FORECAST_ARGS, cache_path=self.path)
-            second = generate_ai_forecast(*FORECAST_ARGS, cache_path=self.path)
+            first = generate_ai_outlook(*OUTLOOK_ARGS, cache_path=self.path)
+            second = generate_ai_outlook(*OUTLOOK_ARGS, cache_path=self.path)
         self.assertEqual(first, second)
         self.assertEqual(call.call_count, 1)
 
     def test_without_a_cache_path_nothing_is_stored(self):
         with patch("weekly_close.llm.client._call_gemini", return_value=VALID_ANSWER) as call:
-            generate_ai_forecast(*FORECAST_ARGS)
-            generate_ai_forecast(*FORECAST_ARGS)
+            generate_ai_outlook(*OUTLOOK_ARGS)
+            generate_ai_outlook(*OUTLOOK_ARGS)
         self.assertEqual(call.call_count, 2)
         self.assertFalse(self.path.exists())
 
@@ -74,7 +73,7 @@ class ForecastCacheTests(unittest.TestCase):
         from weekly_close.llm.client import LLMUnavailableError
 
         with patch("weekly_close.llm.client._call_gemini", side_effect=LLMUnavailableError("503 overloaded")):
-            generate_ai_forecast(*FORECAST_ARGS, cache_path=self.path)
+            generate_ai_outlook(*OUTLOOK_ARGS, cache_path=self.path)
         self.assertFalse(self.path.exists())
 
 
