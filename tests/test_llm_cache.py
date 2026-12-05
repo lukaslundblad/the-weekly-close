@@ -6,7 +6,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from weekly_close.llm import cache
-from weekly_close.llm.client import generate_ai_forecast
+from weekly_close.llm.client import FORECAST_KEYS, generate_ai_forecast
+
+VALID_ANSWER = json.dumps({key: key for key in FORECAST_KEYS})
 
 FORECAST_ARGS = ("ABC.ST", {"pe_ratio": 10.0}, {"one_week": 0.01}, [], {})
 
@@ -55,14 +57,14 @@ class ForecastCacheTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def test_second_identical_request_uses_the_cache(self):
-        with patch("weekly_close.llm.client._call_gemini", return_value='{"Summary": "s"}') as call:
+        with patch("weekly_close.llm.client._call_gemini", return_value=VALID_ANSWER) as call:
             first = generate_ai_forecast(*FORECAST_ARGS, cache_path=self.path)
             second = generate_ai_forecast(*FORECAST_ARGS, cache_path=self.path)
         self.assertEqual(first, second)
         self.assertEqual(call.call_count, 1)
 
     def test_without_a_cache_path_nothing_is_stored(self):
-        with patch("weekly_close.llm.client._call_gemini", return_value='{"Summary": "s"}') as call:
+        with patch("weekly_close.llm.client._call_gemini", return_value=VALID_ANSWER) as call:
             generate_ai_forecast(*FORECAST_ARGS)
             generate_ai_forecast(*FORECAST_ARGS)
         self.assertEqual(call.call_count, 2)

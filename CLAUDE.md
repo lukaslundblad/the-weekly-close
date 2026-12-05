@@ -36,7 +36,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
-| `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, one retry when busy), structured JSON forecast, fallbacks |
+| `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, `v1beta`, one retry when busy), forecast as structured JSON (`FORECAST_SCHEMA`, `generate_ai_forecast` returns a dict), rule-based fallback |
 | `report/builder.py` | Builds the Markdown report and matplotlib charts |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
