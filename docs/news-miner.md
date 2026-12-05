@@ -15,7 +15,7 @@ for item in items:
 
 `fetch_company_press_releases(company_name, ticker=None, max_items=10, timeout=8, fetch_content=True)` searches Cision for the company name, keeps only the company's own releases (see *Issuer filter* below), removes duplicates, sorts newest first, classifies each item and, with `fetch_content`, extracts its text. Search by **company name**: ticker symbols such as `BRAV.ST` never match, so the ticker is only a last-resort search term. `company_search_name` turns a yfinance name into a search term by dropping "(publ)" and share-class suffixes. The function returns an empty list when nothing is found or every request fails; it does not raise.
 
-The report calls it with `fetch_content=False` unless the AI forecast is on, since extracting text costs one or more requests per release.
+The report calls it with `fetch_content=False` unless the AI outlook is on, since extracting text costs one or more requests per release.
 
 ## Item fields
 

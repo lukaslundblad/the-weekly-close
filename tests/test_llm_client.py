@@ -7,20 +7,20 @@ from pathlib import Path
 from unittest.mock import patch
 
 from weekly_close.llm.client import (
-    FORECAST_KEYS,
-    FORECAST_SCHEMA,
+    OUTLOOK_KEYS,
+    OUTLOOK_SCHEMA,
     LLMUnavailableError,
     _call_gemini,
     answer_question,
-    generate_ai_forecast,
+    generate_ai_outlook,
     get_provider,
     is_llm_enabled,
-    parse_forecast,
+    parse_outlook,
 )
 
-VALID_ANSWER = json.dumps({key: f"{key} text." for key in FORECAST_KEYS})
+VALID_ANSWER = json.dumps({key: f"{key} text." for key in OUTLOOK_KEYS})
 
-FORECAST_ARGS = (
+OUTLOOK_ARGS = (
     "AAPL",
     {"P/E": 20},
     {"today": "1%", "one_week": "2%", "six_months": "10%"},
@@ -40,16 +40,15 @@ class LLMClientTests(unittest.TestCase):
         self.sleep_mock = sleep.start()
         self.addCleanup(sleep.stop)
 
-    def test_generate_ai_forecast_uses_gemini_backend(self) -> None:
-        # GOOGLE_API_KEY is read at import time, so patch the module constant.
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"):
+    def test_generate_ai_outlook_uses_gemini_backend(self) -> None:
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}):
             with patch("weekly_close.llm.client._call_gemini", return_value=VALID_ANSWER) as mock_call:
-                result = generate_ai_forecast(*FORECAST_ARGS)
+                result = generate_ai_outlook(*OUTLOOK_ARGS)
 
         self.assertEqual(result["Summary"], "Summary text.")
         mock_call.assert_called_once()
         # The schema and a real system instruction are sent with the request.
-        self.assertEqual(mock_call.call_args.kwargs["response_schema"], FORECAST_SCHEMA)
+        self.assertEqual(mock_call.call_args.kwargs["response_schema"], OUTLOOK_SCHEMA)
         self.assertIn("never buy, sell or hold", mock_call.call_args.kwargs["system_prompt"])
 
     def test_answer_that_does_not_match_the_schema_falls_back(self) -> None:
@@ -57,18 +56,18 @@ class LLMClientTests(unittest.TestCase):
             log_path = Path(tmp) / "llm_last_error.txt"
             cache_path = Path(tmp) / "llm_cache.json"
             with patch("weekly_close.llm.client.LLM_ERROR_LOG", log_path), \
-                    patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"), \
+                    patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}), \
                     patch("weekly_close.llm.client._call_gemini", return_value='{"Summary": "cut off'):
-                result = generate_ai_forecast(*FORECAST_ARGS, cache_path=cache_path)
+                result = generate_ai_outlook(*OUTLOOK_ARGS, cache_path=cache_path)
 
             self.assertIn("could not be read", result["Outlook"])
             self.assertTrue(log_path.exists())
             self.assertFalse(cache_path.exists())
 
-    def test_generate_ai_forecast_without_key_returns_fallback_json(self) -> None:
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", None), patch.dict(os.environ, {"LLM_MOCK": ""}):
+    def test_generate_ai_outlook_without_key_returns_fallback_json(self) -> None:
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "", "GEMINI_API_KEY": ""}), patch.dict(os.environ, {"LLM_MOCK": ""}):
             with patch("weekly_close.llm.client._call_gemini") as mock_call:
-                result = generate_ai_forecast(
+                result = generate_ai_outlook(
                     "VOLV-B.ST",
                     {"market_cap": 5e11},
                     {"today": 0.01, "one_week": 0.03, "six_months": 0.10},
@@ -82,38 +81,38 @@ class LLMClientTests(unittest.TestCase):
         self.assertIn("positive", data["Summary"])
         self.assertIn("Large market cap", data["Strengths"])
 
-    def test_generate_ai_forecast_falls_back_on_503(self) -> None:
+    def test_generate_ai_outlook_falls_back_on_503(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             log_path = Path(tmp) / "output" / "llm_last_error.txt"
             with patch("weekly_close.llm.client.LLM_ERROR_LOG", log_path), \
-                    patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"):
+                    patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}):
                 with patch(
                     "weekly_close.llm.client._call_gemini",
                     side_effect=LLMUnavailableError("HTTP 503: model overloaded, high demand"),
                 ) as mock_call:
-                    result = generate_ai_forecast(*FORECAST_ARGS)
+                    result = generate_ai_outlook(*OUTLOOK_ARGS)
 
-            self.assertIn("Automated fallback forecast", result["Summary"])
+            self.assertIn("Automated fallback outlook", result["Summary"])
             self.assertTrue(log_path.exists())
             # Tried once, retried once, then fell back.
             self.assertEqual(mock_call.call_count, 2)
 
-    def test_generate_ai_forecast_falls_back_when_gemini_times_out(self) -> None:
+    def test_generate_ai_outlook_falls_back_when_gemini_times_out(self) -> None:
         # Regression: a read timeout used to escape as TimeoutError and crash the whole report.
         with tempfile.TemporaryDirectory() as tmp:
             log_path = Path(tmp) / "llm_last_error.txt"
             with patch("weekly_close.llm.client.LLM_ERROR_LOG", log_path), \
-                    patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"):
+                    patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}):
                 with patch(
                     "weekly_close.llm.client.urllib.request.urlopen",
                     side_effect=TimeoutError("The read operation timed out"),
                 ):
-                    result = generate_ai_forecast(*FORECAST_ARGS)
+                    result = generate_ai_outlook(*OUTLOOK_ARGS)
 
-        self.assertIn("Automated fallback forecast", result["Summary"])
+        self.assertIn("Automated fallback outlook", result["Summary"])
 
     def test_call_gemini_wraps_connection_errors(self) -> None:
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"):
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}):
             with patch(
                 "weekly_close.llm.client.urllib.request.urlopen",
                 side_effect=ConnectionResetError("connection reset by peer"),
@@ -121,14 +120,14 @@ class LLMClientTests(unittest.TestCase):
                 with self.assertRaises(LLMUnavailableError):
                     _call_gemini("prompt", system_prompt="sys", max_tokens=10, temperature=0.0)
 
-    def test_generate_ai_forecast_reraises_non_transient_errors(self) -> None:
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"):
+    def test_generate_ai_outlook_reraises_non_transient_errors(self) -> None:
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}):
             with patch(
                 "weekly_close.llm.client._call_gemini",
                 side_effect=LLMUnavailableError("HTTP 400: API key not valid"),
             ):
                 with self.assertRaises(LLMUnavailableError):
-                    generate_ai_forecast(*FORECAST_ARGS)
+                    generate_ai_outlook(*OUTLOOK_ARGS)
 
 
 class ProviderSettingTests(unittest.TestCase):
@@ -138,19 +137,19 @@ class ProviderSettingTests(unittest.TestCase):
         self.addCleanup(sleep.stop)
 
     def test_busy_gemini_is_retried_once(self) -> None:
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": "gemini"}):
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}),                 patch.dict(os.environ, {"LLM_PROVIDER": "gemini"}):
             with patch(
                 "weekly_close.llm.client._call_gemini",
                 side_effect=[LLMUnavailableError("HTTP 503 UNAVAILABLE"), VALID_ANSWER],
             ) as mock_call:
-                result = generate_ai_forecast(*FORECAST_ARGS)
+                result = generate_ai_outlook(*OUTLOOK_ARGS)
 
         self.assertEqual(result["Risks"], "Risks text.")
         self.assertEqual(mock_call.call_count, 2)
         self.sleep_mock.assert_called_once()
 
     def test_other_errors_are_not_retried(self) -> None:
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": ""}):
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}),                 patch.dict(os.environ, {"LLM_PROVIDER": ""}):
             with patch(
                 "weekly_close.llm.client._call_gemini",
                 side_effect=LLMUnavailableError("HTTP 400: API key not valid"),
@@ -161,10 +160,10 @@ class ProviderSettingTests(unittest.TestCase):
         self.sleep_mock.assert_not_called()
 
     def test_provider_none_never_calls_gemini(self) -> None:
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": "none", "LLM_MOCK": ""}):
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}),                 patch.dict(os.environ, {"LLM_PROVIDER": "none", "LLM_MOCK": ""}):
             with patch("weekly_close.llm.client._call_gemini") as mock_call:
                 self.assertFalse(is_llm_enabled())
-                result = generate_ai_forecast(*FORECAST_ARGS)
+                result = generate_ai_outlook(*OUTLOOK_ARGS)
                 with self.assertRaises(LLMUnavailableError):
                     answer_question("Why?", "context")
 
@@ -172,16 +171,13 @@ class ProviderSettingTests(unittest.TestCase):
         self.assertIn("LLM_PROVIDER=none", result["Outlook"])
 
     def test_unknown_provider_warns_and_uses_fallback(self) -> None:
-        import io
-        from contextlib import redirect_stderr
-
-        stderr = io.StringIO()
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": "gemnii"}), redirect_stderr(stderr):
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": "", "LLM_PROVIDER": "gemnii"}), \
+                self.assertLogs("weekly_close.llm.client", level="WARNING") as logs:
             self.assertIsNone(get_provider())
-        self.assertIn("unknown LLM_PROVIDER 'gemnii'", stderr.getvalue())
+        self.assertIn("unknown LLM_PROVIDER 'gemnii'", logs.output[0])
 
     def test_provider_name_is_case_insensitive(self) -> None:
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "test-key"),                 patch.dict(os.environ, {"LLM_PROVIDER": " Gemini "}):
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}),                 patch.dict(os.environ, {"LLM_PROVIDER": " Gemini "}):
             self.assertEqual(get_provider().name, "gemini")
 
     def test_api_key_is_sent_in_a_header_not_the_url(self) -> None:
@@ -189,7 +185,7 @@ class ProviderSettingTests(unittest.TestCase):
         response.__enter__.return_value.read.return_value = json.dumps(
             {"candidates": [{"content": {"parts": [{"text": "hi"}]}}]}
         ).encode("utf-8")
-        with patch("weekly_close.llm.client.GOOGLE_API_KEY", "secret-key"):
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "secret-key", "GEMINI_API_KEY": ""}):
             with patch("weekly_close.llm.client.urllib.request.urlopen", return_value=response) as urlopen:
                 self.assertEqual(_call_gemini("p", system_prompt="s", max_tokens=5, temperature=0.0), "hi")
 
@@ -203,12 +199,12 @@ class GeminiRequestTests(unittest.TestCase):
         from weekly_close.llm.client import GEMINI_URL, _gemini_payload
 
         payload = _gemini_payload(
-            "task", system_prompt="be careful", max_tokens=10, temperature=0.1, response_schema=FORECAST_SCHEMA
+            "task", system_prompt="be careful", max_tokens=10, temperature=0.1, response_schema=OUTLOOK_SCHEMA
         )
         self.assertEqual(payload["systemInstruction"], {"parts": [{"text": "be careful"}]})
         self.assertEqual(payload["contents"][0]["parts"][0]["text"], "task")
         self.assertEqual(payload["generationConfig"]["responseMimeType"], "application/json")
-        self.assertEqual(payload["generationConfig"]["responseJsonSchema"], FORECAST_SCHEMA)
+        self.assertEqual(payload["generationConfig"]["responseJsonSchema"], OUTLOOK_SCHEMA)
         self.assertIn("/v1beta/", GEMINI_URL)
 
     def test_plain_request_has_no_schema(self) -> None:
@@ -218,28 +214,28 @@ class GeminiRequestTests(unittest.TestCase):
         self.assertNotIn("responseJsonSchema", payload["generationConfig"])
 
 
-class ParseForecastTests(unittest.TestCase):
+class ParseOutlookTests(unittest.TestCase):
     def test_parses_the_four_fields(self) -> None:
-        self.assertEqual(parse_forecast(VALID_ANSWER)["Outlook"], "Outlook text.")
+        self.assertEqual(parse_outlook(VALID_ANSWER)["Outlook"], "Outlook text.")
 
     def test_missing_field_is_rejected(self) -> None:
-        self.assertIsNone(parse_forecast('{"Summary": "ok"}'))
+        self.assertIsNone(parse_outlook('{"Summary": "ok"}'))
 
     def test_non_string_field_is_rejected(self) -> None:
-        answer = json.dumps({key: ["a", "b"] for key in FORECAST_KEYS})
-        self.assertIsNone(parse_forecast(answer))
+        answer = json.dumps({key: ["a", "b"] for key in OUTLOOK_KEYS})
+        self.assertIsNone(parse_outlook(answer))
 
     def test_prose_is_rejected(self) -> None:
-        self.assertIsNone(parse_forecast("Summary: things look fine."))
+        self.assertIsNone(parse_outlook("Summary: things look fine."))
 
 
 if __name__ == "__main__":
     unittest.main()
 
 
-class ForecastPromptUnitTests(unittest.TestCase):
+class OutlookPromptUnitTests(unittest.TestCase):
     def build(self, **overrides):
-        from weekly_close.llm.client import _build_forecast_prompt
+        from weekly_close.llm.client import _build_outlook_prompt
 
         args = {
             "ticker": "SWEC-B.ST",
@@ -256,7 +252,7 @@ class ForecastPromptUnitTests(unittest.TestCase):
             "ownership": {"institutional_percent": 0.73753, "insider_percent": None, "major_holders": "N/A"},
         }
         args.update(overrides)
-        return _build_forecast_prompt(**args)
+        return _build_outlook_prompt(**args)
 
     def test_fractions_are_stated_as_percentages(self) -> None:
         prompt = self.build()

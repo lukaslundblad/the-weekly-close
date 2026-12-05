@@ -25,6 +25,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- The AI section is called **AI outlook** everywhere (it was "AI forecast"): the report heading, the menu, and the command flag `--outlook` / `--no-outlook` (`--no-forecast` still works). The report run is `generate_weekly_report`.
+- The 52-week range shows the currency on both ends ("8.00 SEK – 16.00 SEK").
+- Warnings use Python's `logging` and go to stderr, and every report run ends with a one-line summary: how many stocks worked or failed, which had no price data, which overview sections failed, and where each AI outlook came from (model, cache or rule-based fallback).
+- The Gemini key is read when it is needed instead of when the program starts.
 - The AI forecast is requested as structured JSON: Gemini gets a JSON schema with the four fields (Summary, Strengths, Risks, Outlook) and a real system instruction, on the `v1beta` endpoint. The free-text fallback that searched the answer for a "Risks:" paragraph is gone; an answer that still doesn't match the schema is logged and replaced by the rule-based forecast, and is never cached.
 - Faster reports: each stock's Yahoo company data (`.info`) is fetched once per run instead of up to four times, and up to four stocks are fetched at the same time. Sections still appear in watchlist order, and one failing stock still affects only its own section.
 - Reports are faster when Yahoo's news feed is down or empty: one request per stock instead of two, and none for the rest of the run once Yahoo reports the service as down (6 stocks: 12.3 s to 7.9 s).
@@ -40,6 +44,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Removed
 
+- `format_percentage`, an unused helper that guessed whether a number was a fraction or a percent (0.5% would have printed as 50%).
 - The unused plain-text `build_stock_section`, which also downloaded 5 years of price history it never used.
 
 ### Fixed

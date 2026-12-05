@@ -12,7 +12,7 @@ The Weekly Close collects price data, key metrics, news, ownership information a
 - **Market overview**: OMXS30 and S&P 500 over today / 1 week / 6 months.
 - **Per-stock section**: performance, key metrics, recent news, analyst notes, ownership, insider activity and price charts (via [yfinance](https://github.com/ranaroussi/yfinance) and matplotlib).
 - **Press release mining** (`news/cision.py`): searches Cision RSS for a company's own releases, classifies financial reports (interim reports, year-end reports, earnings, in English and Swedish), and extracts the full text from the release page, or from the PDF when `pdfminer.six` is installed.
-- **AI forecast** (optional): the model receives the metrics, news and press-release text and returns a structured JSON forecast (Summary, Strengths, Risks, Outlook) that is rendered into the report. If the model is unavailable (no API key, or a 503 / high-demand error), a deterministic rule-based summary is used instead so the report still completes.
+- **AI outlook** (optional): the model receives the metrics, news and press-release text and returns a structured JSON outlook (Summary, Strengths, Risks, Outlook) that is rendered into the report. If the model is unavailable (no API key, or a 503 / high-demand error), a deterministic rule-based summary is used instead so the report still completes.
 - **Q&A**: ask a question and the model answers from the generated report.
 
 ## Getting started
@@ -33,7 +33,7 @@ The same actions work as one-off commands, for scripts and scheduled runs:
 ```powershell
 uv run weekly-close add VOLV-B.ST --name Volvo
 uv run weekly-close list
-uv run weekly-close report --no-forecast            # prints the report's path
+uv run weekly-close report --no-outlook             # prints the report's path
 uv run weekly-close report --tickers SWEC-B.ST      # report on other tickers than the watchlist
 ```
 
@@ -51,7 +51,7 @@ Set a Google AI Studio (Gemini) API key in your environment:
 $env:GOOGLE_API_KEY = "<your key>"
 ```
 
-Without a key, reports still generate and the AI section uses the rule-based fallback. When Gemini is busy, the request is retried once before falling back. Set `LLM_PROVIDER=none` to turn the LLM off even when a key is set, and `LLM_MOCK=1` to use a fixed sample forecast during development.
+Without a key, reports still generate and the AI section uses the rule-based fallback. When Gemini is busy, the request is retried once before falling back. Set `LLM_PROVIDER=none` to turn the LLM off even when a key is set, and `LLM_MOCK=1` to use a fixed sample outlook during development.
 
 ### HTML version of the report
 
@@ -89,18 +89,22 @@ All code lives in the `weekly_close` package under `src/`:
 |------|---------|
 | `cli.py` | Interactive menu (`weekly-close` command) |
 | `market_data.py` | Price history, metrics and performance (yfinance) |
+| `yahoo.py` | One yfinance ticker and company-data download per stock per run |
 | `company_data.py` | Company profile, ownership, insider, analyst and earnings data (yfinance) |
 | `news/cision.py` | Cision RSS press release discovery, classification and text extraction |
 | `news/nasdaq_stockholm.py` | Nasdaq Stockholm announcements (work in progress) |
-| `llm/client.py` | Prompt building, Gemini calls, structured forecast and fallback |
+| `llm/client.py` | Prompt building, Gemini calls, structured AI outlook and rule-based fallback |
 | `report/builder.py` | Builds the Markdown report and charts |
-| `storage.py` | SQLite storage for the watchlist and saved reports |
+| `world.py` | World markets table (indices, currencies, commodities, rates) |
+| `watchlist.py` | The watchlist file and search by company name |
+| `run_summary.py` | One-line summary of each run in the log: what worked, what failed |
+| `storage.py` | SQLite storage for saved reports |
 | `seen_news.py` | Remembers which news earlier reports showed, so new items are marked |
 | `email_delivery.py` | Emails a report over SMTP (Gmail by default) |
 | `report/html.py` | HTML page for a report, laid out for desktop reading |
 | `paths.py` | Where the database and generated output live |
 
-Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md), [metrics glossary](docs/metrics-glossary.md)).
+Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md), [metrics glossary](docs/metrics-glossary.md)).
 
 ## Technologies & Tools
 
@@ -112,7 +116,7 @@ The tools used to build the project are listed separately from the technologies 
 - **yfinance** for prices, key metrics, company data, ownership and news.
 - **matplotlib** for the price charts in the report.
 - **SQLite** (standard library) for the watchlist and saved reports.
-- **Google Gemini API** (free tier) for the AI forecast and Q&A, called directly over HTTP.
+- **Google Gemini API** (free tier) for the AI outlook and Q&A, called directly over HTTP.
 - **Cision RSS** for company press releases, with **pdfminer.six** (optional) for PDF text extraction.
 - **unittest** for the test suite.
 
@@ -131,7 +135,6 @@ The tools used to build the project are listed separately from the technologies 
 
 - Today the application runs locally from the command line.
 - Planned: a scheduled **GitHub Actions** run every Sunday morning that publishes the report to **GitHub Pages** and sends it by email (Gmail SMTP), all on free tiers (see the [roadmap](docs/roadmap.md)).
-Outside the package: `tests/` (unit tests), `scripts/` (seed the watchlist; `smoke_*` scripts make live network calls), `docs/` ([architecture](docs/architecture.md), [roadmap](docs/roadmap.md), [decisions](docs/decisions.md), [news miner](docs/news-miner.md)).
 
 ## Tests
 

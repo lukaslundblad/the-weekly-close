@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sqlite3
 import sys
 from datetime import datetime
@@ -12,7 +13,7 @@ from weekly_close.paths import DB_PATH, OUTPUT_DIR
 from weekly_close.report.builder import (
     LEGACY_REPORT_FILE_PREFIX,
     REPORT_FILE_PREFIX,
-    generate_daily_report,
+    generate_weekly_report,
 )
 from weekly_close.storage import initialize_database
 from weekly_close.watchlist import add_to_watchlist, load_watchlist, remove_from_watchlist, search_stocks
@@ -94,11 +95,11 @@ def interactive_generate_report(connection: sqlite3.Connection) -> None:
         print("Watchlist is empty. Add a ticker first.")
         return
 
-    include_forecast_input = input("Include AI forecast section? (y/N): ").strip().lower()
-    include_forecast = include_forecast_input == "y"
+    include_outlook_input = input("Include AI outlook section? (y/N): ").strip().lower()
+    include_outlook = include_outlook_input == "y"
 
     print("Generating report... this may take a moment.")
-    report_path = generate_daily_report(connection, tickers, include_forecast=include_forecast)
+    report_path = generate_weekly_report(connection, tickers, include_outlook=include_outlook)
     print(f"\nReport written to: {report_path}")
     print("Open the markdown file for the full formatted report.")
 
@@ -129,9 +130,9 @@ def interactive_ask_question(connection: sqlite3.Connection) -> None:
             report_path = None
 
     if report_path is None:
-        include_forecast = input("Include the AI forecast in the new report? (y/N): ").strip().lower() == "y"
+        include_outlook = input("Include the AI outlook in the new report? (y/N): ").strip().lower() == "y"
         print("Building report context... this may take a moment.")
-        report_path = generate_daily_report(connection, tickers, include_forecast=include_forecast)
+        report_path = generate_weekly_report(connection, tickers, include_outlook=include_outlook)
 
     try:
         report_text = Path(report_path).read_text(encoding="utf-8")
@@ -183,10 +184,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     report = commands.add_parser("report", help="generate a report and print its path")
     report.add_argument(
+        "--outlook",
+        # --forecast / --no-forecast still work, for scripts written before the rename.
         "--forecast",
+        dest="outlook",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="include the AI forecast section (rule-based when no LLM is configured)",
+        help="include the AI outlook section (rule-based when no LLM is configured)",
     )
     report.add_argument(
         "--tickers",
@@ -218,7 +222,7 @@ def run_command(args: argparse.Namespace, connection: sqlite3.Connection) -> int
             return 1
         print(f"Generating report for {len(tickers)} stock(s)...", file=sys.stderr)
         # Only the report path goes to stdout, so scripts can capture it.
-        print(generate_daily_report(connection, tickers, include_forecast=args.forecast))
+        print(generate_weekly_report(connection, tickers, include_outlook=args.outlook))
         return 0
     if args.command == "list":
         for entry in load_watchlist(connection=connection):
@@ -237,9 +241,20 @@ def run_command(args: argparse.Namespace, connection: sqlite3.Connection) -> int
     raise ValueError(f"unknown command {args.command!r}")
 
 
+def configure_logging() -> None:
+    """Warnings and the run summary go to stderr; stdout stays for results.
+
+    Only this package logs at INFO; other libraries (yfinance, urllib3) are
+    kept at WARNING so their chatter doesn't drown the summary.
+    """
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s", stream=sys.stderr)
+    logging.getLogger("weekly_close").setLevel(logging.INFO)
+
+
 def run(argv: list[str] | None = None) -> None:
     """Entry point for the `weekly-close` command."""
     args = build_parser().parse_args(argv)
+    configure_logging()
     if args.command:
         connection = initialize_database(DB_PATH)
         try:

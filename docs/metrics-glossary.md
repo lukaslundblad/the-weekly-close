@@ -49,4 +49,4 @@ What each number in the report means, in plain words, and what it does not tell 
 
 ## AI outlook
 
-The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI forecast* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead.
+The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead.

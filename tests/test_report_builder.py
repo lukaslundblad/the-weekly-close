@@ -10,7 +10,6 @@ from weekly_close.report.builder import (
     format_compact,
     format_currency,
     format_fraction,
-    format_percentage,
     format_ratio,
     plot_recent_history,
     save_markdown_report,
@@ -31,7 +30,7 @@ class TestFormatting(unittest.TestCase):
         self.assertEqual(format_fraction(None), "N/A")
 
     def test_format_fraction_handles_gains_over_100_percent(self):
-        # format_percentage's heuristic would show a 120% gain (1.2) as 1.20%.
+        # Guessing percent vs. fraction by size would show a 120% gain (1.2) as 1.20%.
         self.assertEqual(format_fraction(1.2, signed=True), "+120.00%")
 
     def test_format_compact(self):
@@ -192,11 +191,6 @@ class TestPressReleasesInSection(unittest.TestCase):
 
 class TestReportGenerator(unittest.TestCase):
 
-    def test_format_percentage(self):
-        self.assertEqual(format_percentage(0.02), "2.00%")
-        self.assertEqual(format_percentage(2.0), "2.00%")
-        self.assertEqual(format_percentage(None), "N/A")
-
     @patch("weekly_close.report.builder.fetch_stock_data")
     @patch("weekly_close.report.builder.fetch_stock_metrics")
     def test_build_markdown_section_without_history(self, metrics_mock, history_mock):
@@ -311,6 +305,7 @@ class TestReportGenerator(unittest.TestCase):
         self.assertIn("![TEST.ST last 30 days](./graphs/TEST.ST_last_5d.png)", section)
         self.assertIn("**Last close:** 15.00 SEK", section)
         self.assertIn("- Market cap: 1.0B SEK", section)
+        self.assertIn("- 52-week range: 8.00 SEK – 16.00 SEK", section)
         self.assertIn("- Dividend yield: 2.00%", section)
         self.assertNotIn("$", section)
         self.assertNotIn("Data availability", section)
@@ -334,7 +329,7 @@ class TestReportResilience(unittest.TestCase):
         self, section_mock, _index, save_markdown_mock, save_report_mock, *_unused
     ):
         import time
-        from weekly_close.report.builder import generate_daily_report
+        from weekly_close.report.builder import generate_weekly_report
 
         def build(ticker, **_options):
             # The first stock finishes last.
@@ -344,7 +339,7 @@ class TestReportResilience(unittest.TestCase):
         section_mock.side_effect = build
         save_markdown_mock.side_effect = lambda connection, text, date_str: text
         tickers = ["A.ST", "B.ST", "C.ST", "D.ST", "E.ST"]
-        report = generate_daily_report(MagicMock(), tickers, include_forecast=False)
+        report = generate_weekly_report(MagicMock(), tickers, include_outlook=False)
 
         positions = [report.index(f"## {ticker}") for ticker in tickers]
         self.assertEqual(positions, sorted(positions))
@@ -357,9 +352,7 @@ class TestReportResilience(unittest.TestCase):
     def test_failing_stock_does_not_abort_the_report(
         self, section_mock, index_mock, save_markdown_mock, save_report_mock
     ):
-        import io
-        from contextlib import redirect_stderr
-        from weekly_close.report.builder import generate_daily_report
+        from weekly_close.report.builder import generate_weekly_report
 
         def build(ticker, **_options):
             if ticker == "BAD.ST":
@@ -370,15 +363,18 @@ class TestReportResilience(unittest.TestCase):
         index_mock.side_effect = RuntimeError("index source down")
         save_markdown_mock.side_effect = lambda connection, text, date_str: text
 
-        stderr = io.StringIO()
-        with redirect_stderr(stderr):
-            report = generate_daily_report(MagicMock(), ["BAD.ST", "GOOD.ST"], include_forecast=False)
+        with self.assertLogs("weekly_close", level="INFO") as logs:
+            report = generate_weekly_report(MagicMock(), ["BAD.ST", "GOOD.ST"], include_outlook=False)
+        output = "\n".join(logs.output)
 
         self.assertIn("## GOOD.ST\n\nAll good.", report)
         self.assertIn("## BAD.ST", report)
         self.assertIn("could not be processed for this report (KeyError)", report)
         self.assertIn("Index data is unavailable", report)
-        self.assertIn("BAD.ST section failed", stderr.getvalue())
+        self.assertIn("BAD.ST section failed", output)
+        # The run ends with one summary line naming what failed.
+        self.assertIn("1 built, 1 failed (BAD.ST)", output)
+        self.assertIn("overview sections failed: index summary", output)
         self.assertEqual(save_report_mock.call_count, 2)
 
     @patch("weekly_close.report.builder.fetch_earnings_calendar", return_value=[])
@@ -448,12 +444,12 @@ class HeaderTests(unittest.TestCase):
         self.assertIn("week 53, 2026", build_markdown_header("2027-01-01 08:00:00"))
 
 
-class TestForecastLines(unittest.TestCase):
+class TestOutlookLines(unittest.TestCase):
     def test_renders_the_four_fields_and_skips_empty_ones(self):
-        from weekly_close.report.builder import forecast_lines
+        from weekly_close.report.builder import outlook_lines
 
         text = "\n".join(
-            forecast_lines({"Summary": "Calm week.", "Strengths": "", "Risks": "Two. Risks.", "Outlook": "Watch Q4."})
+            outlook_lines({"Summary": "Calm week.", "Strengths": "", "Risks": "Two. Risks.", "Outlook": "Watch Q4."})
         )
         self.assertIn("**Summary:** Calm week.", text)
         self.assertNotIn("**Strengths:**", text)

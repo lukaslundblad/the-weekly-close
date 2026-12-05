@@ -87,15 +87,22 @@ class CommandTests(unittest.TestCase):
         from unittest.mock import patch
 
         self.run_args("add", "SWEC-B.ST")
-        with patch("weekly_close.cli.generate_daily_report", return_value="/tmp/report.md") as generate:
-            code, out, _ = self.run_args("report", "--no-forecast")
+        with patch("weekly_close.cli.generate_weekly_report", return_value="/tmp/report.md") as generate:
+            code, out, _ = self.run_args("report", "--no-outlook")
         self.assertEqual(code, 0)
         self.assertEqual(out, "/tmp/report.md\n")
-        generate.assert_called_once_with(self.connection, ["SWEC-B.ST"], include_forecast=False)
+        generate.assert_called_once_with(self.connection, ["SWEC-B.ST"], include_outlook=False)
+
+    def test_old_no_forecast_flag_still_works(self) -> None:
+        from unittest.mock import patch
+
+        with patch("weekly_close.cli.generate_weekly_report", return_value="r.md") as generate:
+            self.run_args("report", "--no-forecast", "--tickers", "SWEC-B.ST")
+        generate.assert_called_once_with(self.connection, ["SWEC-B.ST"], include_outlook=False)
 
     def test_report_with_explicit_tickers(self) -> None:
         from unittest.mock import patch
 
-        with patch("weekly_close.cli.generate_daily_report", return_value="r.md") as generate:
+        with patch("weekly_close.cli.generate_weekly_report", return_value="r.md") as generate:
             self.run_args("report", "--tickers", "volv-b.st", "ERIC-B.ST")
-        generate.assert_called_once_with(self.connection, ["VOLV-B.ST", "ERIC-B.ST"], include_forecast=True)
+        generate.assert_called_once_with(self.connection, ["VOLV-B.ST", "ERIC-B.ST"], include_outlook=True)

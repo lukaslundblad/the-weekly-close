@@ -1,10 +1,10 @@
 """Builds the Markdown report: index summary, one section per stock, charts."""
 from __future__ import annotations
+import logging
 import re
-import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
 
@@ -16,7 +16,7 @@ from weekly_close.company_data import (
     fetch_insider_transactions,
     fetch_ticker_news,
 )
-from weekly_close.llm.client import LLMUnavailableError, generate_ai_forecast
+from weekly_close.llm.client import LLMUnavailableError, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
     fetch_index_data,
@@ -24,7 +24,7 @@ from weekly_close.market_data import (
     fetch_stock_metrics,
     summarize_performance,
 )
-from weekly_close import yahoo
+from weekly_close import run_summary, yahoo
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
@@ -36,20 +36,7 @@ from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
 from weekly_close.world import build_world_markets_section
 
-
-def format_percentage(value: float | None) -> str:
-    if value is None:
-        return "N/A"
-    # yfinance sometimes returns a fraction (0.02 -> 2%) or a percent number (2.0 -> 2%).
-    try:
-        v = float(value)
-    except Exception:
-        return "N/A"
-    if v > 1:
-        percent = v
-    else:
-        percent = v * 100
-    return f"{percent:.2f}%"
+log = logging.getLogger(__name__)
 
 
 def format_fraction(value: float | None, signed: bool = False) -> str:
@@ -137,8 +124,6 @@ PRESS_RELEASE_STALE_DAYS = 180
 
 def press_release_lines(releases: list[dict], now=None) -> list[str]:
     """Markdown bullets for a company's press releases, newest first."""
-    from datetime import datetime, timedelta, timezone
-
     now = now or datetime.now(timezone.utc)
 
     dated = []
@@ -217,8 +202,6 @@ def _select_best_index_history(name: str, symbol: str):
 
 def _earnings_lines(item: dict, today: str | None = None) -> list[str]:
     """Readable lines for one earnings-calendar record from yfinance."""
-    from datetime import date
-
     today = today or date.today().isoformat()
     lines = []
     event = _pick_value(item, "Earnings Date", "earningsDate", "Date", "date")
@@ -242,8 +225,6 @@ def _earnings_lines(item: dict, today: str | None = None) -> list[str]:
 
 def build_coming_up(tickers: Iterable[str], today=None) -> str:
     """The "Coming up" section; never raises, a ticker without data is skipped."""
-    from datetime import date
-
     records = {}
     for ticker in tickers:
         try:
@@ -300,7 +281,8 @@ def build_week_summary(tickers: Iterable[str]) -> str:
             stocks.append(Move(ticker, performance.get("one_week"), performance.get("six_months")))
         return week_summary_section(indexes, stocks, benchmark)
     except Exception as exc:  # The summary is a bonus; never lose the report over it.
-        print(f"Warning: could not build the week summary: {exc}")
+        log.warning("could not build the week summary: %r", exc)
+        run_summary.section_failed("week summary")
         return ""
 
 
@@ -406,13 +388,14 @@ def _draw_chart(fig, subset, ticker: str, first: float, last: float, color: str,
 
 
 def build_markdown_section(
-    ticker: str, include_forecast: bool = False, seen: SeenNews | None = None
+    ticker: str, include_outlook: bool = False, seen: SeenNews | None = None
 ) -> str:
     history = fetch_stock_data(ticker, 180)
     metrics = fetch_stock_metrics(ticker)
     lines = [f"## {ticker}", ""]
 
     if history is None:
+        run_summary.no_prices(ticker)
         return f"## {ticker}\n\nUnable to fetch price history."
 
     currency = metrics.get("currency")
@@ -447,7 +430,7 @@ def build_markdown_section(
     lines.append(f"- Market cap: {format_compact(metrics.get('market_cap'), currency)}")
     lines.append(f"- Beta: {format_ratio(metrics.get('beta'))}")
     lines.append(
-        f"- 52-week range: {format_currency(metrics.get('fifty_two_week_low'))}"
+        f"- 52-week range: {format_currency(metrics.get('fifty_two_week_low'), currency)}"
         f" – {format_currency(metrics.get('fifty_two_week_high'), currency)}"
     )
     lines.append(f"- Average volume: {format_compact(metrics.get('average_volume'))} shares/day")
@@ -465,11 +448,11 @@ def build_markdown_section(
     snapshot = fetch_company_snapshot(ticker)
 
     # The company's own press releases, found on Cision by company name (Yahoo's
-    # news feed is often empty). Full text is only needed for the AI forecast.
+    # news feed is often empty). Full text is only needed for the AI outlook.
     search_name = company_search_name(snapshot.get("name"))
     press_releases = (
         fetch_company_press_releases(
-            search_name, ticker=ticker, max_items=PRESS_RELEASE_FETCH_LIMIT, fetch_content=include_forecast
+            search_name, ticker=ticker, max_items=PRESS_RELEASE_FETCH_LIMIT, fetch_content=include_outlook
         )
         if search_name
         else []
@@ -538,14 +521,14 @@ def build_markdown_section(
         lines.extend(f"- {line}" for line in earnings_lines)
         lines.append("")
 
-    if include_forecast:
+    if include_outlook:
         try:
             # Press release headlines and text give the LLM the company's own news.
             press_texts = [pr["content"] for pr in press_releases if pr.get("content")]
             llm_news = list(news) + [
                 {"title": pr.get("title"), "publisher": "company press release"} for pr in press_releases
             ]
-            forecast = generate_ai_forecast(
+            outlook = generate_ai_outlook(
                 ticker,
                 metrics,
                 performance,
@@ -554,44 +537,45 @@ def build_markdown_section(
                 prior_texts=press_texts,
                 cache_path=LLM_CACHE_PATH,
             )
-            lines.extend(forecast_lines(forecast))
-        except LLMUnavailableError:
-            lines.append("### AI forecast")
+            lines.extend(outlook_lines(outlook))
+        except LLMUnavailableError as exc:
+            log.warning("%s: AI outlook unavailable: %s", ticker, str(exc)[:200])
+            run_summary.outlook("unavailable")
+            lines.append("### AI outlook")
             lines.append("")
             lines.append(
-                "AI forecast unavailable right now. The report still includes the latest market data and ownership summary."
+                "AI outlook unavailable right now. The report still includes the latest market data and ownership summary."
             )
             lines.append("")
 
     return "\n".join(lines)
 
 
-def forecast_lines(forecast: dict[str, str]) -> list[str]:
-    """The AI forecast section; empty fields are left out."""
-    lines = ["### AI forecast", ""]
-    if forecast.get("Summary"):
-        lines.append(f"**Summary:** {forecast['Summary']}")
+def outlook_lines(outlook: dict[str, str]) -> list[str]:
+    """The AI outlook section; empty fields are left out."""
+    lines = ["### AI outlook", ""]
+    if outlook.get("Summary"):
+        lines.append(f"**Summary:** {outlook['Summary']}")
     for label in ("Strengths", "Risks", "Outlook"):
-        if forecast.get(label):
-            lines.extend(["", f"**{label}:**", forecast[label]])
+        if outlook.get(label):
+            lines.extend(["", f"**{label}:**", outlook[label]])
     lines.append("")
     return lines
 
 
-def _warn(message: str) -> None:
-    print(f"Warning: {message}", file=sys.stderr)
-
-
-def _build_section_safely(ticker: str, include_forecast: bool, seen: SeenNews | None = None) -> str:
+def _build_section_safely(ticker: str, include_outlook: bool, seen: SeenNews | None = None) -> str:
     """Build one stock's section; an unexpected error affects only that stock.
 
     Data sources (yfinance, Cision, the LLM) fail in many small ways. One bad
     ticker or a changed response shape should not cost the whole report.
     """
     try:
-        return build_markdown_section(ticker, include_forecast=include_forecast, seen=seen)
+        section = build_markdown_section(ticker, include_outlook=include_outlook, seen=seen)
+        run_summary.stock_done(ticker, ok=True)
+        return section
     except Exception as exc:
-        _warn(f"{ticker} section failed: {exc!r}")
+        log.warning("%s section failed: %r", ticker, exc)
+        run_summary.stock_done(ticker, ok=False)
         return (
             f"## {ticker}\n\n"
             "This stock could not be processed for this report "
@@ -622,15 +606,14 @@ def prefetch_prices(tickers: Iterable[str]) -> None:
         list(pool.map(fetch, tickers))
 
 
-def generate_daily_report(connection, tickers: Iterable[str], include_forecast: bool = True) -> str:
+def generate_weekly_report(connection, tickers: Iterable[str], include_outlook: bool = True) -> str:
     tickers = list(tickers)
-    with yahoo.run_cache():
-        return _generate_report(connection, tickers, include_forecast)
+    with yahoo.run_cache(), run_summary.tracking():
+        log.info("Generating the report for %d stock(s)", len(tickers))
+        return _generate_report(connection, tickers, include_outlook)
 
 
-def _generate_report(connection, tickers: list[str], include_forecast: bool) -> str:
-    from datetime import datetime
-
+def _generate_report(connection, tickers: list[str], include_outlook: bool) -> str:
     prefetch_prices(tickers)
     date_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     report_lines = [build_markdown_header(date_str)]
@@ -644,7 +627,8 @@ def _generate_report(connection, tickers: list[str], include_forecast: bool) -> 
     try:
         report_lines.append(build_index_summary())
     except Exception as exc:
-        _warn(f"index summary failed: {exc!r}")
+        log.warning("index summary failed: %r", exc)
+        run_summary.section_failed("index summary")
         report_lines.append("Index data is unavailable for this report.")
     report_lines.append("")
     coming_up = build_coming_up(tickers)
@@ -667,7 +651,7 @@ def _generate_report(connection, tickers: list[str], include_forecast: bool) -> 
     seen = load_seen()
     with ThreadPoolExecutor(max_workers=STOCK_WORKERS) as pool:
         sections = list(
-            pool.map(lambda ticker: _build_section_safely(ticker, include_forecast=include_forecast, seen=seen), tickers)
+            pool.map(lambda ticker: _build_section_safely(ticker, include_outlook=include_outlook, seen=seen), tickers)
         )
     # SQLite connections belong to one thread, so sections are saved here.
     for ticker, section in zip(tickers, sections):
@@ -686,8 +670,6 @@ def news_lines(ticker: str, news: list[dict], seen: SeenNews | None = None) -> l
 
     The items are remembered in ``seen`` so the next report can tell them apart.
     """
-    from datetime import date
-
     new, earlier = seen.split(ticker, news) if seen is not None else ([], list(news))
     lines = []
     for item, is_new in [(n, True) for n in new] + [(n, False) for n in earlier]:
@@ -703,13 +685,11 @@ def news_lines(ticker: str, news: list[dict], seen: SeenNews | None = None) -> l
 
 def _save_seen_safely(seen: SeenNews) -> None:
     """Store which news this report showed; a failure must not lose the report."""
-    from datetime import date
-
     try:
         seen.prune(date.today())
         save_seen(seen)
     except OSError as exc:
-        print(f"Warning: could not save the seen-news state: {exc}")
+        log.warning("could not save the seen-news state: %s", exc)
 
 
 # Report files are output/weekly_close_<date>_<time>.md. Reports written before

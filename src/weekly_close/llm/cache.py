@@ -1,6 +1,6 @@
 """Reuse an AI answer for an identical prompt, to spare the free-tier quota.
 
-The forecast prompt contains the stock's numbers, so it only repeats when
+The outlook prompt contains the stock's numbers, so it only repeats when
 nothing changed: typically when a report is generated again on a weekend or
 evening, when prices are frozen. Answers are kept for 24 hours in a small
 JSON file next to the reports (``output/llm_cache.json``, gitignored).

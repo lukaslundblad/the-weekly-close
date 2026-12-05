@@ -36,16 +36,15 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
-| `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, `v1beta`, one retry when busy), forecast as structured JSON (`FORECAST_SCHEMA`, `generate_ai_forecast` returns a dict), rule-based fallback |
-| `report/builder.py` | Builds the Markdown report and matplotlib charts |
+| `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, `v1beta`, one retry when busy), AI outlook as structured JSON (`OUTLOOK_SCHEMA`; `generate_ai_outlook` returns a dict), rule-based fallback; the API key is read at call time |
+| `report/builder.py` | Builds the Markdown report and matplotlib charts; `generate_weekly_report` is the run, stocks built in parallel |
+| `run_summary.py` | Records what worked and failed during a run and logs one summary line at the end; recording outside a run is a no-op |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
 | `report/html.py` | Markdown report → styled HTML page (Python-Markdown); escapes `<` from outside text |
-| `storage.py` | SQLite (`bot_data.db`, local only, gitignored): watchlist and saved reports |
 | `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
-| `paths.py` | `DB_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): saved reports; its watchlist table is only read once, to move it to `watchlist.txt` |
 | `paths.py` | `DB_PATH`, `WATCHLIST_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
@@ -57,21 +56,29 @@ Outside the package: `tests/` (`unittest`, file names mirror modules; must pass 
 ```powershell
 uv sync                                         # install (add --extra pdf for PDF extraction)
 uv run weekly-close                             # run the CLI (or: uv run python -m weekly_close)
-uv run weekly-close report --no-forecast         # one-off report, prints its path (see --help)
+uv run weekly-close report --no-outlook          # one-off report, prints its path (see --help)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
 uvx ruff check .                                # lint (CI runs the same; config in pyproject.toml)
 uv run --with coverage coverage run --source=src -m unittest discover -s tests; uv run --with coverage coverage report   # coverage (CI shows it on each run's summary page)
 ```
 
-Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_PROVIDER=gemini|none` (default `gemini`; `none` always uses the rule-based fallback), `LLM_MOCK=1` (fixed sample forecast for development).
-Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development), `WEEKLY_CLOSE_NO_LLM_CACHE=1` (skip the 24-hour forecast cache in `output/llm_cache.json`, e.g. while changing the prompt).
-Env vars: `GOOGLE_API_KEY` / `GEMINI_API_KEY` (Gemini), `LLM_MOCK=1` (fixed sample forecast for development), `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO` (email delivery). Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
+Env vars:
+
+- `GOOGLE_API_KEY` / `GEMINI_API_KEY`: Gemini key.
+- `LLM_PROVIDER=gemini|none` (default `gemini`; `none` always uses the rule-based fallback).
+- `LLM_MOCK=1`: fixed sample outlook for development.
+- `WEEKLY_CLOSE_NO_LLM_CACHE=1`: skip the 24-hour outlook cache in `output/llm_cache.json`, e.g. while changing the prompt.
+- `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`).
+- `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
+
+Logging: warnings and a one-line run summary go to stderr through the `logging` module (configured in `cli.run`); stdout is kept for results such as the report path. Use `log = logging.getLogger(__name__)`, not `print`, for warnings in library code.
 
 CI: one workflow, `.github/workflows/ci.yml` (`uv sync --locked`, entry point check, tests, package build) on Ubuntu and Windows, on every PR and push to `main`. `uv sync --locked` fails when `uv.lock` is out of date: run `uv lock` and commit it with the `pyproject.toml` change; can be started by hand (`gh workflow run ci.yml --ref <branch>`). GitHub sometimes starts PR runs several minutes late.
 
 ## Gotchas
 
-- `GOOGLE_API_KEY` is read **at import time** in `llm/client.py`; tests must patch `weekly_close.llm.client.GOOGLE_API_KEY`, not `os.environ`, and patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`. Run tests with the key unset too: CI has no key. `LLM_PROVIDER` is read at call time, so tests patch it with `patch.dict(os.environ, ...)`; patch `weekly_close.llm.client.time.sleep` to skip the busy-retry pause.
+- The Gemini key and `LLM_PROVIDER` are read at call time: tests set them with `patch.dict(os.environ, {"GOOGLE_API_KEY": ..., "GEMINI_API_KEY": ""})` (an empty value counts as unset). Patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`, and `weekly_close.llm.client.time.sleep` to skip the busy-retry pause. Run tests with the key unset too: CI has no key.
+- Stock sections are built in parallel threads: anything they share (caches, files, charts) needs a lock, and the SQLite connection must only be used on the calling thread.
 - Windows / PowerShell 5.1: `Set-Content -Encoding utf8` writes a BOM, which breaks `pyproject.toml` parsing. Write files with editor tools or .NET `UTF8Encoding($false)`. Passing strings with embedded double quotes to native commands (e.g. `git commit -m`) can break; use `-F <file>`.
 - yfinance: tests with fake tickers print 404 noise (expected). Yahoo's news endpoint is unreliable; `fetch_ticker_news` returns an empty list when it is down.
 - Python ≥ 3.14, managed with `uv`. Use `unittest` (pytest is not installed).

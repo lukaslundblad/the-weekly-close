@@ -1,1 +1,1 @@
-"""LLM access: forecast and Q&A prompts, provider calls and fallbacks."""
+"""LLM access: outlook and Q&A prompts, provider calls and fallbacks."""
