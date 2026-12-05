@@ -4,49 +4,68 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from weekly_close.report.html import main, render_html, write_html_report
+from weekly_close.report.html import color_changes, main, write_html_report
+from weekly_close.report.model import (
+    NewsItem,
+    Performance,
+    StockSnapshot,
+    WeeklyReport,
+    WorldMarkets,
+    WorldMove,
+)
+from weekly_close.report.render import render_html
 
-REPORT = """# The Weekly Close: market report
 
-*Generated: 2026-12-04 08:00:00*
-
-## World markets
-
-| Market | 1 week |
-| --- | ---: |
-| OMX Stockholm 30 | +2.14% |
-| US 10-year yield | +23 bp |
-| Brent crude | -4.83% |
-
-## Watchlist
-
-## ABC.ST
-
-- 1 week: −7.03%
-- [Headline <script>alert(1)</script>](https://example.com/a-1.5%) — Cision
-
-![ABC.ST last 30 days](graphs/ABC.ST_last_30d.png)
-"""
+def _report(tickers=("ABC.ST",)) -> WeeklyReport:
+    report = WeeklyReport(
+        generated="2026-12-06 07:30:00",
+        week=49,
+        week_year=2026,
+        prices_as_of="2026-12-04",
+        week_summary=["**Markets this week:** OMXS30 +2.14%."],
+        world=WorldMarkets(
+            moves=[
+                WorldMove("OMX Stockholm 30", "^OMX", "percent", "", 2500.0, 0.004, 0.0214, 0.5, 1.0),
+                WorldMove("US 10-year yield", "^TNX", "points", "%", 4.2, 0.05, 0.23, 3.0, 1.0),
+                WorldMove("Brent crude", "BZ=F", "percent", "USD", 70.0, -0.01, -0.0483, 0.5, 1.0),
+            ],
+        ),
+    )
+    for ticker in tickers:
+        report.stocks.append(
+            StockSnapshot(
+                ticker=ticker,
+                currency="SEK",
+                last_close=100.0,
+                performance=Performance(today=0.001, one_week=-0.0703, six_months=None),
+                chart=f"graphs/{ticker}_last_30d.png",
+                news=[NewsItem("Headline <script>alert(1)</script>", "Cision", "https://example.com/a-1.5%", True)],
+            )
+        )
+    return report
 
 
 class RenderTests(unittest.TestCase):
     def setUp(self):
-        self.page = render_html(REPORT)
+        self.page = render_html(_report())
 
     def test_page_title_and_layout(self):
         self.assertTrue(self.page.startswith("<!DOCTYPE html>"))
-        self.assertIn("<title>The Weekly Close: market report</title>", self.page)
-        self.assertIn('<div class="overview"><section><h2>World markets</h2>', self.page)
+        self.assertIn("<title>The Weekly Close: week 49, 2026</title>", self.page)
+        self.assertIn('<div class="overview">\n<section><h2>World markets</h2>', self.page)
         self.assertEqual(self.page.count("<article "), 1)
-        self.assertIn('<article id="stock-abc-st">', self.page)
-        # The empty "Watchlist" heading is dropped; the stock is a card.
-        self.assertNotIn("<h2>Watchlist</h2>", self.page)
+        self.assertIn('<article id="stock-abcst">', self.page)
 
-    def test_changes_are_coloured(self):
+    def test_changes_are_coloured_from_the_numbers(self):
         self.assertIn('<span class="up">+2.14%</span>', self.page)
         self.assertIn('<span class="up">+23 bp</span>', self.page)
         self.assertIn('<span class="down">-4.83%</span>', self.page)
-        self.assertIn('<span class="down">−7.03%</span>', self.page)
+        self.assertIn('<span class="down">-7.03%</span>', self.page)
+        # Unknown values are not coloured.
+        self.assertIn("<li>6 months: N/A</li>", self.page)
+
+    def test_large_moves_are_flagged(self):
+        self.assertIn("<strong>Large 1-day move (3.0x typical)</strong>", self.page)
 
     def test_links_are_not_altered(self):
         self.assertIn('href="https://example.com/a-1.5%"', self.page)
@@ -65,31 +84,42 @@ class RenderTests(unittest.TestCase):
 
 class LeadAndJumpTests(unittest.TestCase):
     def test_week_summary_is_the_lead_and_stocks_get_a_jump_bar(self):
-        text = REPORT.replace(
-            "## World markets",
-            "## The week in two minutes\n\n- **Markets:** OMXS30 +2.14%.\n\n## World markets",
-        ) + "\n## XYZ.ST\n\nText\n"
-        page = render_html(text)
+        page = render_html(_report(("ABC.ST", "XYZ.ST")))
         self.assertIn('<section class="lead"><h2>The week in two minutes</h2>', page)
+        self.assertIn('<strong>Markets this week:</strong> OMXS30 <span class="up">+2.14%</span>.', page)
         self.assertLess(page.index('class="lead"'), page.index('class="overview"'))
-        self.assertIn('<a href="#stock-abc-st">ABC.ST</a> <a href="#stock-xyz-st">XYZ.ST</a>', page)
+        self.assertIn('<a href="#stock-abcst">ABC.ST</a> <a href="#stock-xyzst">XYZ.ST</a>', page)
 
     def test_no_jump_bar_for_a_single_stock(self):
-        self.assertNotIn('class="jump"', render_html(REPORT))
+        self.assertNotIn('class="jump"', render_html(_report()))
+
+    def test_color_changes_skips_tags(self):
+        self.assertEqual(
+            color_changes('<a href="/x+1%">up +1.5%</a>'),
+            '<a href="/x+1%">up <span class="up">+1.5%</span></a>',
+        )
 
 
 class FileTests(unittest.TestCase):
-    def test_writes_next_to_the_report(self):
+    def test_writes_next_to_the_report_from_its_data(self):
         with tempfile.TemporaryDirectory() as tmp:
-            report = Path(tmp) / "weekly_close_2026-12-04.md"
-            report.write_text(REPORT, encoding="utf-8")
+            data = _report().save(Path(tmp) / "weekly_close_2026-12-06.json")
+            markdown = data.with_suffix(".md")
+            markdown.write_text("# report", encoding="utf-8")
             out = io.StringIO()
             with redirect_stdout(out):
-                self.assertEqual(main([str(report)]), 0)
-            html_path = report.with_suffix(".html")
-            self.assertTrue(html_path.exists())
-            self.assertEqual(write_html_report(report), html_path)
+                self.assertEqual(main([str(markdown)]), 0)
+            html_path = data.with_suffix(".html")
+            self.assertIn("week 49, 2026", html_path.read_text(encoding="utf-8"))
+            self.assertEqual(write_html_report(data), html_path)
             self.assertIn(str(html_path), out.getvalue())
+
+    def test_old_report_without_data_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            markdown = Path(tmp) / "daily_report_2026-11-01.md"
+            markdown.write_text("# old", encoding="utf-8")
+            with redirect_stdout(io.StringIO()), self.assertRaises(FileNotFoundError):
+                write_html_report(markdown)
 
 
 if __name__ == "__main__":

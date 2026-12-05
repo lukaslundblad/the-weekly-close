@@ -10,6 +10,7 @@ dependencies = [
     "yfinance>=1.4.1",
     "matplotlib>=3.8.0",
     "markdown>=3.11.4",
+    "jinja2>=3.1",
 ]
 
 [project.optional-dependencies]
@@ -26,6 +27,10 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+# The report templates ship with the package (read through jinja2.PackageLoader).
+"weekly_close.report" = ["templates/*.j2"]
 
 [tool.ruff]
 target-version = "py314"

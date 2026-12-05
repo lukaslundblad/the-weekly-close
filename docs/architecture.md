@@ -31,8 +31,10 @@ flowchart LR
     B --> LLM["llm/client.py"]
     GM --> LLM
 
-    B --> MDR["output/weekly_close_*.md<br/>+ charts"]
-    MDR --> HTML["report/html.py<br/>HTML page"]
+    B --> WR["WeeklyReport<br/>(report/model.py)<br/>output/weekly_close_*.json"]
+    WR --> R["report/render.py<br/>Jinja2 templates"]
+    R --> MDR["weekly_close_*.md<br/>+ charts"]
+    R --> HTML["weekly_close_*.html"]
     MDR --> EM["email_delivery.py<br/>Gmail SMTP"]
 ```
 
@@ -51,6 +53,7 @@ flowchart LR
 - **Rules for facts, the LLM for prose.** Numbers, rankings and flags (the two-minute summary, unusual moves and volume) are computed, so they are always right. The LLM only writes the per-stock outlook, from numbers it is given with their units, and the prompt tells it not to give investment advice.
 - **Relative, not absolute, thresholds.** A 2% move is noise for the VIX and news for gold, so world markets are flagged against their own volatility, and volume against the stock's own usual level.
 - **State as plain files.** The watchlist (`watchlist.txt`) and the seen-news memory (`seen_news.json`) are small text files, so a scheduled cloud run that starts from a fresh checkout can carry them; the local SQLite database only keeps report history.
+- **Data first, then words.** The builder only collects: every number lands in a `WeeklyReport` (saved as JSON). Templates decide wording and layout, so the Markdown, the HTML page and future outputs (HTML email, beginner mode, a web edition) show the same facts without re-parsing text.
 - **Fetch once, in parallel.** Price histories and each stock's `.info` are cached for the run, so sections share one download and show identical numbers. Stocks are fetched four at a time; sections are still assembled in watchlist order.
 
 ## Testing

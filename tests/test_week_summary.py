@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from weekly_close.report.summary import Move, week_summary_lines, week_summary_section
+from weekly_close.report.summary import Move, week_summary_lines
 
 INDEXES = [Move("OMXS30", 0.0214, 0.10), Move("S&P 500", 0.0311, 0.12)]
 STOCKS = [
@@ -56,17 +56,17 @@ class SummaryTests(unittest.TestCase):
         text = "\n".join(week_summary_lines([Move("OMXS30", 0.02)], [Move("A", -0.01)], benchmark="OMXS30"))
         self.assertIn("your stock did not do better than OMXS30 this week.", text)
 
-    def test_empty_section(self):
-        self.assertEqual(week_summary_section([], []), "")
-        self.assertTrue(week_summary_section(INDEXES, []).startswith("## The week in two minutes\n"))
+    def test_nothing_to_say(self):
+        self.assertEqual(week_summary_lines([], []), [])
 
 
 class BuilderTests(unittest.TestCase):
     def test_failure_returns_empty_section(self):
-        from weekly_close.report.builder import build_week_summary
+        from weekly_close.report.builder import collect_week_summary
 
-        with patch("weekly_close.report.builder._select_best_index_history", side_effect=RuntimeError("down")):
-            self.assertEqual(build_week_summary(["ABC"]), "")
+        with patch("weekly_close.report.builder._select_best_index_history", side_effect=RuntimeError("down")), \
+                self.assertLogs("weekly_close.report.builder", level="WARNING"):
+            self.assertEqual(collect_week_summary(["ABC"]), [])
 
 
 if __name__ == "__main__":

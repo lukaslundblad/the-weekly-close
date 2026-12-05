@@ -25,6 +25,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- Every report is also saved as data, `output/weekly_close_<date>_<time>.json`, and the Markdown and HTML are rendered from it with Jinja2 templates. The Markdown reads exactly as before. Each run now writes the HTML page too; `python -m weekly_close.report.html` rebuilds it from the `.json` (reports from before this change can't be rebuilt). In the HTML page, "Coming up" sits with the overview instead of among the stock cards, and colours come from the numbers rather than from matching text.
 - The AI section is called **AI outlook** everywhere (it was "AI forecast"): the report heading, the menu, and the command flag `--outlook` / `--no-outlook` (`--no-forecast` still works). The report run is `generate_weekly_report`.
 - The 52-week range shows the currency on both ends ("8.00 SEK – 16.00 SEK").
 - Warnings use Python's `logging` and go to stderr, and every report run ends with a one-line summary: how many stocks worked or failed, which had no price data, which overview sections failed, and where each AI outlook came from (model, cache or rule-based fallback).

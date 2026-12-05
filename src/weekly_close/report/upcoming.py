@@ -8,8 +8,6 @@ from typing import Iterable, Mapping
 
 DEFAULT_DAYS = 14
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-_DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-_MONTH_NAMES = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 # Record keys as yfinance names them, and how the event reads in the report.
 _EVENTS = (
@@ -48,16 +46,3 @@ def upcoming_events(
                     if when and today <= when <= last:
                         events.add((when, ticker, what))
     return sorted(events)
-
-
-def _day_label(day: date) -> str:
-    return f"{_DAY_NAMES[day.weekday()]} {day.day} {_MONTH_NAMES[day.month - 1]}"
-
-
-def coming_up_section(events: list[tuple[date, str, str]], days: int = DEFAULT_DAYS) -> str:
-    """Markdown section, or an empty string when nothing is scheduled."""
-    if not events:
-        return ""
-    lines = ["## Coming up", "", f"*Scheduled in the next {days} days.*", ""]
-    lines += [f"- **{_day_label(day)}:** {ticker} {what}" for day, ticker, what in events]
-    return "\n".join(lines) + "\n"

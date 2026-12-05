@@ -5,13 +5,23 @@ from unittest.mock import patch
 
 import pandas as pd
 
+from weekly_close.report.model import WeeklyReport
+from weekly_close.report.render import render_markdown
 from weekly_close.world import (
     Market,
     biggest_weekly_moves,
-    build_world_markets_section,
-    build_world_section,
+    fetch_world_markets,
     summarize_market,
+    world_snapshot,
 )
+
+
+def build_world_section(closes, markets):
+    """The world-markets part of a rendered report."""
+    report = WeeklyReport(generated="2026-12-06 07:30:00", week=49, week_year=2026, prices_as_of="2026-12-04")
+    report.world = world_snapshot(closes, markets)
+    text = render_markdown(report)
+    return text[text.index("## World markets"):text.index("## Index summary")]
 
 INDEX = Market("Test index", "^TEST")
 YIELD = Market("Test yield", "^TY", change="points", unit="%")
@@ -87,8 +97,8 @@ class BuildWorldSectionTests(unittest.TestCase):
     def test_download_failure_never_raises(self):
         with patch("weekly_close.world.yf.download", side_effect=RuntimeError("offline")), \
                 redirect_stderr(io.StringIO()):
-            section = build_world_markets_section()
-        self.assertIn("unavailable", section)
+            world = fetch_world_markets()
+        self.assertEqual(world.moves, [])
 
 
 if __name__ == "__main__":

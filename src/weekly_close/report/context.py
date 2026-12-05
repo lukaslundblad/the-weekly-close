@@ -77,7 +77,7 @@ def volume_sentence(volumes) -> str | None:
 
 
 def price_context_lines(history, metrics: dict) -> list[str]:
-    """Markdown lines for a stock section; empty when nothing can be said."""
+    """Sentences for a stock section; empty when nothing can be said."""
     lines: list[str] = []
     try:
         close = history["Close"].dropna().iloc[-1]
@@ -85,12 +85,12 @@ def price_context_lines(history, metrics: dict) -> list[str]:
         close = None
     sentence = range_sentence(close, metrics.get("fifty_two_week_low"), metrics.get("fifty_two_week_high"))
     if sentence:
-        lines.append(f"- The price is {sentence}.")
+        lines.append(f"The price is {sentence}.")
     try:
         volumes = list(history["Volume"])
     except (KeyError, TypeError):
         volumes = []
     sentence = volume_sentence(volumes)
     if sentence:
-        lines.append(f"- {sentence}")
+        lines.append(sentence)
     return lines

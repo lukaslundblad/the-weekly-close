@@ -4,7 +4,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from weekly_close.report.builder import news_lines
+from weekly_close.report.builder import news_items
 from weekly_close.seen_news import (
     DEFAULT_STATE_PATH,
     SeenNews,
@@ -90,14 +90,14 @@ class NewsLinesTests(unittest.TestCase):
     def test_new_items_come_first_and_are_marked(self):
         state = SeenNews()
         state.remember("ABC", [OLD], TODAY)
-        lines = news_lines("ABC", [OLD, FRESH], state)
-        self.assertTrue(lines[0].startswith("- **New** · [Fresh news]"))
-        self.assertTrue(lines[1].startswith("- [Old news]"))
+        items = news_items("ABC", [OLD, FRESH], state)
+        self.assertEqual([(item.title, item.is_new) for item in items], [("Fresh news", True), ("Old news", False)])
         # Now both are remembered.
         self.assertEqual(state.split("ABC", [OLD, FRESH]), ([], [OLD, FRESH]))
 
     def test_without_state_nothing_is_marked(self):
-        self.assertEqual(news_lines("ABC", [FRESH]), [f"- [Fresh news]({FRESH['link']}) — Cision"])
+        [item] = news_items("ABC", [FRESH])
+        self.assertEqual((item.title, item.link, item.publisher, item.is_new), ("Fresh news", FRESH["link"], "Cision", False))
 
 
 if __name__ == "__main__":

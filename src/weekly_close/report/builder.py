@@ -1,5 +1,11 @@
-"""Builds the Markdown report: index summary, one section per stock, charts."""
+"""Collects a week's data into a `WeeklyReport`, then saves it as JSON, Markdown and HTML.
+
+Fetching and computing live here; wording and layout live in the templates
+(``render.py``). Each stock is collected in isolation and four at a time, so
+one failing stock or source never costs the whole report.
+"""
 from __future__ import annotations
+
 import logging
 import re
 import threading
@@ -28,59 +34,40 @@ from weekly_close import run_summary, yahoo
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
-from weekly_close.report.summary import Move, week_summary_section
+from weekly_close.report.formatting import (  # noqa: F401  (re-exported for callers and tests)
+    format_compact,
+    format_currency,
+    format_fraction,
+    format_number,
+    format_ratio,
+    heading_anchor,
+)
+from weekly_close.report.model import (
+    AnalystRatings,
+    Company,
+    Event,
+    IndexSnapshot,
+    InsiderTrade,
+    Metrics,
+    NewsItem,
+    Outlook,
+    OverviewRow,
+    Ownership,
+    Performance,
+    PressRelease,
+    StockSnapshot,
+    WeeklyReport,
+)
+from weekly_close.report.render import render_html, render_markdown, render_stock_markdown
+from weekly_close.report.summary import Move, week_summary_lines
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
-from weekly_close.report.upcoming import coming_up_section, upcoming_events
+from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
-from weekly_close.world import build_world_markets_section
+from weekly_close.world import fetch_world_markets
 
 log = logging.getLogger(__name__)
-
-
-def format_fraction(value: float | None, signed: bool = False) -> str:
-    """Format a value that is known to be a fraction (0.02 == 2%)."""
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        return "N/A"
-    return f"{v * 100:+.2f}%" if signed else f"{v * 100:.2f}%"
-
-
-def format_currency(value: float | None, currency: str | None = None) -> str:
-    if value is None:
-        return "N/A"
-    amount = f"{value:,.2f}"
-    return f"{amount} {currency}" if currency else amount
-
-
-def format_number(value: float | None) -> str:
-    if value is None:
-        return "N/A"
-    return f"{value:,.2f}"
-
-
-def format_compact(value: float | None, unit: str | None = None) -> str:
-    """Format large numbers readably: 31.8B, 620.4K."""
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        return "N/A"
-    for threshold, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
-        if abs(v) >= threshold:
-            text = f"{v / threshold:.1f}{suffix}"
-            break
-    else:
-        text = f"{v:.0f}"
-    return f"{text} {unit}" if unit else text
-
-
-def format_ratio(value: float | None) -> str:
-    try:
-        return f"{float(value):.2f}"
-    except (TypeError, ValueError):
-        return "N/A"
 
 
 def _has_value(value) -> bool:
@@ -96,20 +83,19 @@ def _short_summary(text: str | None, max_chars: int = 240) -> str | None:
     return first if len(first) <= max_chars else first[: max_chars - 3].rstrip() + "..."
 
 
-def summarize_analyst_ratings(records: list[dict]) -> str | None:
-    """Summarise yfinance's buy/hold/sell counts (latest period) into one line."""
+def analyst_ratings(records: list[dict]) -> AnalystRatings | None:
+    """yfinance's buy/hold/sell counts for the latest period, if any."""
     for record in records or []:
         if "strongBuy" not in record and "buy" not in record:
             continue
         if str(record.get("period", "0m")) != "0m":
             continue
-        buy = int(record.get("strongBuy") or 0) + int(record.get("buy") or 0)
-        hold = int(record.get("hold") or 0)
-        sell = int(record.get("sell") or 0) + int(record.get("strongSell") or 0)
-        total = buy + hold + sell
-        if total == 0:
-            return None
-        return f"{buy} buy · {hold} hold · {sell} sell ({total} analysts)"
+        ratings = AnalystRatings(
+            buy=int(record.get("strongBuy") or 0) + int(record.get("buy") or 0),
+            hold=int(record.get("hold") or 0),
+            sell=int(record.get("sell") or 0) + int(record.get("strongSell") or 0),
+        )
+        return ratings if ratings.total else None
     return None
 
 
@@ -122,8 +108,8 @@ PRESS_RELEASE_RECENT_DAYS = 30
 PRESS_RELEASE_STALE_DAYS = 180
 
 
-def press_release_lines(releases: list[dict], now=None) -> list[str]:
-    """Markdown bullets for a company's press releases, newest first."""
+def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRelease], str | None]:
+    """The releases to show, newest first, and a note when only an older one is shown."""
     now = now or datetime.now(timezone.utc)
 
     dated = []
@@ -139,21 +125,21 @@ def press_release_lines(releases: list[dict], now=None) -> list[str]:
 
     recent = [pair for pair in dated if now - pair[0] <= timedelta(days=PRESS_RELEASE_RECENT_DAYS)]
     if recent:
-        shown, prefix = recent[:PRESS_RELEASE_MAX_SHOWN], ""
+        shown, note = recent[:PRESS_RELEASE_MAX_SHOWN], None
     elif dated and now - dated[0][0] <= timedelta(days=PRESS_RELEASE_STALE_DAYS):
-        shown, prefix = dated[:1], f"Nothing in the last {PRESS_RELEASE_RECENT_DAYS} days. Latest: "
+        shown, note = dated[:1], f"Nothing in the last {PRESS_RELEASE_RECENT_DAYS} days."
     else:
-        return []
+        return [], None
 
-    lines = []
-    for published, release in shown:
-        title = release.get("title") or "(no title)"
-        link = release.get("link")
-        text = f"[{title}]({link})" if link else title
-        if release.get("type") == "FinancialReport":
-            text += " *(financial report)*"
-        lines.append(f"- {prefix}{published.date().isoformat()} · {text}")
-    return lines
+    return [
+        PressRelease(
+            day=published.date().isoformat(),
+            title=release.get("title") or "(no title)",
+            link=release.get("link") or None,
+            financial_report=release.get("type") == "FinancialReport",
+        )
+        for published, release in shown
+    ], note
 
 
 INDEX_LABELS = {"swedish": "Sweden", "us": "United States"}
@@ -223,45 +209,43 @@ def _earnings_lines(item: dict, today: str | None = None) -> list[str]:
     return lines
 
 
-def build_coming_up(tickers: Iterable[str], today=None) -> str:
-    """The "Coming up" section; never raises, a ticker without data is skipped."""
+def collect_coming_up(tickers: Iterable[str], today=None) -> list[Event]:
+    """Results and ex-dividend days in the next two weeks; a ticker without data is skipped."""
     records = {}
     for ticker in tickers:
         try:
             records[ticker] = fetch_earnings_calendar(ticker, max_items=3)
         except Exception:
             continue
-    return coming_up_section(upcoming_events(records, today or date.today()))
+    return [
+        Event(day=day.isoformat(), ticker=ticker, what=what)
+        for day, ticker, what in upcoming_events(records, today or date.today())
+    ]
 
 
-def build_index_summary() -> str:
-    lines = []
+def collect_indexes() -> list[IndexSnapshot]:
+    indexes = []
     for name, symbol in INDEX_SYMBOLS.items():
         best_symbol, best_history = _select_best_index_history(name, symbol)
         label = INDEX_LABELS.get(name, name.title())
         if best_history is None:
-            lines.append(f"- {label} ({INDEX_SYMBOL_NAMES.get(symbol, symbol)}): data unavailable")
+            indexes.append(IndexSnapshot(label=label, name=INDEX_SYMBOL_NAMES.get(symbol, symbol)))
             continue
-
         performance = summarize_performance(best_history)
-        lines.append(
-            f"- {label} ({INDEX_SYMBOL_NAMES.get(best_symbol, best_symbol)}): "
-            f"today {format_fraction(performance.get('today'), signed=True)}, "
-            f"1 week {format_fraction(performance.get('one_week'), signed=True)}, "
-            f"6 months {format_fraction(performance.get('six_months'), signed=True)}"
+        indexes.append(
+            IndexSnapshot(
+                label=label,
+                name=INDEX_SYMBOL_NAMES.get(best_symbol, best_symbol),
+                symbol=best_symbol,
+                performance=Performance(**performance),
+                chart=plot_recent_history(best_history, best_symbol),
+            )
         )
-
-        graph_path = plot_recent_history(best_history, best_symbol)
-        if graph_path:
-            lines.append("")
-            lines.append(f"![{best_symbol} last 30 days]({graph_path})")
-            lines.append("")
-
-    return "\n".join(lines)
+    return indexes
 
 
-def build_week_summary(tickers: Iterable[str]) -> str:
-    """"The week in two minutes" section; empty if the data can't be fetched."""
+def collect_week_summary(tickers: Iterable[str]) -> list[str]:
+    """"The week in two minutes" sentences; empty if the data can't be fetched."""
     try:
         indexes = []
         benchmark = None
@@ -279,19 +263,11 @@ def build_week_summary(tickers: Iterable[str]) -> str:
         for ticker in tickers:
             performance = summarize_performance(fetch_stock_data(ticker, 180))
             stocks.append(Move(ticker, performance.get("one_week"), performance.get("six_months")))
-        return week_summary_section(indexes, stocks, benchmark)
+        return week_summary_lines(indexes, stocks, benchmark)
     except Exception as exc:  # The summary is a bonus; never lose the report over it.
         log.warning("could not build the week summary: %r", exc)
         run_summary.section_failed("week summary")
-        return ""
-
-
-# English names, independent of the computer's locale setting.
-_DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-_MONTH_NAMES = (
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-)
+        return []
 
 
 def last_trading_day(day: date) -> date:
@@ -303,21 +279,6 @@ def last_trading_day(day: date) -> date:
     while day.weekday() >= 5:  # Saturday or Sunday
         day -= timedelta(days=1)
     return day
-
-
-def build_markdown_header(date_str: str) -> str:
-    """Title with the ISO week, then the price date and generation time.
-
-    ``date_str`` is the generation time, ``YYYY-MM-DD HH:MM:SS``.
-    """
-    generated = datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S")
-    week_year, week, _ = generated.date().isocalendar()
-    prices = last_trading_day(generated.date())
-    price_text = f"{_DAY_NAMES[prices.weekday()]} {prices.day} {_MONTH_NAMES[prices.month - 1]} {prices.year}"
-    return (
-        f"# The Weekly Close: week {week}, {week_year}\n\n"
-        f"*Prices as of {price_text} · generated {generated:%Y-%m-%d %H:%M}*\n\n"
-    )
 
 
 # Gains blue, losses orange: unlike green/red, readable with red-green colour
@@ -387,66 +348,89 @@ def _draw_chart(fig, subset, ticker: str, first: float, last: float, color: str,
     fig.savefig(image_path, dpi=150)
 
 
-def build_markdown_section(
-    ticker: str, include_outlook: bool = False, seen: SeenNews | None = None
-) -> str:
+def _metrics(metrics: dict, history) -> Metrics:
+    known = {name: metrics.get(name) for name in Metrics.__dataclass_fields__ if name in metrics}
+    return Metrics(**known, volatility=annualized_volatility(history), max_drawdown=max_drawdown(history))
+
+
+def news_items(ticker: str, news: list[dict], seen: SeenNews | None = None) -> list[NewsItem]:
+    """News items no earlier report showed come first, marked new.
+
+    The items are remembered in ``seen`` so the next report can tell them apart.
+    """
+    new, earlier = seen.split(ticker, news) if seen is not None else ([], list(news))
+    items = [
+        NewsItem(
+            title=item.get("title") or "(no title)",
+            publisher=item.get("publisher", "unknown"),
+            link=item.get("link") or "",
+            is_new=is_new,
+        )
+        for item, is_new in [(n, True) for n in new] + [(n, False) for n in earlier]
+    ]
+    if seen is not None:
+        seen.remember(ticker, news, date.today())
+    return items
+
+
+def _company(snapshot: dict) -> Company:
+    facts = [snapshot.get(key) for key in ("sector", "industry", "country", "website")]
+    business_summary = snapshot.get("long_business_summary")
+    return Company(
+        facts=[str(fact) for fact in facts if _has_value(fact)],
+        summary=_short_summary(business_summary) if _has_value(business_summary) else None,
+    )
+
+
+def _ownership(ownership: dict) -> Ownership | None:
+    inst = ownership.get("institutional_percent")
+    ins = ownership.get("insider_percent")
+    major = ownership.get("major_holders")
+    if major in ("", [], "N/A"):
+        major = None
+    if inst is None and ins is None and major is None:
+        return None
+    return Ownership(institutions=inst, insiders=ins, major_holders=None if major is None else str(major))
+
+
+def _insider_trades(records: list[dict]) -> list[InsiderTrade]:
+    return [
+        InsiderTrade(
+            owner=str(_pick_value(tx, "Insider", "insider", "Name", "name") or "unknown"),
+            transaction=str(
+                _pick_value(tx, "Transaction", "transaction", "TransactionType", "transactionType") or "unknown"
+            ),
+            shares=str(_pick_value(tx, "Shares", "shares", "SharesTraded", "sharesTraded") or "N/A"),
+            value=str(_pick_value(tx, "Value", "value", "Cost", "cost") or "N/A"),
+        )
+        for tx in records
+    ]
+
+
+def collect_stock(ticker: str, include_outlook: bool = False, seen: SeenNews | None = None) -> StockSnapshot:
+    """Everything the report shows about one stock. Raises on unexpected errors."""
     history = fetch_stock_data(ticker, 180)
     metrics = fetch_stock_metrics(ticker)
-    lines = [f"## {ticker}", ""]
-
     if history is None:
         run_summary.no_prices(ticker)
-        return f"## {ticker}\n\nUnable to fetch price history."
+        return StockSnapshot(ticker=ticker, error="no_prices")
 
     currency = metrics.get("currency")
     performance = summarize_performance(history)
-    lines.append("### Performance")
-    lines.append("")
-    lines.append(f"- Today: {format_fraction(performance.get('today'), signed=True)}")
-    lines.append(f"- 1 week: {format_fraction(performance.get('one_week'), signed=True)}")
-    lines.append(f"- 6 months: {format_fraction(performance.get('six_months'), signed=True)}")
-    lines.append("")
-    lines.append(f"**Last close:** {format_currency(history['Close'].dropna().iloc[-1], currency)}")
-    lines.append("")
-    context = price_context_lines(history, metrics)
-    if context:
-        lines.extend(context)
-        lines.append("")
-
-    graph_path = plot_recent_history(history, ticker)
-    if graph_path:
-        lines.append("### Recent price chart")
-        lines.append("")
-        lines.append(f"![{ticker} last 30 days]({graph_path})")
-        lines.append("")
-
-    lines.append("### Metrics")
-    lines.append("")
-    lines.append(f"- P/E ratio: {format_ratio(metrics.get('pe_ratio'))}")
-    lines.append(f"- Forward P/E: {format_ratio(metrics.get('forward_pe'))}")
-    lines.append(f"- PEG ratio: {format_ratio(metrics.get('peg_ratio'))}")
-    lines.append(f"- EPS: {format_currency(metrics.get('eps'), currency)}")
-    lines.append(f"- Dividend yield: {format_fraction(metrics.get('dividend_yield'))}")
-    lines.append(f"- Market cap: {format_compact(metrics.get('market_cap'), currency)}")
-    lines.append(f"- Beta: {format_ratio(metrics.get('beta'))}")
-    lines.append(
-        f"- 52-week range: {format_currency(metrics.get('fifty_two_week_low'), currency)}"
-        f" – {format_currency(metrics.get('fifty_two_week_high'), currency)}"
+    stock = StockSnapshot(
+        ticker=ticker,
+        currency=currency,
+        last_close=float(history["Close"].dropna().iloc[-1]),
+        performance=Performance(**performance),
+        context=price_context_lines(history, metrics),
+        chart=plot_recent_history(history, ticker),
+        metrics=_metrics(metrics, history),
     )
-    lines.append(f"- Average volume: {format_compact(metrics.get('average_volume'))} shares/day")
-    lines.append(f"- Volatility (6 months, yearly rate): {format_fraction(annualized_volatility(history))}")
-    lines.append(f"- Largest fall from a high (6 months): {format_fraction(max_drawdown(history), signed=True)}")
-    lines.append("")
 
     news = fetch_ticker_news(ticker, max_items=3)
-    if news:
-        lines.append("### Recent news")
-        lines.append("")
-        lines.extend(news_lines(ticker, news, seen))
-        lines.append("")
+    stock.news = news_items(ticker, news, seen)
 
     snapshot = fetch_company_snapshot(ticker)
-
     # The company's own press releases, found on Cision by company name (Yahoo's
     # news feed is often empty). Full text is only needed for the AI outlook.
     search_name = company_search_name(snapshot.get("name"))
@@ -457,130 +441,72 @@ def build_markdown_section(
         if search_name
         else []
     )
-    press_lines = press_release_lines(press_releases)
-    if press_lines:
-        lines.append("### Press releases")
-        lines.append("")
-        lines.extend(press_lines)
-        lines.append("")
-    facts = [snapshot.get(key) for key in ("sector", "industry", "country", "website")]
-    facts = [str(fact) for fact in facts if _has_value(fact)]
-    business_summary = snapshot.get("long_business_summary")
-    summary = _short_summary(business_summary) if _has_value(business_summary) else None
-    if facts or summary:
-        lines.append("### Company")
-        lines.append("")
-        if facts:
-            lines.append(" · ".join(facts))
-            lines.append("")
-        if summary:
-            lines.append(summary)
-            lines.append("")
+    stock.press_releases, stock.press_note = select_press_releases(press_releases)
+    stock.company = _company(snapshot)
 
     ownership = fetch_basic_ownership_info(ticker)
-    inst = ownership.get("institutional_percent")
-    ins = ownership.get("insider_percent")
-    major = ownership.get("major_holders")
-    if major in ("", [], "N/A"):
-        major = None
-    if inst is not None or ins is not None or major is not None:
-        lines.append("### Ownership")
-        lines.append("")
-        lines.append(f"- Institutions: {format_fraction(inst)}")
-        lines.append(f"- Insiders: {format_fraction(ins)}")
-        if major is not None:
-            lines.append(f"- Major holders: {major}")
-        lines.append("")
-
-    insider_transactions = fetch_insider_transactions(ticker, max_items=3)
-    if insider_transactions:
-        lines.append("### Insider activity")
-        lines.append("")
-        for tx in insider_transactions:
-            owner = _pick_value(tx, "Insider", "insider", "Name", "name") or "unknown"
-            transaction = _pick_value(tx, "Transaction", "transaction", "TransactionType", "transactionType") or "unknown"
-            shares = _pick_value(tx, "Shares", "shares", "SharesTraded", "sharesTraded") or "N/A"
-            value = _pick_value(tx, "Value", "value", "Cost", "cost") or "N/A"
-            lines.append(f"- {owner}: {transaction} ({shares} shares, {value})")
-        lines.append("")
-
+    stock.ownership = _ownership(ownership)
+    stock.insider_trades = _insider_trades(fetch_insider_transactions(ticker, max_items=3))
     # yfinance returns buy/hold/sell counts per period, not per-firm notes.
-    ratings = summarize_analyst_ratings(fetch_analyst_recommendations(ticker, max_items=3))
-    if ratings:
-        lines.append("### Analyst ratings")
-        lines.append("")
-        lines.append(f"- {ratings}")
-        lines.append("")
-
-    earnings_lines = [
+    stock.analysts = analyst_ratings(fetch_analyst_recommendations(ticker, max_items=3))
+    stock.earnings = [
         line for item in fetch_earnings_calendar(ticker, max_items=3) for line in _earnings_lines(item)
     ]
-    if earnings_lines:
-        lines.append("### Earnings calendar")
-        lines.append("")
-        lines.extend(f"- {line}" for line in earnings_lines)
-        lines.append("")
 
     if include_outlook:
-        try:
-            # Press release headlines and text give the LLM the company's own news.
-            press_texts = [pr["content"] for pr in press_releases if pr.get("content")]
-            llm_news = list(news) + [
-                {"title": pr.get("title"), "publisher": "company press release"} for pr in press_releases
-            ]
-            outlook = generate_ai_outlook(
-                ticker,
-                metrics,
-                performance,
-                llm_news,
-                ownership,
-                prior_texts=press_texts,
-                cache_path=LLM_CACHE_PATH,
-            )
-            lines.extend(outlook_lines(outlook))
-        except LLMUnavailableError as exc:
-            log.warning("%s: AI outlook unavailable: %s", ticker, str(exc)[:200])
-            run_summary.outlook("unavailable")
-            lines.append("### AI outlook")
-            lines.append("")
-            lines.append(
-                "AI outlook unavailable right now. The report still includes the latest market data and ownership summary."
-            )
-            lines.append("")
-
-    return "\n".join(lines)
+        stock.outlook_requested = True
+        stock.outlook = _outlook(ticker, metrics, performance, news, ownership, press_releases)
+    return stock
 
 
-def outlook_lines(outlook: dict[str, str]) -> list[str]:
-    """The AI outlook section; empty fields are left out."""
-    lines = ["### AI outlook", ""]
-    if outlook.get("Summary"):
-        lines.append(f"**Summary:** {outlook['Summary']}")
-    for label in ("Strengths", "Risks", "Outlook"):
-        if outlook.get(label):
-            lines.extend(["", f"**{label}:**", outlook[label]])
-    lines.append("")
-    return lines
+def _outlook(ticker, metrics, performance, news, ownership, press_releases) -> Outlook | None:
+    """The AI outlook, or None when the model is unavailable."""
+    # Press release headlines and text give the LLM the company's own news.
+    press_texts = [pr["content"] for pr in press_releases if pr.get("content")]
+    llm_news = list(news) + [
+        {"title": pr.get("title"), "publisher": "company press release"} for pr in press_releases
+    ]
+    try:
+        fields = generate_ai_outlook(
+            ticker,
+            metrics,
+            performance,
+            llm_news,
+            ownership,
+            prior_texts=press_texts,
+            cache_path=LLM_CACHE_PATH,
+        )
+    except LLMUnavailableError as exc:
+        log.warning("%s: AI outlook unavailable: %s", ticker, str(exc)[:200])
+        run_summary.outlook("unavailable")
+        return None
+    return Outlook(
+        summary=fields.get("Summary", ""),
+        strengths=fields.get("Strengths", ""),
+        risks=fields.get("Risks", ""),
+        outlook=fields.get("Outlook", ""),
+    )
 
 
-def _build_section_safely(ticker: str, include_outlook: bool, seen: SeenNews | None = None) -> str:
-    """Build one stock's section; an unexpected error affects only that stock.
+def build_markdown_section(ticker: str, include_outlook: bool = False, seen: SeenNews | None = None) -> str:
+    """One stock's Markdown section (collect, then render)."""
+    return render_stock_markdown(collect_stock(ticker, include_outlook=include_outlook, seen=seen))
+
+
+def _collect_stock_safely(ticker: str, include_outlook: bool, seen: SeenNews | None = None) -> StockSnapshot:
+    """Collect one stock; an unexpected error affects only that stock.
 
     Data sources (yfinance, Cision, the LLM) fail in many small ways. One bad
     ticker or a changed response shape should not cost the whole report.
     """
     try:
-        section = build_markdown_section(ticker, include_outlook=include_outlook, seen=seen)
+        stock = collect_stock(ticker, include_outlook=include_outlook, seen=seen)
         run_summary.stock_done(ticker, ok=True)
-        return section
+        return stock
     except Exception as exc:
         log.warning("%s section failed: %r", ticker, exc)
         run_summary.stock_done(ticker, ok=False)
-        return (
-            f"## {ticker}\n\n"
-            "This stock could not be processed for this report "
-            f"({type(exc).__name__}). The other sections are unaffected."
-        )
+        return StockSnapshot(ticker=ticker, error=type(exc).__name__)
 
 
 # Stocks fetched at the same time. Each makes about ten network calls; a few
@@ -607,80 +533,57 @@ def prefetch_prices(tickers: Iterable[str]) -> None:
 
 
 def generate_weekly_report(connection, tickers: Iterable[str], include_outlook: bool = True) -> str:
+    """Collect, render and save the report; returns the Markdown file's path.
+
+    The same report is written as ``.json`` (the data), ``.md`` and ``.html``.
+    """
     tickers = list(tickers)
     with yahoo.run_cache(), run_summary.tracking():
         log.info("Generating the report for %d stock(s)", len(tickers))
-        return _generate_report(connection, tickers, include_outlook)
+        report = collect_report(tickers, include_outlook)
+        stock_sections = [(stock.ticker, render_stock_markdown(stock)) for stock in report.stocks]
+        for ticker, section in stock_sections:
+            # SQLite connections belong to one thread, so sections are saved here.
+            save_report(connection, ticker, section)
+        return save_report_files(connection, report)
 
 
-def _generate_report(connection, tickers: list[str], include_outlook: bool) -> str:
+def new_report(generated: datetime) -> WeeklyReport:
+    """An empty report for a run at ``generated``: the ISO week and the price date."""
+    week_year, week, _ = generated.date().isocalendar()
+    return WeeklyReport(
+        generated=generated.strftime("%Y-%m-%d %H:%M:%S"),
+        week=week,
+        week_year=week_year,
+        prices_as_of=last_trading_day(generated.date()).isoformat(),
+        coming_up_days=COMING_UP_DAYS,
+    )
+
+
+def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyReport:
+    """Everything the report shows, as data. Never raises for a failing source."""
     prefetch_prices(tickers)
-    date_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    report_lines = [build_markdown_header(date_str)]
-    summary = build_week_summary(tickers)
-    if summary:
-        report_lines.append(summary)
-    report_lines.append(build_world_markets_section())
-    report_lines.append("")
-    report_lines.append("## Index summary")
-    report_lines.append("")
+    report = new_report(datetime.now())
+    report.week_summary = collect_week_summary(tickers)
+    report.world = fetch_world_markets()
     try:
-        report_lines.append(build_index_summary())
+        report.indexes = collect_indexes()
     except Exception as exc:
         log.warning("index summary failed: %r", exc)
         run_summary.section_failed("index summary")
-        report_lines.append("Index data is unavailable for this report.")
-    report_lines.append("")
-    coming_up = build_coming_up(tickers)
-    if coming_up:
-        report_lines.append(coming_up)
-
-    report_lines.append("## Watchlist")
-    report_lines.append("")
-    overview = build_watchlist_overview(tickers)
-    if overview:
-        report_lines.append(overview)
-        report_lines.append("")
-
+        report.indexes_failed = True
+    report.coming_up = collect_coming_up(tickers)
+    report.overview, report.overview_missing = collect_watchlist_overview(tickers)
     if not tickers:
-        report_lines.append("No watched tickers found. Add a ticker to begin.")
-        report = "\n".join(report_lines)
-        report_path = save_markdown_report(connection, report, date_str)
-        return report_path
+        return report
 
     seen = load_seen()
     with ThreadPoolExecutor(max_workers=STOCK_WORKERS) as pool:
-        sections = list(
-            pool.map(lambda ticker: _build_section_safely(ticker, include_outlook=include_outlook, seen=seen), tickers)
+        report.stocks = list(
+            pool.map(lambda ticker: _collect_stock_safely(ticker, include_outlook=include_outlook, seen=seen), tickers)
         )
-    # SQLite connections belong to one thread, so sections are saved here.
-    for ticker, section in zip(tickers, sections):
-        save_report(connection, ticker, section)
-        report_lines.append(section)
-        report_lines.append("")
-
-    report = "\n".join(report_lines)
-    report_path = save_markdown_report(connection, report, date_str)
     _save_seen_safely(seen)
-    return report_path
-
-
-def news_lines(ticker: str, news: list[dict], seen: SeenNews | None = None) -> list[str]:
-    """News bullets: items no earlier report showed come first, marked **New**.
-
-    The items are remembered in ``seen`` so the next report can tell them apart.
-    """
-    new, earlier = seen.split(ticker, news) if seen is not None else ([], list(news))
-    lines = []
-    for item, is_new in [(n, True) for n in new] + [(n, False) for n in earlier]:
-        title = item.get("title") or "(no title)"
-        publisher = item.get("publisher", "unknown")
-        link = item.get("link") or ""
-        marker = "**New** · " if is_new else ""
-        lines.append(f"- {marker}[{title}]({link}) — {publisher}")
-    if seen is not None:
-        seen.remember(ticker, news, date.today())
-    return lines
+    return report
 
 
 def _save_seen_safely(seen: SeenNews) -> None:
@@ -692,27 +595,38 @@ def _save_seen_safely(seen: SeenNews) -> None:
         log.warning("could not save the seen-news state: %s", exc)
 
 
-# Report files are output/weekly_close_<date>_<time>.md. Reports written before
-# the rename are named daily_report_*.md; the CLI still finds those.
+# Report files are output/weekly_close_<date>_<time>.{json,md,html}. Reports
+# written before the rename are named daily_report_*.md; the CLI still finds those.
 REPORT_FILE_PREFIX = "weekly_close_"
 LEGACY_REPORT_FILE_PREFIX = "daily_report_"
 
 
-def save_markdown_report(connection, report_text: str, date_str: str) -> str:
+def report_path_for(generated: str, suffix: str = ".md") -> Path:
+    safe_name = generated.replace(":", "-").replace(" ", "_")
+    return OUTPUT_DIR / f"{REPORT_FILE_PREFIX}{safe_name}{suffix}"
+
+
+def save_report_files(connection, report: WeeklyReport) -> str:
+    """Write the JSON data, the Markdown and the HTML; returns the Markdown path."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    safe_name = date_str.replace(":", "-").replace(" ", "_")
-    report_path = OUTPUT_DIR / f"{REPORT_FILE_PREFIX}{safe_name}.md"
-    report_path.write_text(report_text, encoding="utf-8")
+    markdown_path = report_path_for(report.generated)
+    report.save(markdown_path.with_suffix(".json"))
+    text = render_markdown(report)
+    markdown_path.write_text(text, encoding="utf-8")
+    try:
+        markdown_path.with_suffix(".html").write_text(render_html(report), encoding="utf-8")
+    except Exception as exc:  # The HTML page is a convenience; the report is saved.
+        log.warning("could not write the HTML page: %r", exc)
     save_report_file(
         connection,
-        str(report_path.resolve()),
-        report_text,
-        description=f"Report generated {date_str}",
+        str(markdown_path.resolve()),
+        text,
+        description=f"Report generated {report.generated}",
     )
-    return str(report_path.resolve())
+    return str(markdown_path.resolve())
 
 
-def _overview_row(ticker: str) -> dict | None:
+def _overview_row(ticker: str) -> OverviewRow | None:
     """Last close and performance for one stock, or None without price data."""
     history = fetch_stock_data(ticker, 180)
     if history is None or history.empty or "Close" not in history.columns:
@@ -721,19 +635,19 @@ def _overview_row(ticker: str) -> dict | None:
     if closes.empty:
         return None
     performance = summarize_performance(history)
-    return {
-        "ticker": ticker,
-        "last": float(closes.iloc[-1]),
-        "currency": fetch_stock_metrics(ticker).get("currency"),
-        "one_week": performance.get("one_week"),
-        "six_months": performance.get("six_months"),
-    }
+    return OverviewRow(
+        ticker=ticker,
+        last=float(closes.iloc[-1]),
+        currency=fetch_stock_metrics(ticker).get("currency"),
+        one_week=performance.get("one_week"),
+        six_months=performance.get("six_months"),
+    )
 
 
-def build_watchlist_overview(tickers: Iterable[str]) -> str:
-    """A table of every stock's recent moves, best week first, for a quick read.
+def collect_watchlist_overview(tickers: Iterable[str]) -> tuple[list[OverviewRow], list[str]]:
+    """Every stock's recent moves, best week first, and the stocks without price data.
 
-    Stocks without price data are listed after the table. Never raises.
+    Never raises.
     """
     rows, missing = [], []
     for ticker in tickers:
@@ -745,32 +659,9 @@ def build_watchlist_overview(tickers: Iterable[str]) -> str:
             missing.append(ticker)
         else:
             rows.append(row)
-    if not rows and not missing:
-        return ""
 
-    def week_key(row: dict) -> float:
-        value = row["one_week"]
-        return float(value) if value is not None else float("-inf")
+    def week_key(row: OverviewRow) -> float:
+        return float(row.one_week) if row.one_week is not None else float("-inf")
 
     rows.sort(key=week_key, reverse=True)
-    lines = ["### At a glance", ""]
-    if rows:
-        lines.append("| Stock | Last close | 1 week | 6 months |")
-        lines.append("| --- | ---: | ---: | ---: |")
-        for row in rows:
-            lines.append(
-                f"| [{row['ticker']}](#{_heading_anchor(row['ticker'])}) | "
-                f"{format_currency(row['last'], row['currency'])} | "
-                f"{format_fraction(row['one_week'], signed=True)} | "
-                f"{format_fraction(row['six_months'], signed=True)} |"
-            )
-    if missing:
-        lines.append("")
-        lines.append(f"No price data: {', '.join(missing)}.")
-    return "\n".join(lines)
-
-
-def _heading_anchor(heading: str) -> str:
-    """GitHub-style anchor for a Markdown heading: lower case, punctuation dropped."""
-    anchor = re.sub(r"[^\w\- ]", "", heading.strip().lower())
-    return anchor.replace(" ", "-")
+    return rows, missing

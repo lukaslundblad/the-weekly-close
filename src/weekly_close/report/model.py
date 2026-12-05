@@ -1,0 +1,233 @@
+"""The report as data: what a run found, before any of it is turned into text.
+
+`collect_report` (in ``builder.py``) fills a `WeeklyReport`; the renderers in
+``render.py`` turn it into Markdown and HTML, and it is saved next to them as
+JSON. A new output (web edition, HTML email, beginner mode) is one more
+renderer over the same data, with no re-parsing of Markdown.
+
+Conventions: changes and ratios are **fractions** (0.02 = 2%), amounts are
+in the stock's ``currency``, dates are ISO strings, and a missing value is
+``None``. Short sentences that are already worded by pure functions (the
+two-minute summary, price context) are kept as text, with Markdown emphasis.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
+from pathlib import Path
+from typing import Any, get_args, get_origin, get_type_hints
+
+SCHEMA_VERSION = 1
+
+
+@dataclass
+class Performance:
+    today: float | None = None
+    one_week: float | None = None
+    six_months: float | None = None
+
+
+@dataclass
+class IndexSnapshot:
+    label: str  # "Sweden"
+    name: str  # "OMXS30"
+    symbol: str | None = None  # the Yahoo symbol that had data, e.g. "^OMX"
+    performance: Performance | None = None  # None: no data
+    chart: str | None = None
+
+
+@dataclass
+class WorldMove:
+    name: str
+    symbol: str
+    change_kind: str  # "percent", or "points" for yields (shown in basis points)
+    unit: str
+    last: float
+    day: float | None
+    week: float | None
+    day_ratio: float | None
+    week_ratio: float | None
+
+
+@dataclass
+class WorldMarkets:
+    moves: list[WorldMove] = field(default_factory=list)
+    standouts: list[str] = field(default_factory=list)  # symbols, biggest weekly move first
+    missing: list[str] = field(default_factory=list)  # market names without data
+    threshold: float = 2.5
+    failed: bool = False  # the whole section could not be built
+
+
+@dataclass
+class Event:
+    day: str  # ISO date
+    ticker: str
+    what: str  # "reports results", "goes ex-dividend"
+
+
+@dataclass
+class OverviewRow:
+    ticker: str
+    last: float
+    currency: str | None
+    one_week: float | None
+    six_months: float | None
+
+
+@dataclass
+class Metrics:
+    pe_ratio: float | None = None
+    forward_pe: float | None = None
+    peg_ratio: float | None = None
+    eps: float | None = None
+    dividend_yield: float | None = None
+    market_cap: float | None = None
+    beta: float | None = None
+    fifty_two_week_low: float | None = None
+    fifty_two_week_high: float | None = None
+    average_volume: float | None = None
+    volatility: float | None = None  # 6 months, yearly rate
+    max_drawdown: float | None = None  # 6 months, negative fraction
+
+
+@dataclass
+class NewsItem:
+    title: str
+    publisher: str
+    link: str
+    is_new: bool = False
+
+
+@dataclass
+class PressRelease:
+    day: str  # ISO date
+    title: str
+    link: str | None
+    financial_report: bool = False
+
+
+@dataclass
+class Company:
+    facts: list[str] = field(default_factory=list)  # sector, industry, country, website
+    summary: str | None = None  # first sentence of the business description
+
+
+@dataclass
+class Ownership:
+    institutions: float | None = None
+    insiders: float | None = None
+    major_holders: str | None = None
+
+
+@dataclass
+class InsiderTrade:
+    owner: str
+    transaction: str
+    shares: str
+    value: str
+
+
+@dataclass
+class AnalystRatings:
+    buy: int
+    hold: int
+    sell: int
+
+    @property
+    def total(self) -> int:
+        return self.buy + self.hold + self.sell
+
+
+@dataclass
+class Outlook:
+    summary: str = ""
+    strengths: str = ""
+    risks: str = ""
+    outlook: str = ""
+
+
+@dataclass
+class StockSnapshot:
+    ticker: str
+    # Set when the section could not be built: "no_prices", or the error's type name.
+    error: str | None = None
+    currency: str | None = None
+    last_close: float | None = None
+    performance: Performance = field(default_factory=Performance)
+    context: list[str] = field(default_factory=list)
+    chart: str | None = None
+    metrics: Metrics = field(default_factory=Metrics)
+    news: list[NewsItem] = field(default_factory=list)
+    press_releases: list[PressRelease] = field(default_factory=list)
+    # Set when only an older release exists: "Nothing in the last 30 days."
+    press_note: str | None = None
+    company: Company = field(default_factory=Company)
+    ownership: Ownership | None = None
+    insider_trades: list[InsiderTrade] = field(default_factory=list)
+    analysts: AnalystRatings | None = None
+    earnings: list[str] = field(default_factory=list)
+    outlook_requested: bool = False
+    outlook: Outlook | None = None  # None with outlook_requested: unavailable
+
+    @property
+    def has_prices(self) -> bool:
+        return self.error is None
+
+
+@dataclass
+class WeeklyReport:
+    generated: str  # "YYYY-MM-DD HH:MM:SS", local time
+    week: int
+    week_year: int
+    prices_as_of: str  # ISO date of the last trading day
+    week_summary: list[str] = field(default_factory=list)
+    world: WorldMarkets = field(default_factory=WorldMarkets)
+    indexes: list[IndexSnapshot] = field(default_factory=list)
+    indexes_failed: bool = False
+    coming_up: list[Event] = field(default_factory=list)
+    coming_up_days: int = 14
+    overview: list[OverviewRow] = field(default_factory=list)
+    overview_missing: list[str] = field(default_factory=list)
+    stocks: list[StockSnapshot] = field(default_factory=list)
+    schema_version: int = SCHEMA_VERSION
+
+    def to_json(self) -> str:
+        return json.dumps(asdict(self), ensure_ascii=False, indent=1) + "\n"
+
+    @classmethod
+    def from_json(cls, text: str) -> WeeklyReport:
+        return _from_dict(cls, json.loads(text))
+
+    def save(self, path: Path) -> Path:
+        path = Path(path)
+        path.write_text(self.to_json(), encoding="utf-8")
+        return path
+
+    @classmethod
+    def load(cls, path: Path) -> WeeklyReport:
+        return cls.from_json(Path(path).read_text(encoding="utf-8"))
+
+
+def _from_dict(cls, data: dict[str, Any]):
+    """Rebuild nested dataclasses from ``asdict`` output; unknown keys are ignored."""
+    hints = get_type_hints(cls)
+    kwargs = {}
+    for item in fields(cls):
+        if item.name in data:
+            kwargs[item.name] = _convert(hints[item.name], data[item.name])
+    return cls(**kwargs)
+
+
+def _convert(hint, value):
+    if value is None:
+        return None
+    if is_dataclass(hint):
+        return _from_dict(hint, value)
+    origin = get_origin(hint)
+    args = [arg for arg in get_args(hint) if arg is not type(None)]
+    if origin is list and args:
+        return [_convert(args[0], item) for item in value]
+    if args and origin is not list:
+        # Optional[X] / X | None
+        return _convert(args[0], value)
+    return value

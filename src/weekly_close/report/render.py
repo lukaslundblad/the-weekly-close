@@ -1,0 +1,116 @@
+"""Turn a `WeeklyReport` into Markdown or HTML with Jinja2 templates.
+
+The templates live in ``report/templates/``. Number formatting comes from
+``formatting.py`` through filters, so both outputs read the same. A new
+output (HTML email, beginner mode) is a new template over the same data.
+"""
+from __future__ import annotations
+
+from datetime import date
+from functools import lru_cache
+
+import jinja2
+import markdown as markdown_lib
+from markupsafe import Markup, escape
+
+from weekly_close.report.formatting import (
+    direction,
+    format_compact,
+    format_currency,
+    format_fraction,
+    format_ratio,
+    heading_anchor,
+)
+from weekly_close.report.html import STYLE, color_changes
+from weekly_close.report.model import StockSnapshot, WeeklyReport
+from weekly_close.world import format_world_change, format_world_last, world_flag
+
+# English names, independent of the computer's locale setting.
+DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTH_NAMES = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+
+
+def long_date(value: str | date) -> str:
+    """"Friday 4 December 2026"."""
+    day = date.fromisoformat(value) if isinstance(value, str) else value
+    return f"{DAY_NAMES[day.weekday()]} {day.day} {MONTH_NAMES[day.month - 1]} {day.year}"
+
+
+def short_date(value: str | date) -> str:
+    """"Thu 10 Dec"."""
+    day = date.fromisoformat(value) if isinstance(value, str) else value
+    return f"{DAY_NAMES[day.weekday()][:3]} {day.day} {MONTH_NAMES[day.month - 1][:3]}"
+
+
+def inline_markdown(text: str) -> str:
+    """Short Markdown (bold, links) as HTML, with any raw HTML in it escaped."""
+    html = markdown_lib.markdown(str(text).replace("<", "&lt;"), output_format="html")
+    if html.startswith("<p>") and html.endswith("</p>"):
+        html = html[3:-4]
+    return html
+
+
+def _environment(autoescape: bool) -> jinja2.Environment:
+    env = jinja2.Environment(
+        loader=jinja2.PackageLoader("weekly_close.report", "templates"),
+        autoescape=autoescape,
+        trim_blocks=True,
+        lstrip_blocks=True,
+        keep_trailing_newline=True,
+        undefined=jinja2.StrictUndefined,
+    )
+    env.filters.update(
+        signed=lambda value: format_fraction(value, signed=True),
+        percent=format_fraction,
+        currency=format_currency,
+        compact=format_compact,
+        ratio=format_ratio,
+        anchor=heading_anchor,
+        direction=direction,
+        long_date=long_date,
+        short_date=short_date,
+        world_change=format_world_change,
+        world_last=format_world_last,
+        world_flag=world_flag,
+        inline_md=lambda text: Markup(inline_markdown(text)),
+        # Plain text is escaped first; Markup (from inline_md) is already safe.
+        color_changes=lambda html: Markup(color_changes(str(escape(html)))),
+    )
+    return env
+
+
+@lru_cache(maxsize=None)
+def _env(kind: str) -> jinja2.Environment:
+    return _environment(autoescape=kind == "html")
+
+
+def _standouts(report: WeeklyReport) -> list[str]:
+    by_symbol = {move.symbol: move for move in report.world.moves}
+    return [
+        f"{move.name} {format_world_change(move.week, move.change_kind)}"
+        for move in (by_symbol[symbol] for symbol in report.world.standouts if symbol in by_symbol)
+    ]
+
+
+def render_stock_markdown(stock: StockSnapshot) -> str:
+    """One stock's section, as saved per stock in the database."""
+    text = _env("md").get_template("stock.md.j2").render(s=stock, m=stock.metrics).rstrip("\n")
+    return text if stock.error else text + "\n"
+
+
+def render_markdown(report: WeeklyReport) -> str:
+    text = _env("md").get_template("report.md.j2").render(
+        r=report, standouts=_standouts(report), stock_markdown=render_stock_markdown
+    )
+    # The template ends every stock with a blank line; the file ends after one newline.
+    return text[:-1] if text.endswith("\n") else text
+
+
+def render_html(report: WeeklyReport) -> str:
+    """The desktop page: overview in two columns, one card per stock."""
+    return _env("html").get_template("report.html.j2").render(
+        r=report, standouts=_standouts(report), style=STYLE
+    )
