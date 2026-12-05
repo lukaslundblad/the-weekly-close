@@ -4,6 +4,7 @@ Product and technical decisions, newest first, with the reasoning behind them.
 
 | Date | Decision | Why |
 |------|----------|-----|
+| 2026-12-05 | Stocks are fetched four at a time, and each symbol's `yf.Ticker` and `.info` are shared within one run (`weekly_close.yahoo.run_cache`) | `.info` was fetched up to four times per stock; a small pool cuts run time without looking like a burst to Yahoo. Nothing is cached outside a run, so one-off calls and tests always see fresh data |
 | 2026-12-04 | Gains are blue, losses orange, in charts and the HTML report | Green/red is unreadable for the most common colour blindness; blue/orange works for it and matches the design mockup |
 | 2026-12-04 | Press releases are found by searching Cision for the company name (from yfinance) and keeping only the issuer whose URL slug best matches that name; no match means no press releases | Cision's search matches any release that mentions the name, so results mix in partners and peers; per-company RSS URLs return the global feed. Showing nothing beats showing another company's news |
 | 2026-12-04 | A market move is flagged as large when it exceeds 2.5 times that market's own typical move (standard deviation of daily changes over six months, scaled to the horizon); yields are measured in basis points | A fixed threshold such as 2% flags oil every other week and almost never the S&P 500; relative to each market's usual swings, a flag means the same thing everywhere |

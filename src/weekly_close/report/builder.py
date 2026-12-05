@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import re
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Iterable
@@ -23,6 +25,7 @@ from weekly_close.market_data import (
     fetch_stock_metrics,
     summarize_performance,
 )
+from weekly_close import yahoo
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
@@ -369,9 +372,14 @@ def chart_title(ticker: str, first: float, last: float, days: int) -> str:
     return f"{ticker} · last {days} trading days"
 
 
+# Stock sections are built in parallel. Charts use matplotlib's object API
+# (no pyplot global state), and the lock keeps font and file handling serial.
+_plot_lock = threading.Lock()
+
+
 def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     try:
-        import matplotlib.pyplot as plt
+        from matplotlib.figure import Figure
     except ImportError:
         return None
 
@@ -391,7 +399,15 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     # Compact chart, coloured by direction over the period.
     first, last = float(subset.iloc[0]), float(subset.iloc[-1])
     color = chart_color(first, last)
-    fig, ax = plt.subplots(figsize=(6, 2.2))
+    with _plot_lock:
+        _draw_chart(Figure(figsize=(6, 2.2)), subset, ticker, first, last, color, image_path)
+
+    # Relative to the report file, which is written to OUTPUT_DIR.
+    return (Path(GRAPHS_DIR.name) / image_name).as_posix()
+
+
+def _draw_chart(fig, subset, ticker: str, first: float, last: float, color: str, image_path: Path) -> None:
+    ax = fig.subplots()
     ax.plot(subset.index, subset.values, color=color, linewidth=1.8)
     ax.fill_between(subset.index, subset.values, subset.min(), color=color, alpha=0.08)
     # Mark the latest close so the eye finds "now" at once.
@@ -404,10 +420,6 @@ def plot_recent_history(history, ticker: str, days: int = 30) -> str | None:
     fig.autofmt_xdate()
     fig.tight_layout()
     fig.savefig(image_path, dpi=150)
-    plt.close(fig)
-
-    # Relative to the report file, which is written to OUTPUT_DIR.
-    return (Path(GRAPHS_DIR.name) / image_name).as_posix()
 
 
 def build_markdown_section(
@@ -639,9 +651,39 @@ def _build_section_safely(ticker: str, include_forecast: bool, seen: SeenNews | 
         )
 
 
+# Stocks fetched at the same time. Each makes about ten network calls; a few
+# in parallel cut the run time without looking like a burst to Yahoo.
+STOCK_WORKERS = 4
+
+
+def prefetch_prices(tickers: Iterable[str]) -> None:
+    """Fetch every stock's price history and ``.info`` in parallel, up front.
+
+    The summary, "Coming up" and watchlist table read them one stock at a
+    time; with the caches warm those reads are instant. Never raises.
+    """
+
+    def fetch(ticker: str) -> None:
+        try:
+            fetch_stock_data(ticker, 180)
+            fetch_stock_metrics(ticker)
+        except Exception:
+            pass
+
+    with ThreadPoolExecutor(max_workers=STOCK_WORKERS) as pool:
+        list(pool.map(fetch, tickers))
+
+
 def generate_daily_report(connection, tickers: Iterable[str], include_forecast: bool = True) -> str:
+    tickers = list(tickers)
+    with yahoo.run_cache():
+        return _generate_report(connection, tickers, include_forecast)
+
+
+def _generate_report(connection, tickers: list[str], include_forecast: bool) -> str:
     from datetime import datetime
 
+    prefetch_prices(tickers)
     date_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     report_lines = [build_markdown_header(date_str)]
     summary = build_week_summary(tickers)
@@ -675,8 +717,12 @@ def generate_daily_report(connection, tickers: Iterable[str], include_forecast: 
         return report_path
 
     seen = load_seen()
-    for ticker in tickers:
-        section = _build_section_safely(ticker, include_forecast=include_forecast, seen=seen)
+    with ThreadPoolExecutor(max_workers=STOCK_WORKERS) as pool:
+        sections = list(
+            pool.map(lambda ticker: _build_section_safely(ticker, include_forecast=include_forecast, seen=seen), tickers)
+        )
+    # SQLite connections belong to one thread, so sections are saved here.
+    for ticker, section in zip(tickers, sections):
         save_report(connection, ticker, section)
         report_lines.append(section)
         report_lines.append("")

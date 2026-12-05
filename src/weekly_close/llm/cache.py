@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -55,10 +56,20 @@ def get_cached(prompt: str, path: Path | None = None, now: float | None = None) 
         return None
 
 
+# Stocks are built in parallel; without this, two answers saved at the same
+# time could each rewrite the file without the other's entry.
+_store_lock = threading.Lock()
+
+
 def store(prompt: str, answer: str, path: Path | None = None, now: float | None = None) -> None:
     """Save an answer; expired entries are dropped. Never raises."""
     if not _enabled() or not answer:
         return
+    with _store_lock:
+        _store(prompt, answer, path, now)
+
+
+def _store(prompt: str, answer: str, path: Path | None, now: float | None) -> None:
     path = path or CACHE_PATH
     now = time.time() if now is None else now
     try:

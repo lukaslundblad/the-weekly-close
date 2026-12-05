@@ -3,7 +3,11 @@ from __future__ import annotations
 import math
 import time
 
+import threading
+
 import yfinance as yf
+
+from weekly_close import yahoo
 
 INDEX_SYMBOLS = {
     "swedish": "^OMXS30",
@@ -32,15 +36,20 @@ def _history_is_valid(history):
 
 def _try_history(symbol: str, period: str, interval: str):
     try:
-        ticker = yf.Ticker(symbol)
-        return ticker.history(period=period, interval=interval)
+        return yahoo.ticker(symbol).history(period=period, interval=interval)
     except Exception:
         return None
 
 
+# yf.download collects results in module-level state, so two threads must not
+# run it at the same time. It is only the fallback when Ticker.history fails.
+_download_lock = threading.Lock()
+
+
 def _try_download(symbol: str, period: str, interval: str):
     try:
-        return yf.download(symbol, period=period, interval=interval, progress=False, threads=False)
+        with _download_lock:
+            return yf.download(symbol, period=period, interval=interval, progress=False, threads=False)
     except Exception:
         return None
 
@@ -159,13 +168,8 @@ def fetch_stock_metrics(ticker_symbol: str) -> dict[str, float | None]:
     if not ticker_symbol:
         return {}
 
-    try:
-        ticker = yf.Ticker(ticker_symbol)
-        info = ticker.info if hasattr(ticker, "info") else ticker.get_info()
-    except Exception:
-        # yfinance raises on unknown symbols and network errors; the report
-        # shows N/A for every metric instead of failing.
-        return {}
+    # Empty when Yahoo fails; the report then shows N/A for every metric.
+    info = yahoo.info(ticker_symbol)
     if not info:
         return {}
 
