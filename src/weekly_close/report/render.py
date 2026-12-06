@@ -6,6 +6,7 @@ output (HTML email, beginner mode) is a new template over the same data.
 """
 from __future__ import annotations
 
+import os
 from datetime import date
 from functools import lru_cache
 
@@ -23,7 +24,9 @@ from weekly_close.report.formatting import (
     format_ratio,
     heading_anchor,
 )
-from weekly_close.report.html import STYLE, WEB_STYLE, color_changes
+from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
+from weekly_close.report.glossary import load_glossary
+from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
 from weekly_close.report.model import StockSnapshot, WeeklyReport
 from weekly_close.report.sparkline import sparkline_svg
 from weekly_close.world import format_world_change, format_world_last, world_flag
@@ -101,24 +104,69 @@ def _standouts(report: WeeklyReport) -> list[str]:
     ]
 
 
-def render_stock_markdown(stock: StockSnapshot) -> str:
+# Terms beginner mode always explains, because every report uses them.
+ALWAYS_EXPLAINED = ("omxs30", "change")
+
+
+def report_audience(audience: str | None = None) -> str:
+    """``standard`` or ``beginner``: the argument, else ``WEEKLY_CLOSE_AUDIENCE``."""
+    value = (audience or os.environ.get("WEEKLY_CLOSE_AUDIENCE") or "standard").strip().lower()
+    return check_audience(value)
+
+
+def check_audience(audience: str) -> str:
+    if audience not in AUDIENCES:
+        raise ValueError(f"unknown audience {audience!r}; use one of {', '.join(AUDIENCES)}")
+    return audience
+
+
+def _beginner_context(report: WeeklyReport, audience: str) -> dict:
+    """What the templates need for beginner mode; empty lines and words otherwise."""
+    if check_audience(audience) != "beginner":
+        return {"beginner": False, "explanations": {}, "words": [], "glossary": {}}
+    glossary = load_glossary()
+    explanations = explain_report(report)
+    words = [glossary[key] for key in terms_used(explanations, ALWAYS_EXPLAINED) if key in glossary]
+    return {
+        "beginner": True,
+        "explanations": explanations,
+        "words": [term for term in words if term.plain],
+        "glossary": {key: term for key, term in glossary.terms.items() if term.plain},
+    }
+
+
+def render_stock_markdown(stock: StockSnapshot, explain: list[Explanation] | None = None) -> str:
     """One stock's section, as saved per stock in the database."""
-    text = _env("md").get_template("stock.md.j2").render(s=stock, m=stock.metrics).rstrip("\n")
+    text = _env("md").get_template("stock.md.j2").render(
+        s=stock, m=stock.metrics, explain=explain or []
+    ).rstrip("\n")
     return text if stock.error else text + "\n"
 
 
-def render_markdown(report: WeeklyReport) -> str:
+def render_markdown(report: WeeklyReport, audience: str = "standard") -> str:
+    """The Markdown report; ``audience="beginner"`` adds plain lines and a word list."""
+    context = _beginner_context(report, audience)
+    explanations = context["explanations"]
     text = _env("md").get_template("report.md.j2").render(
-        r=report, standouts=_standouts(report), stock_markdown=render_stock_markdown
+        r=report,
+        standouts=_standouts(report),
+        stock_markdown=lambda stock: render_stock_markdown(stock, explanations.get(stock.ticker)),
+        **context,
     )
     # The template ends every stock with a blank line; the file ends after one newline.
     return text[:-1] if text.endswith("\n") else text
 
 
-def render_html(report: WeeklyReport) -> str:
-    """The desktop page: overview in two columns, one card per stock."""
+def render_html(report: WeeklyReport, audience: str = "standard") -> str:
+    """The desktop page: overview in two columns, one card per stock.
+
+    For beginners, each card gets "What this means" lines, terms get an "i"
+    button that opens their definition, and a switch hides the plain lines.
+    """
+    context = _beginner_context(report, audience)
+    style = STYLE + BEGINNER_STYLE if context["beginner"] else STYLE
     return _env("html").get_template("report.html.j2").render(
-        r=report, standouts=_standouts(report), style=STYLE
+        r=report, standouts=_standouts(report), style=style, **context
     )
 
 
@@ -137,20 +185,25 @@ def price_series(report: WeeklyReport) -> list[dict]:
     ]
 
 
-def render_web_edition(report: WeeklyReport, previous=None, following=None) -> str:
+def render_web_edition(
+    report: WeeklyReport, previous=None, following=None, audience: str = "standard"
+) -> str:
     """The week's page on the web: the desktop page plus archive links and live charts.
 
     ``previous`` and ``following`` are the neighbouring editions (objects with
-    ``slug`` and ``week``), or None.
+    ``slug`` and ``week``), or None. ``audience="beginner"`` adds the
+    plain-language notes and definitions, as on the desktop page.
     """
+    context = _beginner_context(report, audience)
     return _env("html").get_template("web.html.j2").render(
         r=report,
         standouts=_standouts(report),
-        style=STYLE,
+        style=STYLE + BEGINNER_STYLE if context["beginner"] else STYLE,
         web_style=WEB_STYLE,
         previous=previous,
         following=following,
         series=price_series(report),
+        **context,
     )
 
 

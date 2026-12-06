@@ -1,0 +1,13 @@
+{# Beginner mode: the word list (each term once per edition) and one definition popover per term. #}
+{% if words %}
+<section class="plain" id="words"><h2>Words in this report</h2>
+<dl class="words">
+{% for term in words %}
+<dt>{{ term.name }}</dt><dd>{{ term.plain }}</dd>
+{% endfor %}
+</dl>
+</section>
+{% endif %}
+{% for key, term in glossary.items() %}
+<div id="term-{{ key }}" class="term" popover><strong>{{ term.name }}.</strong> {{ term.plain }}</div>
+{% endfor %}

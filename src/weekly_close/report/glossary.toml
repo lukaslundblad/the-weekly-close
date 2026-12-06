@@ -1,0 +1,236 @@
+# The metrics glossary, as data.
+#
+# One entry per term the report shows. It feeds three things:
+#   - docs/metrics-glossary.md, generated from this file
+#     (uv run python -m weekly_close.report.glossary), so edit here, not there;
+#   - beginner mode's "Words in this report" list and the "i" buttons on the
+#     web page, which use `plain`;
+#   - the test that fails when a template explains a term with no entry.
+#
+# Fields per term:
+#   key           stable id, used by templates and explain.py
+#   name          the term as the report prints it
+#   meaning       the full definition (docs)
+#   keep_in_mind  what the number doesn't tell you (docs), optional
+#   plain         for someone who has never invested: one idea, two or three
+#                 short sentences, no advice, optional
+#
+# English only. Descriptions of the numbers, never signals to buy or sell.
+
+title = "Metrics glossary"
+intro = "What each number in the report means, in plain words, and what it does not tell you. The data comes from Yahoo Finance via yfinance; when a value is missing there, the report shows `N/A`."
+note = "These are descriptions of the numbers, not signals to buy or sell."
+
+[[section]]
+name = "Market overview"
+
+[[section.term]]
+key = "omxs30"
+name = "OMXS30"
+meaning = "Index of the 30 most traded shares on Nasdaq Stockholm. A quick read on the Swedish market as a whole."
+plain = "An index is a basket of shares tracked as one number. OMXS30 holds the 30 most traded Swedish shares, so it shows how the Swedish market did."
+
+[[section.term]]
+key = "sp500"
+name = "S&P 500"
+meaning = "Index of 500 large US companies. Used as the \"rest of the world\" reference."
+plain = "A basket of 500 large US companies. It shows how the biggest stock market in the world did."
+
+[[section.term]]
+key = "change"
+name = "Today / 1 week / 6 months"
+meaning = "Price change from the close at the start of the period to the latest close, as a percentage. Uses Yahoo's adjusted prices, so splits and dividend payouts do not show up as drops."
+plain = "How much the price moved over that period. +2% means a share worth 100 kr is now worth 102 kr."
+
+[[section]]
+name = "Performance and price"
+
+[[section.term]]
+key = "last_close"
+name = "Last close"
+meaning = "The price when the exchange last closed, in the stock's own currency."
+keep_in_mind = "On a weekend or holiday this is the last trading day's price."
+plain = "The price of one share when the stock exchange last closed for the day."
+
+[[section.term]]
+key = "range_52w"
+name = "52-week range"
+meaning = "Lowest and highest price over the past year."
+keep_in_mind = "Shows where today's price sits in the year, not where it is going."
+plain = "The lowest and highest price of the past year. It shows whether today's price is near the year's top or bottom."
+
+[[section.term]]
+key = "average_volume"
+name = "Average volume"
+meaning = "Shares traded per day, on average."
+keep_in_mind = "Low volume means bigger price jumps on small trades."
+plain = "How many shares change hands on a normal day. When few shares trade, a single large order can move the price a lot."
+
+[[section]]
+name = "Valuation"
+
+[[section.term]]
+key = "pe_ratio"
+name = "P/E ratio"
+meaning = "Price divided by the last 12 months' earnings per share: what you pay for one unit of yearly profit."
+keep_in_mind = "Not meaningful when earnings are negative or unusually low for one year. Compare within the same industry."
+plain = "How many kronor you pay for each krona of yearly profit. A higher number means buyers expect profits to grow, or that the share is expensive."
+
+[[section.term]]
+key = "forward_pe"
+name = "Forward P/E"
+meaning = "The same, but using analysts' estimate of next year's earnings."
+keep_in_mind = "Only as good as the estimate."
+plain = "Like P/E, but using what analysts guess the company will earn next year instead of what it earned last year."
+
+[[section.term]]
+key = "peg_ratio"
+name = "PEG ratio"
+meaning = "P/E divided by the expected yearly earnings growth (in percent). Around 1 means the P/E roughly matches the growth."
+keep_in_mind = "Depends on a growth forecast; often missing for Swedish stocks."
+plain = "P/E adjusted for how fast profits are expected to grow. Around 1 means the price is in line with the expected growth."
+
+[[section.term]]
+key = "eps"
+name = "EPS"
+meaning = "Earnings per share over the last 12 months."
+keep_in_mind = "One-off items can make it jump."
+plain = "The company's profit over the last year, divided by the number of shares. It is the slice of profit that belongs to one share."
+
+[[section.term]]
+key = "dividend_yield"
+name = "Dividend yield"
+meaning = "Yearly dividend divided by the share price."
+keep_in_mind = "Based on past dividends; a falling price raises the yield."
+plain = "A dividend is cash the company pays its owners. The yield says how much, per year, compared with the share price: 3% means 3 kr for every 100 kr of shares."
+
+[[section.term]]
+key = "ev_to_ebit"
+name = "EV/EBIT"
+meaning = "Enterprise value (market cap plus debt minus cash) divided by operating profit (EBIT) over the last 12 months, or the last year when Yahoo has no 12-month figure. The price of the whole business, debt included, per unit of operating profit."
+keep_in_mind = "Harder to flatter than P/E, and comparable between companies with different debt. Not shown for a loss, for banks (no EBIT), or when the accounts are in another currency than the share price."
+plain = "The price of the whole company, including its debts, compared with the profit its business makes in a year. Like P/E, but fairer between companies with and without debt."
+
+[[section.term]]
+key = "market_cap"
+name = "Market cap"
+meaning = "Share price times the number of shares: the market's price tag on the whole company."
+keep_in_mind = "`B` = billion, `T` = trillion, in the stock's currency."
+plain = "What it would cost to buy every share of the company at today's price."
+
+[[section]]
+name = "Profitability"
+intro = "From the last full year's annual report as Yahoo has it, so these change once a year."
+
+[[section.term]]
+key = "gross_profit_to_assets"
+name = "Gross profit to assets"
+meaning = "Gross profit (sales minus the direct cost of what was sold) divided by total assets. How much basic profit the company makes from everything it owns."
+keep_in_mind = "Research finds it predicts returns about as well as cheapness measures do. Compare within an industry: software needs few assets, steel many."
+plain = "How much profit the company makes from its sales, compared with everything it owns. Higher means it gets more out of each krona tied up in the business."
+
+[[section.term]]
+key = "roic"
+name = "ROIC"
+meaning = "Return on invested capital: operating profit after tax divided by the money invested in the business (debt plus equity, minus cash). Above the cost of capital, often around 8 to 10%, means growth creates value."
+keep_in_mind = "Uses the year's effective tax rate (20.6%, the Swedish rate, when it can't be worked out). Not meaningful for banks and investment companies."
+plain = "How much profit the business earns on the money put into it. 12% means 12 kr a year for every 100 kr invested."
+
+[[section.term]]
+key = "operating_margin"
+name = "Operating margin"
+meaning = "Operating profit divided by sales, with the change on the year before in percentage points (pp)."
+keep_in_mind = "The trend matters more than the level: margins differ a lot between industries."
+plain = "How much of each krona of sales is left as profit after running the business. 10% means 10 kr of profit for every 100 kr sold."
+
+[[section]]
+name = "Momentum"
+
+[[section.term]]
+key = "momentum_12_1"
+name = "Momentum (12 months, skipping the last month)"
+meaning = "Price change from 12 months ago to 1 month ago. Stocks that rose over the past year have tended to keep doing better than others for a while."
+keep_in_mind = "The latest month is left out on purpose: very recent winners tend to give some of it back. Momentum can turn sharply when the market does."
+plain = "How much the price rose or fell over the past year, leaving out the latest month. Shares that rose for a year have tended to keep rising for a while, but not always."
+
+[[section]]
+name = "Risk"
+
+[[section.term]]
+key = "beta"
+name = "Beta"
+meaning = "How much the stock tends to move when the market moves. 1 = like the market, above 1 = more, below 1 = less."
+keep_in_mind = "Measured against a US index by Yahoo, and on past data."
+plain = "How much the share tends to move when the whole market moves. Above 1 means bigger swings than the market, below 1 smaller."
+
+[[section.term]]
+key = "volatility"
+name = "Volatility"
+meaning = "How much the price swings from day to day over the last 6 months, scaled to a yearly rate (the standard deviation of daily returns times the square root of 252)."
+keep_in_mind = "Below about 20% is calm for a single stock, above about 35% is bumpy. It counts rises and falls alike, and says nothing about direction."
+plain = "How much the price jumps around. A higher number means bigger ups and downs, so the value of your shares can change more in a short time."
+
+[[section.term]]
+key = "max_drawdown"
+name = "Largest fall from a high"
+meaning = "The biggest drop from a peak to a later low over the last 6 months, as a percentage of the peak."
+keep_in_mind = "What someone who bought at the worst moment would have been down at most. A past fall does not predict the next one."
+plain = "The biggest drop from a high point over the last six months. It shows how far the price can fall before it recovers."
+
+[[section]]
+name = "Ownership and analysts"
+
+[[section.term]]
+key = "institutional_ownership"
+name = "Institutional ownership"
+meaning = "Share of the company held by funds, pension funds and other institutions."
+
+[[section.term]]
+key = "insider_ownership"
+name = "Insider ownership"
+meaning = "Share held by board members, managers and large owners close to the company."
+
+[[section.term]]
+key = "insider_transactions"
+name = "Insider transactions"
+meaning = "Recent purchases and sales by insiders, as reported to Yahoo."
+
+[[section.term]]
+key = "analyst_ratings"
+name = "Analyst ratings"
+meaning = "How many analysts currently say buy, hold or sell, from the latest month Yahoo has."
+plain = "Analysts are people at banks who study companies for a living. This counts how many of them currently say buy, hold or sell. They are often wrong."
+
+[[section.term]]
+key = "earnings_calendar"
+name = "Earnings calendar"
+meaning = "Upcoming dates when the company is scheduled to publish results."
+
+[[section]]
+name = "Insider purchases and short interest"
+intro = "From Finansinspektionen (FI), the Swedish financial regulator, which publishes both registers free of charge. Matched to each stock by company name; a stock FI lists under a different name shows nothing."
+
+[[section.term]]
+key = "insider_purchases"
+name = "Insider purchases"
+meaning = "Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published by FI in the last 14 days. Trades tied to share programmes are left out."
+keep_in_mind = "Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. Insiders only have to report once their trades pass EUR 20,000 in a year."
+plain = "People who run the company buying its shares with their own money. They know the company best, so a purchase can be a sign they think the price is too low."
+
+[[section.term]]
+key = "cluster_buy"
+name = "Cluster buy"
+meaning = "Two or more different insiders bought shares in the same 14 days."
+keep_in_mind = "The strongest form of the signal, and also highlighted in \"The week in two minutes\"."
+plain = "Several different people who run the company bought shares at about the same time. That says more than one person buying."
+
+[[section.term]]
+key = "short_interest"
+name = "Short interest"
+meaning = "The share of the company's stock that investors have borrowed and sold, betting the price will fall: the sum of all positions of 0.1% or more reported to FI. The change is on the previous week's report."
+keep_in_mind = "Heavily shorted stocks have tended to do worse than lightly shorted ones. Positions below 0.1% need not be reported, so \"below 0.1%\" can still mean some short selling."
+plain = "Some investors borrow shares and sell them, hoping to buy them back cheaper later. Short interest is how much of the company is sold this way: a bet that the price will fall."
+
+[[section]]
+name = "AI outlook"
+text = "The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead."

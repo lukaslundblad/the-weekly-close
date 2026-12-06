@@ -45,6 +45,14 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 - Largest fall from a high (6 months): {{ m.max_drawdown | signed }}
 - Momentum (12 months, skipping the last month): {{ m.momentum_12_1 | signed }}
 
+{% if explain %}
+#### What this means
+
+{% for line in explain %}
+- {{ line.text }}
+{% endfor %}
+
+{% endif %}
 {% if s.news %}
 ### Recent news
 

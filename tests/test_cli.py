@@ -100,6 +100,15 @@ class CommandTests(unittest.TestCase):
             self.run_args("report", "--no-forecast", "--tickers", "SWEC-B.ST")
         generate.assert_called_once_with(self.connection, ["SWEC-B.ST"], include_outlook=False)
 
+    def test_beginner_flag(self) -> None:
+        from unittest.mock import patch
+
+        with patch("weekly_close.cli.generate_weekly_report", return_value="r.md") as generate:
+            self.run_args("report", "--beginner", "--tickers", "SWEC-B.ST")
+        generate.assert_called_once_with(
+            self.connection, ["SWEC-B.ST"], include_outlook=True, audience="beginner"
+        )
+
     def test_report_with_explicit_tickers(self) -> None:
         from unittest.mock import patch
 

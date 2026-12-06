@@ -125,7 +125,28 @@ def color_changes(fragment: str) -> str:
     return "".join(parts)
 
 
-def write_html_report(report_path: Path) -> Path:
+# Beginner mode only: "i" buttons that open a definition (the popover
+# attribute, no script), the plain-language lines, and the switch that hides them.
+BEGINNER_STYLE = """
+.switch { display:flex; align-items:flex-start; gap:8px; margin:0 0 20px; font-size:14px; cursor:pointer; }
+.switch input { flex:none; width:18px; height:18px; margin:1px 0 0; accent-color:var(--up); }
+body:has(#plain-notes:not(:checked)) .plain { display:none; }
+.plain { background:var(--paper); border-radius:6px; padding:4px 14px 8px; margin:10px 0; }
+.plain h3 { margin-top:10px; }
+.tip { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;
+       font:600 11px/1 Georgia, serif; width:18px; height:18px; padding:0; margin-left:4px; border-radius:50%;
+       border:1px solid var(--muted); background:var(--card); color:var(--muted); cursor:pointer; vertical-align:1px; }
+.tip:hover, .tip:focus-visible { border-color:var(--up); color:var(--up); }
+[popover].term { max-width:min(340px, 90vw); padding:14px 16px; border:1px solid var(--rule); border-radius:8px;
+                 background:var(--card); color:var(--ink); box-shadow:0 6px 24px rgba(0,0,0,.18); font-size:14px; }
+[popover].term::backdrop { background:transparent; }
+dl.words dt { font-weight:600; margin-top:8px; }
+dl.words dd { margin:2px 0 0; }
+@media print { .switch, .tip { display:none; } }
+"""
+
+
+def write_html_report(report_path: Path, audience: str = "standard") -> Path:
     """Write ``<report>.html`` from the report's ``.json`` data; returns its path.
 
     ``report_path`` may be the ``.json`` or the ``.md`` file of a report.
@@ -138,7 +159,7 @@ def write_html_report(report_path: Path) -> Path:
     if not data_path.is_file():
         raise FileNotFoundError(f"No report data next to {report_path} (expected {data_path.name})")
     html_path = data_path.with_suffix(".html")
-    html_path.write_text(render_html(WeeklyReport.load(data_path)), encoding="utf-8")
+    html_path.write_text(render_html(WeeklyReport.load(data_path), audience), encoding="utf-8")
     return html_path
 
 
@@ -153,13 +174,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Write the HTML page for a report (default: the newest report in output/).",
     )
     parser.add_argument("report", nargs="?", type=Path, help="the report's .json or .md file")
+    parser.add_argument(
+        "--beginner",
+        action="store_true",
+        help="beginner mode: plain-language notes and definitions for every term",
+    )
     args = parser.parse_args(argv)
     report_path = args.report or latest_report_data()
     if report_path is None:
         print("No report found. Generate one first.", file=sys.stderr)
         return 1
     try:
-        print(write_html_report(Path(report_path)))
+        print(write_html_report(Path(report_path), "beginner" if args.beginner else "standard"))
     except FileNotFoundError as exc:
         print(exc, file=sys.stderr)
         return 1

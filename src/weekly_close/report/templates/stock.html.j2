@@ -1,4 +1,5 @@
 {% set m = s.metrics %}
+{% set explain = explanations.get(s.ticker, []) if explanations is defined else [] %}
 <article id="stock-{{ s.ticker | anchor }}"><h2>{{ s.ticker }}</h2>
 {% if s.error == "no_prices" %}
 <p>Unable to fetch price history.</p>
@@ -11,7 +12,7 @@
 <li>1 week: {{ change(s.performance.one_week) }}</li>
 <li>6 months: {{ change(s.performance.six_months) }}</li>
 </ul>
-<p><strong>Last close:</strong> {{ s.last_close | currency(s.currency) }}</p>
+<p><strong>Last close{{ tip("last_close") }}:</strong> {{ s.last_close | currency(s.currency) }}</p>
 {% if s.context %}
 <ul>
 {% for line in s.context %}
@@ -25,23 +26,32 @@
 {% endif %}
 <h3>Metrics</h3>
 <ul>
-<li>P/E ratio: {{ m.pe_ratio | ratio }}</li>
-<li>Forward P/E: {{ m.forward_pe | ratio }}</li>
-<li>EV/EBIT: {{ m.ev_to_ebit | ratio }}</li>
-<li>PEG ratio: {{ m.peg_ratio | ratio }}</li>
-<li>EPS: {{ m.eps | currency(s.currency) }}</li>
-<li>Dividend yield: {{ m.dividend_yield | percent }}</li>
-<li>Market cap: {{ m.market_cap | compact(s.currency) }}</li>
-<li>Gross profit to assets: {{ m.gross_profit_to_assets | percent }}</li>
-<li>Return on invested capital (ROIC): {{ m.roic | percent }}</li>
-<li>Operating margin: {{ m.operating_margin | percent }}{% if m.operating_margin_change is not none %} ({{ m.operating_margin_change | points }} on the year before){% endif %}</li>
-<li>Beta: {{ m.beta | ratio }}</li>
-<li>52-week range: {{ m.fifty_two_week_low | currency(s.currency) }} – {{ m.fifty_two_week_high | currency(s.currency) }}</li>
-<li>Average volume: {{ m.average_volume | compact }} shares/day</li>
-<li>Volatility (6 months, yearly rate): {{ m.volatility | percent }}</li>
-<li>Largest fall from a high (6 months): {{ change(m.max_drawdown) }}</li>
-<li>Momentum (12 months, skipping the last month): {{ change(m.momentum_12_1) }}</li>
+<li>P/E ratio{{ tip("pe_ratio") }}: {{ m.pe_ratio | ratio }}</li>
+<li>Forward P/E{{ tip("forward_pe") }}: {{ m.forward_pe | ratio }}</li>
+<li>EV/EBIT{{ tip("ev_to_ebit") }}: {{ m.ev_to_ebit | ratio }}</li>
+<li>PEG ratio{{ tip("peg_ratio") }}: {{ m.peg_ratio | ratio }}</li>
+<li>EPS{{ tip("eps") }}: {{ m.eps | currency(s.currency) }}</li>
+<li>Dividend yield{{ tip("dividend_yield") }}: {{ m.dividend_yield | percent }}</li>
+<li>Market cap{{ tip("market_cap") }}: {{ m.market_cap | compact(s.currency) }}</li>
+<li>Gross profit to assets{{ tip("gross_profit_to_assets") }}: {{ m.gross_profit_to_assets | percent }}</li>
+<li>Return on invested capital (ROIC){{ tip("roic") }}: {{ m.roic | percent }}</li>
+<li>Operating margin{{ tip("operating_margin") }}: {{ m.operating_margin | percent }}{% if m.operating_margin_change is not none %} ({{ m.operating_margin_change | points }} on the year before){% endif %}</li>
+<li>Beta{{ tip("beta") }}: {{ m.beta | ratio }}</li>
+<li>52-week range{{ tip("range_52w") }}: {{ m.fifty_two_week_low | currency(s.currency) }} – {{ m.fifty_two_week_high | currency(s.currency) }}</li>
+<li>Average volume{{ tip("average_volume") }}: {{ m.average_volume | compact }} shares/day</li>
+<li>Volatility (6 months, yearly rate){{ tip("volatility") }}: {{ m.volatility | percent }}</li>
+<li>Largest fall from a high (6 months){{ tip("max_drawdown") }}: {{ change(m.max_drawdown) }}</li>
+<li>Momentum (12 months, skipping the last month){{ tip("momentum_12_1") }}: {{ change(m.momentum_12_1) }}</li>
 </ul>
+{% if explain %}
+<div class="plain"><h3>What this means</h3>
+<ul>
+{% for line in explain %}
+<li>{{ line.text }}{{ tip(line.term) }}</li>
+{% endfor %}
+</ul>
+</div>
+{% endif %}
 {% if s.news %}
 <h3>Recent news</h3>
 <ul>
@@ -86,7 +96,7 @@
 </ul>
 {% endif %}
 {% if s.insider_buying %}
-<h3>Insider purchases</h3>
+<h3>Insider purchases{{ tip("insider_purchases") }}</h3>
 {% if s.insider_buying.cluster %}
 <p><strong>Cluster buy:</strong> {{ s.insider_buying.people }} different insiders bought shares in the last {{ s.insider_buying.window_days }} days.</p>
 {% endif %}
@@ -99,12 +109,12 @@
 {% endif %}
 {% if s.short_interest %}
 {% set si = s.short_interest %}
-<h3>Short interest</h3>
+<h3>Short interest{{ tip("short_interest") }}</h3>
 <ul><li>{% if si.percent is not none %}{{ si.percent | percent }} of the shares sold short{% else %}Below 0.1% (no reported positions){% endif %}{% if si.change is not none %} ({{ si.change | points }} on last week){% endif %}{% if si.as_of %}, latest position {{ si.as_of }}{% endif %}</li></ul>
 <p><em>Source: Finansinspektionen, net short positions of 0.1% or more.</em></p>
 {% endif %}
 {% if s.analysts %}
-<h3>Analyst ratings</h3>
+<h3>Analyst ratings{{ tip("analyst_ratings") }}</h3>
 <ul><li>{{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analysts)</li></ul>
 {% endif %}
 {% if s.earnings %}

@@ -63,7 +63,7 @@ from weekly_close.report.model import (
     StockSnapshot,
     WeeklyReport,
 )
-from weekly_close.report.render import render_html, render_markdown, render_stock_markdown
+from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
@@ -586,11 +586,16 @@ def prefetch_prices(tickers: Iterable[str]) -> None:
         list(pool.map(fetch, tickers))
 
 
-def generate_weekly_report(connection, tickers: Iterable[str], include_outlook: bool = True) -> str:
+def generate_weekly_report(
+    connection, tickers: Iterable[str], include_outlook: bool = True, audience: str | None = None
+) -> str:
     """Collect, render and save the report; returns the Markdown file's path.
 
     The same report is written as ``.json`` (the data), ``.md`` and ``.html``.
+    ``audience="beginner"`` (or ``WEEKLY_CLOSE_AUDIENCE=beginner``) renders the
+    Markdown and HTML with plain-language notes; the data is the same.
     """
+    audience = report_audience(audience)
     tickers = list(tickers)
     with yahoo.run_cache(), run_summary.tracking():
         log.info("Generating the report for %d stock(s)", len(tickers))
@@ -599,7 +604,7 @@ def generate_weekly_report(connection, tickers: Iterable[str], include_outlook: 
         for ticker, section in stock_sections:
             # SQLite connections belong to one thread, so sections are saved here.
             save_report(connection, ticker, section)
-        return save_report_files(connection, report)
+        return save_report_files(connection, report, audience)
 
 
 def new_report(generated: datetime) -> WeeklyReport:
@@ -687,15 +692,15 @@ def report_path_for(generated: str, suffix: str = ".md") -> Path:
     return OUTPUT_DIR / f"{REPORT_FILE_PREFIX}{safe_name}{suffix}"
 
 
-def save_report_files(connection, report: WeeklyReport) -> str:
+def save_report_files(connection, report: WeeklyReport, audience: str = "standard") -> str:
     """Write the JSON data, the Markdown and the HTML; returns the Markdown path."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     markdown_path = report_path_for(report.generated)
     report.save(markdown_path.with_suffix(".json"))
-    text = render_markdown(report)
+    text = render_markdown(report, audience)
     markdown_path.write_text(text, encoding="utf-8")
     try:
-        markdown_path.with_suffix(".html").write_text(render_html(report), encoding="utf-8")
+        markdown_path.with_suffix(".html").write_text(render_html(report, audience), encoding="utf-8")
     except Exception as exc:  # The HTML page is a convenience; the report is saved.
         log.warning("could not write the HTML page: %r", exc)
     save_report_file(

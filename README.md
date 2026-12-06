@@ -13,6 +13,7 @@ The Weekly Close collects price data, key metrics, news, ownership information a
 - **Per-stock section**: performance, key metrics, recent news, analyst notes, ownership, insider activity and price charts (via [yfinance](https://github.com/ranaroussi/yfinance) and matplotlib).
 - **Press release mining** (`news/cision.py`): searches Cision RSS for a company's own releases, classifies financial reports (interim reports, year-end reports, earnings, in English and Swedish), and extracts the full text from the release page, or from the PDF when `pdfminer.six` is installed.
 - **AI outlook** (optional): the model receives the metrics, news and press-release text and returns a structured JSON outlook (Summary, Strengths, Risks, Outlook) that is rendered into the report. If the model is unavailable (no API key, or a 503 / high-demand error), a deterministic rule-based summary is used instead so the report still completes.
+- **Beginner mode** (`--beginner`): the same report with a plain-language "What this means" note under each stock's numbers, an "i" next to every term that opens its definition on the web page, and the words used explained once at the end. Written by fixed rules from a vetted glossary, not by the language model.
 - **Q&A**: ask a question and the model answers from the generated report.
 
 ## Getting started
@@ -35,6 +36,7 @@ uv run weekly-close add VOLV-B.ST --name Volvo
 uv run weekly-close list
 uv run weekly-close report --no-outlook             # prints the report's path
 uv run weekly-close report --tickers SWEC-B.ST      # report on other tickers than the watchlist
+uv run weekly-close report --beginner               # plain-language notes for someone new to stocks
 ```
 
 To seed a sample Swedish watchlist (writes `watchlist.txt`):
@@ -59,6 +61,7 @@ Each report is saved three ways in `output/`, with the same name: `.json` (the d
 
 ```powershell
 uv run python -m weekly_close.report.html     # newest report in output/, or pass its .json or .md
+uv run python -m weekly_close.report.html --beginner   # the same page in beginner mode
 ```
 
 The web edition (one page per week, an archive, sparklines and interactive charts) is built into `output/site/` with `uv run python -m weekly_close.web`; see [docs/web-edition.md](docs/web-edition.md) for the Sunday workflow and where it can be published.
@@ -99,6 +102,7 @@ All code lives in the `weekly_close` package under `src/`:
 | `report/builder.py` | Collects the week's data into one report object and draws the charts |
 | `report/model.py` | The report as data, saved as JSON next to each report |
 | `report/render.py` | Renders the report to Markdown and HTML with Jinja2 templates (`report/templates/`) |
+| `report/explain.py`, `report/glossary.toml` | Beginner mode: plain "what this means" lines from fixed rules, and the glossary they draw on |
 | `world.py` | World markets table (indices, currencies, commodities, rates) |
 | `watchlist.py` | The watchlist file and search by company name |
 | `run_summary.py` | One-line summary of each run in the log: what worked, what failed |
