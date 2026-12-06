@@ -36,6 +36,15 @@ MONTH_NAMES = (
 )
 
 
+def surprise_text(value: float | None) -> str:
+    """An earnings surprise in words: "a 9.0% beat", "a 3.1% miss", "in line"."""
+    if value is None:
+        return "N/A"
+    if abs(value) < 0.005:
+        return "in line"
+    return f"a {abs(value) * 100:.1f}% {'beat' if value > 0 else 'miss'}"
+
+
 def long_date(value: str | date) -> str:
     """"Friday 4 December 2026"."""
     day = date.fromisoformat(value) if isinstance(value, str) else value
@@ -82,6 +91,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         world_flag=world_flag,
         inline_md=lambda text: Markup(inline_markdown(text)),
         sparkline=sparkline_svg,
+        surprise=surprise_text,
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
     )
