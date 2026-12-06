@@ -10,9 +10,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }}</title>
 <style>{{ style | safe }}</style>
+{% block head_extra %}{% endblock %}
 </head>
 <body>
 <div class="page">
+{% block masthead_nav %}{% endblock %}
 <header><h1>{{ title }}</h1><p><em>Prices as of {{ r.prices_as_of | long_date }} · generated {{ r.generated[:16] }}</em></p></header>
 {% if beginner is defined and beginner %}
 <label class="switch"><input type="checkbox" id="plain-notes" checked><span>Plain-language notes: what the numbers mean, and an <span class="tip" aria-hidden="true">i</span> next to terms that explains them</span></label>
@@ -77,10 +79,11 @@
 <section><h2>At a glance</h2>
 {% if r.overview %}
 <table>
-<thead><tr><th>Stock</th><th align="right">Last close</th><th align="right">1 week</th><th align="right">6 months</th></tr></thead>
+{% set trends = r.overview | selectattr("closes") | list | length > 0 %}
+<thead><tr><th>Stock</th><th align="right">Last close</th><th align="right">1 week</th><th align="right">6 months</th>{% if trends %}<th>6-month trend</th>{% endif %}</tr></thead>
 <tbody>
 {% for row in r.overview %}
-<tr><td><a href="#stock-{{ row.ticker | anchor }}">{{ row.ticker }}</a></td><td align="right">{{ row.last | currency(row.currency) }}</td><td align="right">{{ change(row.one_week) }}</td><td align="right">{{ change(row.six_months) }}</td></tr>
+<tr><td><a href="#stock-{{ row.ticker | anchor }}">{{ row.ticker }}</a></td><td align="right">{{ row.last | currency(row.currency) }}</td><td align="right">{{ change(row.one_week) }}</td><td align="right">{{ change(row.six_months) }}</td>{% if trends %}<td>{{ row.closes | sparkline(row.ticker ~ ", daily closes over 6 months") }}</td>{% endif %}</tr>
 {% endfor %}
 </tbody>
 </table>
@@ -106,7 +109,9 @@
 {% elif not r.stocks %}
 <p>No watched tickers found. Add a ticker to begin.</p>
 {% endif %}
+{% block footer_extra %}{% endblock %}
 <footer>Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
 </div>
+{% block body_end %}{% endblock %}
 </body>
 </html>

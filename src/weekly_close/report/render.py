@@ -25,8 +25,9 @@ from weekly_close.report.formatting import (
 )
 from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
 from weekly_close.report.glossary import load_glossary
-from weekly_close.report.html import BEGINNER_STYLE, STYLE, color_changes
+from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
 from weekly_close.report.model import StockSnapshot, WeeklyReport
+from weekly_close.report.sparkline import sparkline_svg
 from weekly_close.world import format_world_change, format_world_last, world_flag
 
 # English names, independent of the computer's locale setting.
@@ -82,6 +83,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         world_last=format_world_last,
         world_flag=world_flag,
         inline_md=lambda text: Markup(inline_markdown(text)),
+        sparkline=sparkline_svg,
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
     )
@@ -158,4 +160,43 @@ def render_html(report: WeeklyReport, audience: str = "standard") -> str:
     style = STYLE + BEGINNER_STYLE if context["beginner"] else STYLE
     return _env("html").get_template("report.html.j2").render(
         r=report, standouts=_standouts(report), style=style, **context
+    )
+
+
+def price_series(report: WeeklyReport) -> list[dict]:
+    """Each watchlist row's daily closes, for the web edition's interactive charts."""
+    return [
+        {
+            "ticker": row.ticker,
+            "anchor": heading_anchor(row.ticker),
+            "currency": row.currency,
+            "dates": row.dates,
+            "closes": row.closes,
+        }
+        for row in report.overview
+        if len(row.closes) >= 2 and len(row.dates) == len(row.closes)
+    ]
+
+
+def render_web_edition(report: WeeklyReport, previous=None, following=None) -> str:
+    """The week's page on the web: the desktop page plus archive links and live charts.
+
+    ``previous`` and ``following`` are the neighbouring editions (objects with
+    ``slug`` and ``week``), or None.
+    """
+    return _env("html").get_template("web.html.j2").render(
+        r=report,
+        standouts=_standouts(report),
+        style=STYLE,
+        web_style=WEB_STYLE,
+        previous=previous,
+        following=following,
+        series=price_series(report),
+    )
+
+
+def render_archive(editions) -> str:
+    """The site's front page: the latest edition's summary and every week, newest first."""
+    return _env("html").get_template("archive.html.j2").render(
+        editions=list(editions), style=STYLE, web_style=WEB_STYLE
     )

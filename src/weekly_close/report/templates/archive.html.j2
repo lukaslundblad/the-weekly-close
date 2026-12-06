@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>The Weekly Close: all editions</title>
+<style>{{ style | safe }}</style>
+<style>{{ web_style | safe }}</style>
+</head>
+<body>
+<div class="page archive">
+<header><h1>The Weekly Close</h1><p><em>A weekly market briefing for a personal watchlist. {{ editions | length }} edition{{ "" if editions | length == 1 else "s" }}.</em></p></header>
+{% if editions %}
+{% set latest = editions[0] %}
+<section class="lead"><h2><a href="{{ latest.slug }}/">Latest: week {{ latest.week }}, {{ latest.week_year }}</a></h2>
+<p><em>Prices as of {{ latest.prices_as_of | long_date }}</em></p>
+{% if latest.summary %}
+<ul>
+{% for line in latest.summary %}
+<li>{{ line | inline_md | color_changes }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+</section>
+<section><h2>Archive</h2>
+<table>
+<thead><tr><th>Edition</th><th>Prices as of</th><th>Stocks</th></tr></thead>
+<tbody>
+{% for edition in editions %}
+<tr><td><a href="{{ edition.slug }}/">Week {{ edition.week }}, {{ edition.week_year }}</a></td><td>{{ edition.prices_as_of | long_date }}</td><td>{{ edition.stocks }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</section>
+{% else %}
+<p>No editions yet.</p>
+{% endif %}
+<footer>Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
+</div>
+</body>
+</html>

@@ -56,6 +56,13 @@ a { color:var(--ink); text-decoration-color:#B9B4A8; }
 a:hover { color:var(--up); }
 .up { color:var(--up); font-weight:600; }
 .down { color:var(--down); font-weight:600; }
+.spark { display:block; overflow:visible; }
+.spark polyline { stroke:var(--muted); }
+.spark circle { fill:var(--muted); }
+.spark.up polyline { stroke:var(--up); }
+.spark.up circle { fill:var(--up); }
+.spark.down polyline { stroke:var(--down); }
+.spark.down circle { fill:var(--down); }
 footer { margin-top:32px; color:var(--muted); font-size:12px; }
 /* Follows the reader's system setting. Charts keep their light background. */
 @media (prefers-color-scheme: dark) {
@@ -73,6 +80,29 @@ footer { margin-top:32px; color:var(--muted); font-size:12px; }
   section, article { margin-bottom:12px; break-inside:avoid-page; }
   a { text-decoration:none; }
 }
+"""
+
+
+# Extra rules for the web edition (``web.html.j2``) and its archive page.
+WEB_STYLE = """
+nav.edition { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:13px; color:var(--muted); margin-bottom:10px; }
+nav.edition a { font-weight:600; }
+.pricechart { margin:8px 0 0; }
+.pricechart .ranges { display:flex; gap:4px; margin-bottom:4px; }
+.pricechart button { font:inherit; font-size:12px; padding:2px 10px; border:1px solid var(--rule);
+                     border-radius:4px; background:var(--card); color:var(--muted); cursor:pointer; }
+.pricechart button[aria-pressed=true] { background:var(--ink); color:var(--card); border-color:var(--ink); }
+.pricechart svg { display:block; width:100%; height:auto; touch-action:none; }
+.pricechart .line { fill:none; stroke:var(--muted); stroke-width:1.8; stroke-linejoin:round; }
+.pricechart .up .line { stroke:var(--up); }
+.pricechart .down .line { stroke:var(--down); }
+.pricechart .grid { stroke:var(--hair); }
+.pricechart .axis { fill:var(--muted); font-size:11px; }
+.pricechart .cursor line { stroke:var(--muted); stroke-dasharray:3 3; }
+.pricechart .cursor circle { fill:var(--ink); }
+.pricechart figcaption { font-size:13px; color:var(--muted); min-height:1.5em; font-variant-numeric:tabular-nums; }
+.page.archive { max-width:880px; }
+@media print { nav.edition, .pricechart .ranges { display:none; } }
 """
 
 

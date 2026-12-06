@@ -719,6 +719,11 @@ def save_report_files(connection, report: WeeklyReport, audience: str = "standar
     return str(markdown_path.resolve())
 
 
+def _iso_day(day) -> str:
+    """A price history's index entry (a Timestamp) as an ISO date."""
+    return day.date().isoformat() if hasattr(day, "date") else str(day)[:10]
+
+
 def _overview_row(ticker: str) -> OverviewRow | None:
     """Last close and performance for one stock, or None without price data."""
     history = fetch_stock_data(ticker, 180)
@@ -734,6 +739,8 @@ def _overview_row(ticker: str) -> OverviewRow | None:
         currency=fetch_stock_metrics(ticker).get("currency"),
         one_week=performance.get("one_week"),
         six_months=performance.get("six_months"),
+        dates=[_iso_day(day) for day in closes.index],
+        closes=[round(float(value), 4) for value in closes],
     )
 
 
