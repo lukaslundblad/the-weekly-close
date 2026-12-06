@@ -319,6 +319,7 @@ class TestReportGenerator(unittest.TestCase):
 class TestReportResilience(unittest.TestCase):
     """One failing stock or data source must not cost the whole report."""
 
+    @patch("weekly_close.report.builder.fetch_rates", return_value=None)
     @patch("weekly_close.report.builder.load_seen")
     @patch("weekly_close.report.builder._save_seen_safely")
     @patch("weekly_close.report.builder.prefetch_prices")
@@ -350,6 +351,7 @@ class TestReportResilience(unittest.TestCase):
         self.assertEqual([stock.ticker for stock in report.stocks], tickers)
         self.assertEqual([c.args[1] for c in save_report_mock.call_args_list], tickers)
 
+    @patch("weekly_close.report.builder.fetch_rates", return_value=None)
     @patch("weekly_close.report.builder.collect_registers", side_effect=lambda: Registers(today=date(2026, 12, 6)))
     @patch("weekly_close.report.builder.prefetch_prices")
     @patch("weekly_close.report.builder.save_report")
@@ -357,7 +359,7 @@ class TestReportResilience(unittest.TestCase):
     @patch("weekly_close.report.builder.collect_indexes")
     @patch("weekly_close.report.builder.collect_stock")
     def test_failing_stock_does_not_abort_the_report(
-        self, section_mock, index_mock, save_files_mock, save_report_mock, _prefetch, _registers
+        self, section_mock, index_mock, save_files_mock, save_report_mock, _prefetch, _registers, _rates
     ):
         from weekly_close.report.builder import generate_weekly_report
 

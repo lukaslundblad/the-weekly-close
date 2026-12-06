@@ -59,6 +59,23 @@ class WorldMarkets:
 
 
 @dataclass
+class RateRow:
+    name: str  # "Riksbank policy rate"
+    value: float  # a fraction: 0.0175 = 1.75%
+    week_change: float | None  # a fraction; shown in basis points
+    as_of: str  # ISO date of the latest observation
+
+
+@dataclass
+class RatesPanel:
+    """Swedish rates from the Riksbank (``rates.py``)."""
+
+    rows: list[RateRow] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)  # series without data
+    failed: bool = False  # no series could be fetched
+
+
+@dataclass
 class Event:
     day: str  # ISO date
     ticker: str
@@ -224,6 +241,7 @@ class WeeklyReport:
     prices_as_of: str  # ISO date of the last trading day
     week_summary: list[str] = field(default_factory=list)
     world: WorldMarkets = field(default_factory=WorldMarkets)
+    rates: RatesPanel | None = None  # None: reports from before the rates panel
     indexes: list[IndexSnapshot] = field(default_factory=list)
     indexes_failed: bool = False
     coming_up: list[Event] = field(default_factory=list)
