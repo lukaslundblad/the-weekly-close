@@ -6,6 +6,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- Web edition: a static site with one page per week at `/YYYY-WW/`, an archive page and `/latest/`, built with `python -m weekly_close.web` ([docs](docs/web-edition.md)). Week pages get interactive price charts (1M / 3M / 6M, the close for any day on hover).
+- Six-month sparklines in the "At a glance" table of the HTML page and the web edition; the report data now keeps each watchlist stock's daily closes.
+- `Weekly publish` workflow: builds the web edition every Sunday and keeps the archive between runs, opens an issue when a run fails, and deploys to Cloudflare Pages or GitHub Pages only when a target is configured. Off until enabled.
 - Press releases in the report: each stock gets a "Press releases" section with the company's own Cision releases from the last 30 days (or the latest one, if older), with financial reports marked. Releases are found by company name, since searching by ticker found nothing.
 - `LLM_PROVIDER` setting (`gemini` or `none`, default `gemini`): `none` keeps the LLM off even when an API key is set. Providers sit behind a small interface, so another free provider can be added later.
 - One automatic retry, after a short pause, when Gemini reports it is busy (503 / overloaded).
