@@ -46,6 +46,8 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
+| `report/explain.py` | Beginner mode's "what this means" lines: one pure function per metric with fixed bands, risk first, watchlist middle once 3 stocks have the number. No advice, no LLM |
+| `report/glossary.py`, `report/glossary.toml` | The glossary as data (term, meaning, keep in mind, plain definition); generates `docs/metrics-glossary.md` |
 | `report/html.py` | Page style (`STYLE`) and the command that rebuilds a report's HTML page from its `.json` |
 | `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
@@ -72,6 +74,7 @@ Env vars:
 - `LLM_PROVIDER=gemini|none` (default `gemini`; `none` always uses the rule-based fallback).
 - `LLM_MOCK=1`: fixed sample outlook for development.
 - `WEEKLY_CLOSE_NO_LLM_CACHE=1`: skip the 24-hour outlook cache in `output/llm_cache.json`, e.g. while changing the prompt.
+- `WEEKLY_CLOSE_AUDIENCE=standard|beginner` (default `standard`; `report --beginner` does the same): beginner mode for the Markdown and HTML.
 - `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`). Last week's short interest (`short_interest.json`) is kept in the same folder.
 - `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 
@@ -83,6 +86,7 @@ CI: one workflow, `.github/workflows/ci.yml` (`uv sync --locked`, entry point ch
 
 - The Gemini key and `LLM_PROVIDER` are read at call time: tests set them with `patch.dict(os.environ, {"GOOGLE_API_KEY": ..., "GEMINI_API_KEY": ""})` (an empty value counts as unset). Patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`, and `weekly_close.llm.client.time.sleep` to skip the busy-retry pause. Run tests with the key unset too: CI has no key.
 - The Markdown report is checked byte for byte against `tests/data/golden_report.md`, built from fixed offline data (`tests/report_fixture.py`). After an intended change to the report text, regenerate it with `uv run python tests/report_fixture.py` and review the diff.
+- `docs/metrics-glossary.md` is generated: edit `report/glossary.toml`, then run `uv run python -m weekly_close.report.glossary`; a test fails while they differ. A new metric needs a glossary entry and a `tip("key")` in `stock.html.j2`; a test fails when a `tip` key has no plain definition.
 - Templates use `trim_blocks`/`lstrip_blocks`: a line ending in a `{% ... %}` tag loses its newline, so blank lines in `.md.j2` templates are deliberate.
 - Stock sections are built in parallel threads: anything they share (caches, files, charts) needs a lock, and the SQLite connection must only be used on the calling thread.
 - Windows / PowerShell 5.1: `Set-Content -Encoding utf8` writes a BOM, which breaks `pyproject.toml` parsing. Write files with editor tools or .NET `UTF8Encoding($false)`. Passing strings with embedded double quotes to native commands (e.g. `git commit -m`) can break; use `-F <file>`.

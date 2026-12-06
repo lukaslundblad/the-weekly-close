@@ -1,5 +1,7 @@
 # Metrics glossary
 
+<!-- Generated from src/weekly_close/report/glossary.toml by `uv run python -m weekly_close.report.glossary`. Edit the TOML, not this file. -->
+
 What each number in the report means, in plain words, and what it does not tell you. The data comes from Yahoo Finance via yfinance; when a value is missing there, the report shows `N/A`.
 
 > These are descriptions of the numbers, not signals to buy or sell.
@@ -53,6 +55,8 @@ From the last full year's annual report as Yahoo has it, so these change once a 
 | Term | Meaning | Keep in mind |
 |------|---------|--------------|
 | **Beta** | How much the stock tends to move when the market moves. 1 = like the market, above 1 = more, below 1 = less. | Measured against a US index by Yahoo, and on past data. |
+| **Volatility** | How much the price swings from day to day over the last 6 months, scaled to a yearly rate (the standard deviation of daily returns times the square root of 252). | Below about 20% is calm for a single stock, above about 35% is bumpy. It counts rises and falls alike, and says nothing about direction. |
+| **Largest fall from a high** | The biggest drop from a peak to a later low over the last 6 months, as a percentage of the peak. | What someone who bought at the worst moment would have been down at most. A past fall does not predict the next one. |
 
 ## Ownership and analysts
 

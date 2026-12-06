@@ -2,6 +2,9 @@
 
 *Prices as of {{ r.prices_as_of | long_date }} · generated {{ r.generated[:16] }}*
 
+{% if beginner %}
+> **Beginner edition.** Under each stock, *What this means* puts its numbers in plain words. The words are explained once, in *Words in this report* at the end.
+{% endif %}
 {% if r.week_summary %}
 
 ## The week in two minutes
@@ -84,3 +87,11 @@ No watched tickers found. Add a ticker to begin.
 {{ stock_markdown(s) }}
 
 {% endfor %}
+{% if words %}
+## Words in this report
+
+{% for term in words %}
+- **{{ term.name }}:** {{ term.plain }}
+{% endfor %}
+
+{% endif %}

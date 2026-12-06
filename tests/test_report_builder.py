@@ -343,7 +343,7 @@ class TestReportResilience(unittest.TestCase):
             return StockSnapshot(ticker=ticker, error="no_prices")
 
         section_mock.side_effect = build
-        save_files_mock.side_effect = lambda connection, report: report
+        save_files_mock.side_effect = lambda connection, report, audience: report
         tickers = ["A.ST", "B.ST", "C.ST", "D.ST", "E.ST"]
         report = generate_weekly_report(MagicMock(), tickers, include_outlook=False)
 
@@ -370,7 +370,7 @@ class TestReportResilience(unittest.TestCase):
 
         section_mock.side_effect = build
         index_mock.side_effect = RuntimeError("index source down")
-        save_files_mock.side_effect = lambda connection, report: render_markdown(report)
+        save_files_mock.side_effect = lambda connection, report, audience: render_markdown(report, audience)
 
         with self.assertLogs("weekly_close", level="INFO") as logs:
             report = generate_weekly_report(MagicMock(), ["BAD.ST", "GOOD.ST"], include_outlook=False)

@@ -193,6 +193,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="include the AI outlook section (rule-based when no LLM is configured)",
     )
     report.add_argument(
+        "--beginner",
+        action="store_true",
+        help="beginner mode: plain-language notes under each stock and a word list (or WEEKLY_CLOSE_AUDIENCE=beginner)",
+    )
+    report.add_argument(
         "--tickers",
         nargs="+",
         metavar="TICKER",
@@ -222,7 +227,8 @@ def run_command(args: argparse.Namespace, connection: sqlite3.Connection) -> int
             return 1
         print(f"Generating report for {len(tickers)} stock(s)...", file=sys.stderr)
         # Only the report path goes to stdout, so scripts can capture it.
-        print(generate_weekly_report(connection, tickers, include_outlook=args.outlook))
+        options = {"audience": "beginner"} if args.beginner else {}
+        print(generate_weekly_report(connection, tickers, include_outlook=args.outlook, **options))
         return 0
     if args.command == "list":
         for entry in load_watchlist(connection=connection):
