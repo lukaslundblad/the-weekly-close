@@ -121,6 +121,19 @@ CALENDAR = {
     "VOLV-B.ST": [{"Earnings Date": "2027-01-28"}],
 }
 
+def _watchlist():
+    from weekly_close.watchlist import Entry
+
+    return [
+        Entry("SWEC-B.ST", "Sweco AB", "steady margin gains", "operating_margin > 8% and ev_ebit < 18"),
+        Entry("VOLV-B.ST", "Volvo", "cheap cyclical", "pe < 12"),
+        Entry("NOPRICE.ST", None, None, "pe < 10"),
+    ]
+
+
+WATCHLIST = _watchlist()
+
+
 def _registers():
     """Finansinspektionen data: two Sweco insiders bought (a cluster), and last week's short interest."""
     from weekly_close.fi_registers import Purchase, Registers, ShortHistory, ShortPosition
@@ -205,6 +218,7 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: ANALYSTS.get(t, [])))
         enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
         enter(_section_patch("prefetch_prices"))
+        enter(_section_patch("load_watchlist", side_effect=lambda: list(WATCHLIST)))
         enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))
         enter(_section_patch(
             "plot_recent_history",

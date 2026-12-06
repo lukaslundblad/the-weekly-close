@@ -36,6 +36,11 @@ MONTH_NAMES = (
 )
 
 
+def verdict(holds: bool | None) -> str:
+    """A thesis check's result in one word."""
+    return {True: "Holds", False: "Broken"}.get(holds, "Not checked")
+
+
 def long_date(value: str | date) -> str:
     """"Friday 4 December 2026"."""
     day = date.fromisoformat(value) if isinstance(value, str) else value
@@ -82,6 +87,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         world_flag=world_flag,
         inline_md=lambda text: Markup(inline_markdown(text)),
         sparkline=sparkline_svg,
+        verdict=verdict,
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
     )

@@ -12,6 +12,7 @@
 - **Over six months:** SWEC-B.ST leads at +15.62%; VOLV-B.ST trails at -7.84%.
 - **No price data this week:** NOPRICE.ST.
 - **Insider cluster buys:** SWEC-B.ST (2 insiders) in the last 14 days.
+- **Thesis check:** your rule does not hold this week for SWEC-B.ST.
 
 ## World markets
 
@@ -66,6 +67,13 @@ No price data: NOPRICE.ST, BROKEN.ST.
 **Last close:** 179.47 SEK
 
 - The price is 6% below its 52-week high.
+
+### Your thesis
+
+*steady margin gains*
+
+- Holds: operating margin 9.1% (rule: > 8.0%)
+- Broken: EV/EBIT 19.84 (rule: < 18)
 
 ### Recent price chart
 
@@ -160,6 +168,12 @@ Neutral-to-moderate upside if market conditions stabilize.
 **Last close:** 242.74 SEK
 
 - The price is 24% below its 52-week high.
+
+### Your thesis
+
+*cheap cyclical*
+
+- Holds: P/E 11.2 (rule: < 12)
 
 ### Recent price chart
 

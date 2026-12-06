@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- Thesis tracker: a watchlist line can end with `| thesis: <your idea>; watch: <rule>`, for example `watch: operating_margin > 6% and pe < 15`. Each report shows the thesis under **Your thesis** with every condition marked Holds, Broken or Not checked, and names stocks whose rule is broken in "The week in two minutes". Renaming a stock keeps its thesis.
 - Web edition: a static site with one page per week at `/YYYY-WW/`, an archive page and `/latest/`, built with `python -m weekly_close.web` ([docs](docs/web-edition.md)). Week pages get interactive price charts (1M / 3M / 6M, the close for any day on hover).
 - Six-month sparklines in the "At a glance" table of the HTML page and the web edition; the report data now keeps each watchlist stock's daily closes.
 - `Weekly publish` workflow: builds the web edition every Sunday and keeps the archive between runs, opens an issue when a run fails, and deploys to Cloudflare Pages or GitHub Pages only when a target is configured. Off until enabled.

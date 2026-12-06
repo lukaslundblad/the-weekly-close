@@ -70,6 +70,8 @@ from weekly_close.report.risk import annualized_volatility, max_drawdown
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
+from weekly_close.thesis import check as check_thesis
+from weekly_close.watchlist import load_watchlist
 from weekly_close.world import fetch_world_markets
 
 log = logging.getLogger(__name__)
@@ -645,7 +647,30 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     _save_seen_safely(seen)
     save_registers_state(registers)
     report.week_summary.extend(_cluster_lines(report.stocks))
+    apply_theses(report.stocks)
+    report.week_summary.extend(thesis_lines(report.stocks))
     return report
+
+
+def thesis_lines(stocks: list[StockSnapshot]) -> list[str]:
+    """The summary line naming stocks whose thesis rule is broken this week."""
+    broken = [stock.ticker for stock in stocks if stock.has_prices and stock.thesis and stock.thesis.holds is False]
+    if not broken:
+        return []
+    return [f"**Thesis check:** your rule does not hold this week for {', '.join(broken)}."]
+
+
+def apply_theses(stocks: list[StockSnapshot]) -> None:
+    """Check each stock's thesis from the watchlist file; a missing or unreadable file means none."""
+    try:
+        entries = {entry.ticker: entry for entry in load_watchlist()}
+    except (OSError, ValueError) as exc:
+        log.warning("could not read theses from the watchlist: %r", exc)
+        return
+    for stock in stocks:
+        entry = entries.get(stock.ticker)
+        if entry is not None:
+            stock.thesis = check_thesis(stock, entry.thesis, entry.watch)
 
 
 def collect_registers() -> Registers:
