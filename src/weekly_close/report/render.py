@@ -18,6 +18,7 @@ from weekly_close.report.formatting import (
     format_compact,
     format_currency,
     format_fraction,
+    format_points,
     format_ratio,
     heading_anchor,
 )
@@ -68,6 +69,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         currency=format_currency,
         compact=format_compact,
         ratio=format_ratio,
+        points=format_points,
         anchor=heading_anchor,
         direction=direction,
         long_date=long_date,
