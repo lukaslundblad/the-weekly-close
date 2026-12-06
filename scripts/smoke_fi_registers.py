@@ -27,6 +27,7 @@ def show_short_file():
     """Download-looking links on FI's register pages, which address answered, and the file's first rows."""
     import re
 
+    table_found = False
     for page in SHORT_REGISTER_PAGES:
         data = _get(page)
         print(f"Page {page}: {'failed' if data is None else f'{len(data):,} bytes'}")
@@ -34,6 +35,7 @@ def show_short_file():
             continue
         text = data.decode("utf-8", errors="replace")
         rows = html_table_rows(text)
+        table_found = table_found or len(rows) > 50
         print(f"  table rows on the page: {len(rows)}")
         for row in rows[:4] + rows[-2:]:
             print(f"  row: {row}")
@@ -41,6 +43,8 @@ def show_short_file():
         for link in links:
             if re.search(r"get|aggreg|xlsx|ods|download|ladda|fil", link, re.IGNORECASE):
                 print(f"  link: {link}")
+    if table_found:
+        return  # the report reads the page's table; the file is only a fallback
     for url in short_aggregate_candidates():
         data = _get(url)
         if data is None:
