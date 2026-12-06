@@ -154,6 +154,11 @@ def render_web_edition(report: WeeklyReport, previous=None, following=None) -> s
     )
 
 
+def render_dashboard(data: dict) -> str:
+    """The web edition's dashboard page over every stored week (``web/dashboard.py``)."""
+    return _env("html").get_template("dashboard.html.j2").render(data=data, style=STYLE, web_style=WEB_STYLE)
+
+
 def render_archive(editions) -> str:
     """The site's front page: the latest edition's summary and every week, newest first."""
     return _env("html").get_template("archive.html.j2").render(
