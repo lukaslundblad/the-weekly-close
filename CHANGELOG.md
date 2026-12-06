@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- Sector lenses for investment companies (NAV per share and the discount to it), property companies (loan-to-value, interest coverage, EPRA NRV per share) and banks (CET1 ratio, cost/income, credit losses, return on equity). With the AI outlook on, the AI reads them from the latest financial report and quotes the sentence each figure comes from; a figure whose quote isn't in the report is dropped.
 - Web edition: a static site with one page per week at `/YYYY-WW/`, an archive page and `/latest/`, built with `python -m weekly_close.web` ([docs](docs/web-edition.md)). Week pages get interactive price charts (1M / 3M / 6M, the close for any day on hover).
 - Six-month sparklines in the "At a glance" table of the HTML page and the web edition; the report data now keeps each watchlist stock's daily closes.
 - `Weekly publish` workflow: builds the web edition every Sunday and keeps the archive between runs, opens an issue when a run fails, and deploys to Cloudflare Pages or GitHub Pages only when a target is configured. Off until enabled.

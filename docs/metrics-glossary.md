@@ -74,6 +74,21 @@ From Finansinspektionen (FI), the Swedish financial regulator, which publishes b
 | **Cluster buy** | Two or more different insiders bought shares in the same 14 days. | The strongest form of the signal, and also highlighted in "The week in two minutes". |
 | **Short interest** | The share of the company's stock that investors have borrowed and sold, betting the price will fall: the sum of all positions of 0.1% or more reported to FI. The change is on the previous week's report. | Heavily shorted stocks have tended to do worse than lightly shorted ones. Positions below 0.1% need not be reported, so "below 0.1%" can still mean some short selling. |
 
+## Sector lenses
+
+Shown only for investment companies, property companies and banks, when the AI outlook runs and the company's latest financial report text is available. The AI reads the figures from the report and must quote the sentence each one comes from; a figure whose quote is not in the report is dropped.
+
+| Term | Meaning | Keep in mind |
+|------|---------|--------------|
+| **Net asset value (NAV) per share** | For an investment company: the value of its holdings minus debt, per share. The share often trades at a discount to it (*substansrabatt*). | The discount is the valuation question for these companies; P/E says little. NAV is from the last report, the price is today's. |
+| **Loan-to-value** | A property company's debt as a share of its properties' value. | Above about 50% leaves little room if property values fall. |
+| **Interest coverage** | Operating profit divided by interest costs, as the company reports it. | Below about 2x is tight; banks' loan terms often require more. |
+| **Long-term NAV per share (EPRA NRV)** | A property company's net asset value per share by the industry standard, before deferred tax. | Compare the price with it, as for investment companies. |
+| **CET1 capital ratio** | A bank's core capital as a share of its risk-weighted assets. | Swedish banks run well above the regulatory minimum; a falling ratio matters more than the level. |
+| **Cost/income ratio** | A bank's costs as a share of its income. Lower is more efficient. | Swedish banks are typically around 35 to 50%. |
+| **Credit loss level** | Loan losses as a share of lending, per year. | Near zero in good times; watch for it rising. |
+| **Return on equity** | Profit as a share of the shareholders' equity. | The main profitability measure for banks. |
+
 ## AI outlook
 
 The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead.

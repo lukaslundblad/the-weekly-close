@@ -187,6 +187,26 @@ class Outlook:
 
 
 @dataclass
+class LensFigure:
+    key: str  # "nav_per_share", "loan_to_value", ...
+    label: str
+    unit: str  # "currency", "percent" (value is a fraction) or "times"
+    value: float
+    quote: str  # the report's own sentence the value came from
+
+
+@dataclass
+class SectorLens:
+    """Sector headline numbers read from the latest financial report (``sectors.py``)."""
+
+    kind: str  # "investment", "property" or "bank"
+    source_title: str
+    source_day: str  # ISO date of the report's release
+    figures: list[LensFigure] = field(default_factory=list)
+    price_to_nav: float | None = None  # negative: discount to NAV
+
+
+@dataclass
 class StockSnapshot:
     ticker: str
     # Set when the section could not be built: "no_prices", or the error's type name.
@@ -210,6 +230,7 @@ class StockSnapshot:
     earnings: list[str] = field(default_factory=list)
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable
+    sector_lens: SectorLens | None = None  # investment companies, property companies and banks only
 
     @property
     def has_prices(self) -> bool:

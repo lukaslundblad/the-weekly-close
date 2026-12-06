@@ -42,6 +42,16 @@
 <li>Largest fall from a high (6 months): {{ change(m.max_drawdown) }}</li>
 <li>Momentum (12 months, skipping the last month): {{ change(m.momentum_12_1) }}</li>
 </ul>
+{% if s.sector_lens %}
+{% set lens = s.sector_lens %}
+<h3>Sector lens: {{ lens.kind | lens_name }}</h3>
+<ul>
+{% for f in lens.figures %}
+<li>{{ f.label }}: <strong>{{ f | lens_value(s.currency) }}</strong>{% if f.key == "nav_per_share" and lens.price_to_nav is not none %} (the share trades at {{ lens.price_to_nav | nav_gap }}){% endif %}<br><em>"{{ f.quote }}"</em></li>
+{% endfor %}
+</ul>
+<p><em>From {{ lens.source_title }} ({{ lens.source_day }}), read by the AI and checked against the quoted text.</em></p>
+{% endif %}
 {% if s.news %}
 <h3>Recent news</h3>
 <ul>

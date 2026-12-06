@@ -45,6 +45,17 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 - Largest fall from a high (6 months): {{ m.max_drawdown | signed }}
 - Momentum (12 months, skipping the last month): {{ m.momentum_12_1 | signed }}
 
+{% if s.sector_lens %}
+{% set lens = s.sector_lens %}
+### Sector lens: {{ lens.kind | lens_name }}
+
+{% for f in lens.figures %}
+- {{ f.label }}: {{ f | lens_value(s.currency) }}{% if f.key == "nav_per_share" and lens.price_to_nav is not none %} (the share trades at {{ lens.price_to_nav | nav_gap }}){% endif %} · *"{{ f.quote }}"*
+{% endfor %}
+
+*From {{ lens.source_title }} ({{ lens.source_day }}), read by the AI and checked against the quoted text.*
+
+{% endif %}
 {% if s.news %}
 ### Recent news
 
