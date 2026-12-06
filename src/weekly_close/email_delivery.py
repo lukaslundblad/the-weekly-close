@@ -8,6 +8,16 @@ Settings come from environment variables, never from the repository:
 - ``WEEKLY_CLOSE_EMAIL_TO``: one or more recipients, separated by commas.
 - ``WEEKLY_CLOSE_SMTP_HOST`` / ``WEEKLY_CLOSE_SMTP_PORT``: optional, default
   ``smtp.gmail.com`` and ``465`` (SMTP over SSL).
+- ``WEEKLY_CLOSE_WEB_URL``: optional, the web edition's address (the site's
+  root, e.g. ``https://weekly-close.pages.dev``). The email links to the
+  week's page under it, ``<root>/YYYY-WW/``.
+
+The email is a short teaser built from the report's data (the ``.json`` next
+to the report): the two-minute summary, the at-a-glance table and what is
+coming up, as phone-friendly HTML with a plain-text version. With a web
+edition address it links there and attaches nothing; without one it attaches
+the Markdown report and its charts. A report without a ``.json`` (older runs)
+is sent as plain text, as before.
 
 Run it with ``python -m weekly_close.email_delivery [report.md] [--dry-run]``.
 ``--dry-run`` writes the email to ``output/`` as an ``.eml`` file instead of
@@ -29,6 +39,8 @@ from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
 from weekly_close.paths import OUTPUT_DIR
+from weekly_close.report.model import WeeklyReport
+from weekly_close.report.render import render_email_html, render_email_text
 
 DEFAULT_SMTP_HOST = "smtp.gmail.com"
 DEFAULT_SMTP_PORT = 465
@@ -41,6 +53,7 @@ _REQUIRED_VARIABLES = (
 # Markdown image, e.g. ![SWEC-B.ST chart](graphs/SWEC-B.ST_last_6d.png)
 _IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
 _DATE_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+WEB_URL_VARIABLE = "WEEKLY_CLOSE_WEB_URL"
 
 
 class EmailConfigError(ValueError):
@@ -95,6 +108,26 @@ def settings_from_env(env: Mapping[str, str] | None = None) -> EmailSettings | N
     )
 
 
+def web_url_from_env(env: Mapping[str, str] | None = None) -> str | None:
+    """The web edition's root address, or ``None`` when not set.
+
+    Raises ``EmailConfigError`` for anything that isn't an http(s) address,
+    so a typo doesn't send a broken link.
+    """
+    env = os.environ if env is None else env
+    url = (env.get(WEB_URL_VARIABLE) or "").strip()
+    if not url:
+        return None
+    if not re.match(r"^https?://[^\s/]+", url):
+        raise EmailConfigError(f"{WEB_URL_VARIABLE} is not an http(s) address: {url!r}")
+    return url
+
+
+def edition_url(web_url: str, report: WeeklyReport) -> str:
+    """The week's page in the web edition: ``<root>/YYYY-WW/``."""
+    return f"{web_url.rstrip('/')}/{report.week_year:04d}-{report.week:02d}/"
+
+
 def report_date(report_path: Path) -> date | None:
     """The date in a report file name, e.g. ``weekly_close_2026-12-04_...md``."""
     match = _DATE_RE.search(report_path.name)
@@ -129,34 +162,58 @@ def _plain_text_body(markdown: str) -> tuple[str, list[str]]:
     return _IMAGE_RE.sub(replace, markdown), charts
 
 
-def build_report_email(report_path: Path, settings: EmailSettings) -> EmailMessage:
-    """The report as a plain-text email, with the Markdown file and charts attached."""
+def build_report_email(
+    report_path: Path, settings: EmailSettings, web_url: str | None = None
+) -> EmailMessage:
+    """The report as an email: the HTML teaser when the report's data exists.
+
+    ``web_url`` is the web edition's root; when set, the teaser links to the
+    week's page and nothing is attached.
+    """
     report_path = Path(report_path)
-    markdown = report_path.read_text(encoding="utf-8")
-    body, charts = _plain_text_body(markdown)
+    markdown_path = report_path.with_suffix(".md")
+    data_path = report_path.with_suffix(".json")
 
     message = EmailMessage()
     message["Subject"] = email_subject(report_path)
     message["From"] = settings.user
     message["To"] = ", ".join(settings.recipients)
-    message.set_content(body)
 
+    if not data_path.is_file():
+        markdown = markdown_path.read_text(encoding="utf-8")
+        body, charts = _plain_text_body(markdown)
+        message.set_content(body)
+        _attach_report(message, markdown_path, markdown, charts)
+        return message
+
+    report = WeeklyReport.load(data_path)
+    link = edition_url(web_url, report) if web_url else None
+    message.set_content(render_email_text(report, link))
+    message.add_alternative(render_email_html(report, link), subtype="html")
+    if link is None and markdown_path.is_file():
+        markdown = markdown_path.read_text(encoding="utf-8")
+        _, charts = _plain_text_body(markdown)
+        _attach_report(message, markdown_path, markdown, charts)
+    return message
+
+
+def _attach_report(message: EmailMessage, markdown_path: Path, markdown: str, charts: list[str]) -> None:
+    """Attach the Markdown report and each chart it shows, once."""
     message.add_attachment(
         markdown.encode("utf-8"),
         maintype="text",
         subtype="markdown",
-        filename=report_path.name,
+        filename=markdown_path.name,
     )
     attached: set[Path] = set()
     for relative in charts:
-        chart = (report_path.parent / relative).resolve()
+        chart = (markdown_path.parent / relative).resolve()
         if chart in attached or not chart.is_file():
             continue
         attached.add(chart)
         mime, _ = mimetypes.guess_type(chart.name)
         maintype, subtype = (mime or "application/octet-stream").split("/", 1)
         message.add_attachment(chart.read_bytes(), maintype=maintype, subtype=subtype, filename=chart.name)
-    return message
 
 
 def send_email(
@@ -189,7 +246,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="python -m weekly_close.email_delivery",
         description="Email a report (default: the newest report in output/).",
     )
-    parser.add_argument("report", nargs="?", type=Path, help="Markdown report to send")
+    parser.add_argument("report", nargs="?", type=Path, help="report to send (its .md or .json file)")
+    parser.add_argument(
+        "--web-url",
+        help=f"the web edition's root address to link to (default: ${WEB_URL_VARIABLE})",
+    )
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -204,6 +265,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         settings = settings_from_env()
+        web_url = web_url_from_env({WEB_URL_VARIABLE: args.web_url} if args.web_url else None)
     except EmailConfigError as exc:
         print(exc, file=sys.stderr)
         return 1
@@ -216,7 +278,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
         settings = EmailSettings(user="you@example.com", password="", recipients=("you@example.com",))
 
-    message = build_report_email(Path(report_path), settings)
+    message = build_report_email(Path(report_path), settings, web_url)
     if args.dry_run:
         print(write_eml(message, Path(report_path)))
         return 0

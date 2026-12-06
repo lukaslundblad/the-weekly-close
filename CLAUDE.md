@@ -48,7 +48,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
 | `report/html.py` | Page style (`STYLE`) and the command that rebuilds a report's HTML page from its `.json` |
 | `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
-| `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
+| `email_delivery.py` | Emails a report over SMTP with SSL: the HTML teaser (`email.html.j2` / `email.txt.j2`) from the report's `.json`, linking to `WEEKLY_CLOSE_WEB_URL/YYYY-WW/`; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): saved reports; its watchlist table is only read once, to move it to `watchlist.txt` |
 | `paths.py` | `DB_PATH`, `WATCHLIST_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
@@ -73,7 +73,7 @@ Env vars:
 - `LLM_MOCK=1`: fixed sample outlook for development.
 - `WEEKLY_CLOSE_NO_LLM_CACHE=1`: skip the 24-hour outlook cache in `output/llm_cache.json`, e.g. while changing the prompt.
 - `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`). Last week's short interest (`short_interest.json`) is kept in the same folder.
-- `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
+- `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. `WEEKLY_CLOSE_WEB_URL`: the web edition's root, which the email links to. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 
 Logging: warnings and a one-line run summary go to stderr through the `logging` module (configured in `cli.run`); stdout is kept for results such as the report path. Use `log = logging.getLogger(__name__)`, not `print`, for warnings in library code.
 

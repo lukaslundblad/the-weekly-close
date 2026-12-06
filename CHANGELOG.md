@@ -27,6 +27,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- The email is now a short, phone-friendly HTML teaser with a plain-text version: the two-minute summary, the at-a-glance table and the next few "Coming up" dates, with a **Read the full edition** link to the week's page when `WEEKLY_CLOSE_WEB_URL` (or `--web-url`) names the web edition. Without an address it attaches the Markdown report and charts, as before. One column, 16 px text, colours inline and safe under dark mode, signs kept next to the colours, no images.
 - Every report is also saved as data, `output/weekly_close_<date>_<time>.json`, and the Markdown and HTML are rendered from it with Jinja2 templates. The Markdown reads exactly as before. Each run now writes the HTML page too; `python -m weekly_close.report.html` rebuilds it from the `.json` (reports from before this change can't be rebuilt). In the HTML page, "Coming up" sits with the overview instead of among the stock cards, and colours come from the numbers rather than from matching text.
 - The AI section is called **AI outlook** everywhere (it was "AI forecast"): the report heading, the menu, and the command flag `--outlook` / `--no-outlook` (`--no-forecast` still works). The report run is `generate_weekly_report`.
 - The 52-week range shows the currency on both ends ("8.00 SEK – 16.00 SEK").

@@ -1,0 +1,96 @@
+{#
+  The teaser email: one column, phone first, styles inline (several mail apps
+  drop <style>). Gmail clips messages over 102 KB, so this stays a teaser:
+  the two-minute summary, the at-a-glance table and a link to the full edition.
+#}
+{% set up_style = "color:#1F5FA8;font-weight:600" %}
+{% set down_style = "color:#B4530A;font-weight:600" %}
+{% macro change(value) %}{% set css = value | direction %}{% if css == "up" %}<span class="wc-up" style="{{ up_style }}">{{ value | signed }}</span>{% elif css == "down" %}<span class="wc-down" style="{{ down_style }}">{{ value | signed }}</span>{% else %}{{ value | signed }}{% endif %}{% endmacro %}
+{% macro button(url) %}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 4px"><tr><td style="background:#1B1B1B;border-radius:6px">
+<a href="{{ url }}" style="display:inline-block;padding:12px 22px;color:#FFFFFF;font-size:16px;font-weight:600;text-decoration:none">Read the full edition for week {{ r.week }}</a>
+</td></tr></table>
+{% endmacro %}
+{% set title = "The Weekly Close: week %d" | format(r.week) %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{ title }}</title>
+<style>
+/* Apple Mail and others; Gmail ignores this and inverts colours itself. */
+@media (prefers-color-scheme: dark) {
+  .wc-body, .wc-card { background:#1F2226 !important; color:#E8E6E1 !important; }
+  .wc-muted { color:#A3A09A !important; }
+  .wc-up { color:#7DB3FF !important; }
+  .wc-down { color:#F2A65A !important; }
+}
+</style>
+</head>
+<body class="wc-body" style="margin:0;padding:0;background:#F7F5F0;color:#1B1B1B">
+{% if preheader %}
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">{{ preheader }}</div>
+{% endif %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F5F0">
+<tr><td align="center" style="padding:16px 12px">
+<table role="presentation" class="wc-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#FFFFFF;border:1px solid #D9D5CC;border-radius:8px">
+<tr><td style="padding:20px 20px 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5">
+<h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.15">The Weekly Close</h1>
+<p class="wc-muted" style="margin:6px 0 0;color:#5C5A55;font-size:14px">Week {{ r.week }} · prices as of {{ r.prices_as_of | long_date }}</p>
+{% if edition_url %}
+{{ button(edition_url) }}
+{% endif %}
+{% if r.week_summary %}
+<h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">The week in two minutes</h2>
+<ul style="margin:0;padding-left:20px">
+{% for line in r.week_summary %}
+<li style="margin:0 0 8px">{{ line | inline_md | email_changes }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if r.overview %}
+<h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">At a glance</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:15px">
+<tr class="wc-muted" style="color:#5C5A55;font-size:12px;text-transform:uppercase;letter-spacing:.04em">
+<td style="padding:6px 4px;border-bottom:1px solid #D9D5CC">Stock</td>
+<td align="right" style="padding:6px 4px;border-bottom:1px solid #D9D5CC">1 week</td>
+<td align="right" style="padding:6px 4px;border-bottom:1px solid #D9D5CC">6 months</td>
+<td align="right" style="padding:6px 4px;border-bottom:1px solid #D9D5CC">Last</td>
+</tr>
+{% for row in r.overview %}
+<tr>
+<td style="padding:7px 4px;border-bottom:1px solid #ECE8E0;font-weight:600">{{ row.ticker }}</td>
+<td align="right" style="padding:7px 4px;border-bottom:1px solid #ECE8E0;white-space:nowrap">{{ change(row.one_week) }}</td>
+<td align="right" style="padding:7px 4px;border-bottom:1px solid #ECE8E0;white-space:nowrap">{{ change(row.six_months) }}</td>
+<td align="right" style="padding:7px 4px;border-bottom:1px solid #ECE8E0;white-space:nowrap">{{ row.last | ratio }}</td>
+</tr>
+{% endfor %}
+</table>
+<p class="wc-muted" style="margin:6px 0 0;color:#5C5A55;font-size:13px">Last close in each stock's currency{% if currencies %} ({{ currencies | join(", ") }}){% endif %}.{% if r.overview_missing %} No price data: {{ r.overview_missing | join(", ") }}.{% endif %}</p>
+{% endif %}
+{% if coming_up %}
+<h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">Coming up</h2>
+<ul style="margin:0;padding-left:20px">
+{% for event in coming_up %}
+<li style="margin:0 0 4px"><strong>{{ event.day | short_date }}:</strong> {{ event.ticker }} {{ event.what }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if edition_url %}
+{{ button(edition_url) }}
+<p class="wc-muted" style="margin:4px 0 0;color:#5C5A55;font-size:14px">Every stock in full: metrics, news, press releases, insider purchases and interactive charts.</p>
+{% else %}
+<p style="margin:22px 0 0">The full report is attached.</p>
+{% endif %}
+</td></tr>
+<tr><td class="wc-muted" style="padding:12px 20px 20px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5C5A55">
+Takeaways and things to watch, never buy or sell calls. Not investment advice.
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
