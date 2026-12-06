@@ -43,7 +43,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/model.py` | The report as data: `WeeklyReport`, `StockSnapshot` and friends (dataclasses, JSON round trip). Changes are fractions, dates ISO strings, missing values `None` |
 | `report/render.py`, `report/templates/` | Jinja2 templates turning a `WeeklyReport` into Markdown (`report.md.j2`, `stock.md.j2`) and HTML (`report.html.j2`, `stock.html.j2`); number formats come from `report/formatting.py` as filters. A new output is a new template |
 | `report/sparkline.py` | Inline SVG sparklines for table rows (the `sparkline` template filter) |
-| `web/site.py`, `web/__main__.py` | Web edition: copies a report's `.json` and charts into `output/site/YYYY-WW/`, renders every week (`web.html.j2`, `web_chart.js`) and the archive (`archive.html.j2`); `python -m weekly_close.web` ([docs](docs/web-edition.md)) |
+| `web/site.py`, `web/__main__.py` | Web edition: copies a report's `.json` and charts into `output/site/YYYY-WW/`, renders every week (`web.html.j2`, `web_chart.js`), the archive (`archive.html.j2`) and the dashboard over all weeks (`web/dashboard.py`, `dashboard.html.j2`); `python -m weekly_close.web` ([docs](docs/web-edition.md)) |
 | `run_summary.py` | Records what worked and failed during a run and logs one summary line at the end; recording outside a run is a no-op |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |

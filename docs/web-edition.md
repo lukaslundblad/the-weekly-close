@@ -6,6 +6,8 @@ A static site with one page per week and an archive. It is the desktop report pa
 - **Sparklines:** a six-month trend line in every row of the "At a glance" table (also in the desktop page). Plain inline SVG, no script.
 - **Interactive price charts:** each stock card's static chart is replaced by a chart with 1M / 3M / 6M periods and the close for any day on hover or tap. Plain JavaScript in the page, no libraries and no network requests. Without JavaScript the static PNG stays.
 
+- **Dashboard:** `/dashboard/` shows every stock's numbers over all stored weeks: pick a measure (last close, P/E, EV/EBIT, ROIC, operating margin, momentum, volatility, dividend yield, short interest) and get one small chart per stock with its first and latest value. Built from the weeks' `report.json`, so it needs no extra state. Plain SVG and JavaScript, like the price charts.
+
 Pages carry `noindex, nofollow`, so search engines are asked not to list them. That is a request, not access control.
 
 ## Build it locally

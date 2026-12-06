@@ -7,6 +7,7 @@ Layout of the site folder (``output/site/`` by default)::
     2026-49/report.json     the week's data (a copy of the run's .json)
     2026-49/graphs/*.png    the week's static charts
     2026-49/index.html      the week's page, rendered from report.json
+    dashboard/index.html    every stock's numbers over all stored weeks
 
 Every page is rebuilt from the stored ``report.json`` on each build, so a
 template change reaches old weeks too. Adding a week whose folder already
@@ -23,7 +24,8 @@ from pathlib import Path
 
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.model import WeeklyReport
-from weekly_close.report.render import render_archive, render_web_edition
+from weekly_close.report.render import render_archive, render_dashboard, render_web_edition
+from weekly_close.web.dashboard import dashboard_data
 
 log = logging.getLogger(__name__)
 
@@ -145,6 +147,10 @@ def build_site(site_dir: Path = SITE_DIR) -> list[Edition]:
         page = render_web_edition(report, previous=previous, following=following)
         (site_dir / edition.slug / "index.html").write_text(page, encoding="utf-8")
     (site_dir / "index.html").write_text(render_archive(editions), encoding="utf-8")
+    dashboard_dir = site_dir / "dashboard"
+    dashboard_dir.mkdir(exist_ok=True)
+    data = dashboard_data([(edition.slug, report) for edition, report in loaded])
+    (dashboard_dir / "index.html").write_text(render_dashboard(data), encoding="utf-8")
     latest_dir = site_dir / "latest"
     if editions:
         latest = editions[0]
