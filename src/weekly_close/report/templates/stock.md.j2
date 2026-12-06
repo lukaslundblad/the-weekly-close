@@ -44,6 +44,11 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 - Volatility (6 months, yearly rate): {{ m.volatility | percent }}
 - Largest fall from a high (6 months): {{ m.max_drawdown | signed }}
 - Momentum (12 months, skipping the last month): {{ m.momentum_12_1 | signed }}
+- Piotroski F-score: {{ m | f_score }}
+- Net debt / EBITDA: {{ m.net_debt_to_ebitda | net_debt }}
+- Interest cover: {{ m.interest_cover | times }}
+- Free cash flow yield: {{ m.fcf_yield | percent }}
+- Dividend cover (free cash flow): {{ m.dividend_cover | times }}
 
 {% if s.news %}
 ### Recent news

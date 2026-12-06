@@ -89,6 +89,11 @@ No price data: NOPRICE.ST, BROKEN.ST.
 - Volatility (6 months, yearly rate): 7.47%
 - Largest fall from a high (6 months): -3.04%
 - Momentum (12 months, skipping the last month): +18.34%
+- Piotroski F-score: 7/9
+- Net debt / EBITDA: 1.4
+- Interest cover: 11.8x
+- Free cash flow yield: 4.61%
+- Dividend cover (free cash flow): 1.9x
 
 ### Recent news
 
@@ -183,6 +188,11 @@ Neutral-to-moderate upside if market conditions stabilize.
 - Volatility (6 months, yearly rate): 7.46%
 - Largest fall from a high (6 months): -15.49%
 - Momentum (12 months, skipping the last month): -7.21%
+- Piotroski F-score: 5/8
+- Net debt / EBITDA: net cash
+- Interest cover: N/A
+- Free cash flow yield: N/A
+- Dividend cover (free cash flow): N/A
 
 ### Insider activity
 

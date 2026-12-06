@@ -98,6 +98,12 @@ class Metrics:
     roic: float | None = None  # return on invested capital, last year
     operating_margin: float | None = None  # last year
     operating_margin_change: float | None = None  # on the year before, as a fraction (0.012 = 1.2 pp)
+    f_score: int | None = None  # Piotroski F-score: checks passed
+    f_score_checks: int | None = None  # checks that could be made (9 when every line was there)
+    net_debt_to_ebitda: float | None = None  # negative: more cash than debt
+    interest_cover: float | None = None  # EBIT / interest expense
+    fcf_yield: float | None = None  # free cash flow / market cap
+    dividend_cover: float | None = None  # free cash flow / dividends paid
 
 
 @dataclass

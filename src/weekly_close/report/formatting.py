@@ -86,3 +86,28 @@ def direction(value: float | None) -> str:
     if v < 0:
         return "down"
     return ""
+
+
+def format_times(value: float | None) -> str:
+    """A cover ratio: 4.25 -> "4.3x"."""
+    try:
+        return f"{float(value):.1f}x"
+    except (TypeError, ValueError):
+        return "N/A"
+
+
+def format_net_debt(value: float | None) -> str:
+    """Net debt to EBITDA: "1.8", or "net cash" when cash exceeds debt."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    return "net cash" if v < 0 else f"{v:.1f}"
+
+
+def format_f_score(metrics) -> str:
+    """"7/9", or "6/8" when only eight of the nine checks could be made."""
+    score, checks = getattr(metrics, "f_score", None), getattr(metrics, "f_score_checks", None)
+    if score is None:
+        return "N/A"
+    return f"{score}/{checks or 9}"

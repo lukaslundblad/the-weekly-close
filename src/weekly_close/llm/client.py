@@ -552,10 +552,21 @@ def _prompt_metric_lines(metrics: dict[str, Any]) -> list[str]:
             lambda v: _UNAVAILABLE if v is None else f"{v * 100:+.1f} percentage points",
         ),
         "momentum_12_1": ("Price change from 12 months ago to 1 month ago", lambda v: _prompt_percent(v, signed=True)),
+        "f_score": (
+            "Piotroski F-score (yes/no checks on profit, debt, dilution and efficiency passed)",
+            lambda v: _UNAVAILABLE if v is None else f"{v} of {metrics.get('f_score_checks') or 9}",
+        ),
+        "net_debt_to_ebitda": (
+            "Net debt to EBITDA (negative: more cash than debt)",
+            lambda v: _prompt_number(v),
+        ),
+        "interest_cover": ("Interest cover (EBIT over interest expense)", lambda v: _prompt_number(v)),
+        "fcf_yield": ("Free cash flow yield (last year)", lambda v: _prompt_percent(v)),
+        "dividend_cover": ("Dividend cover by free cash flow", lambda v: _prompt_number(v)),
     }
     lines = []
     for key, value in metrics.items():
-        if key == "currency":
+        if key in ("currency", "f_score_checks"):
             continue
         label, formatter = known.get(key, (key, lambda v: _UNAVAILABLE if v is None else str(v)))
         lines.append(f"- {label}: {formatter(value)}")

@@ -16,7 +16,9 @@ DEFAULT_TICKERS = ["VOLV-B.ST", "SWEC-B.ST", "ERIC-B.ST", "SHB-A.ST", "INVE-B.ST
 def _fmt(key, value):
     if value is None:
         return "N/A"
-    if key == "ev_to_ebit":
+    if key in ("f_score", "f_score_checks"):
+        return str(value)
+    if key in ("ev_to_ebit", "net_debt_to_ebitda", "interest_cover", "dividend_cover"):
         return f"{value:.2f}"
     return f"{value * 100:+.2f}%" if key in ("momentum_12_1", "operating_margin_change") else f"{value * 100:.2f}%"
 
