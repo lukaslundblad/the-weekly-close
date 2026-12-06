@@ -33,6 +33,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `cli.py` | Interactive menu and one-off commands (`report`, `list`, `add`, `remove`); `run()` is the `weekly-close` entry point |
 | `market_data.py` | Prices, metrics (incl. currency), performance via yfinance. Performance values are **fractions** (0.02 = 2%) |
 | `yahoo.py` | One `yf.Ticker` and `.info` per symbol inside `run_cache()` (the report run); every yfinance call goes through it. Tests patch `weekly_close.yahoo.yf.Ticker` |
+| `fundamentals.py` | EV/EBIT, gross profit to assets, ROIC and operating margin trend from yfinance's yearly statements, and 12-1 month momentum from a 13-month price history. Pure `*_from` functions plus `fetch_fundamentals` / `fetch_momentum`, which never raise |
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |

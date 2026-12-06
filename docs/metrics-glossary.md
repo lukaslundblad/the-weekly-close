@@ -29,7 +29,24 @@ What each number in the report means, in plain words, and what it does not tell 
 | **PEG ratio** | P/E divided by the expected yearly earnings growth (in percent). Around 1 means the P/E roughly matches the growth. | Depends on a growth forecast; often missing for Swedish stocks. |
 | **EPS** | Earnings per share over the last 12 months. | One-off items can make it jump. |
 | **Dividend yield** | Yearly dividend divided by the share price. | Based on past dividends; a falling price raises the yield. |
+| **EV/EBIT** | Enterprise value (market cap plus debt minus cash) divided by operating profit (EBIT) over the last 12 months, or the last year when Yahoo has no 12-month figure. The price of the whole business, debt included, per unit of operating profit. | Harder to flatter than P/E, and comparable between companies with different debt. Not shown for a loss, for banks (no EBIT), or when the accounts are in another currency than the share price. |
 | **Market cap** | Share price times the number of shares: the market's price tag on the whole company. | `B` = billion, `T` = trillion, in the stock's currency. |
+
+## Profitability
+
+From the last full year's annual report as Yahoo has it, so these change once a year.
+
+| Term | Meaning | Keep in mind |
+|------|---------|--------------|
+| **Gross profit to assets** | Gross profit (sales minus the direct cost of what was sold) divided by total assets. How much basic profit the company makes from everything it owns. | Research finds it predicts returns about as well as cheapness measures do. Compare within an industry: software needs few assets, steel many. |
+| **ROIC** | Return on invested capital: operating profit after tax divided by the money invested in the business (debt plus equity, minus cash). Above the cost of capital, often around 8 to 10%, means growth creates value. | Uses the year's effective tax rate (20.6%, the Swedish rate, when it can't be worked out). Not meaningful for banks and investment companies. |
+| **Operating margin** | Operating profit divided by sales, with the change on the year before in percentage points (pp). | The trend matters more than the level: margins differ a lot between industries. |
+
+## Momentum
+
+| Term | Meaning | Keep in mind |
+|------|---------|--------------|
+| **Momentum (12 months, skipping the last month)** | Price change from 12 months ago to 1 month ago. Stocks that rose over the past year have tended to keep doing better than others for a while. | The latest month is left out on purpose: very recent winners tend to give some of it back. Momentum can turn sharply when the market does. |
 
 ## Risk
 
