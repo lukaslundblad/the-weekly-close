@@ -26,6 +26,7 @@ import logging
 import os
 import re
 import tempfile
+from html import unescape
 import threading
 import urllib.parse
 import urllib.request
@@ -43,8 +44,13 @@ USER_AGENT = "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-c
 TIMEOUT_SECONDS = 30
 
 INSIDER_EXPORT_URL = "https://marknadssok.fi.se/Publiceringsklient/sv-SE/Search/Search"
-# The aggregate short positions file, tried in order. FI moved the register
-# under /sv/vara-register/ in late 2026; the old path now answers 404.
+# FI's short register pages. The download link for the aggregate file is read
+# from them each run, since FI has moved it more than once.
+SHORT_REGISTER_PAGES = (
+    "https://www.fi.se/sv/vara-register/blankningsregistret/",
+    "https://www.fi.se/en/our-registers/net-short-positions/",
+)
+# Known addresses of the aggregate file, tried after any link found on the pages.
 SHORT_AGGREGATE_URLS = (
     "https://www.fi.se/sv/vara-register/blankningsregistret/GetBlankningsregisterAggregat/",
     "https://www.fi.se/BlankningsRegister/GetBlankningsregisterAggregat",
@@ -448,12 +454,46 @@ def parse_short_aggregate(rows: list[list[str]]) -> dict[str, ShortPosition]:
     return positions
 
 
+# A quoted URL or path that names the aggregate file ("Aggregat", "aggregerade",
+# "aggregate"): FI's Swedish and English wording.
+_AGGREGATE_LINK = re.compile(r"""["']([^"'<>\s]*aggreg[^"'<>\s]*)["']""", re.IGNORECASE)
+
+
+def aggregate_links(page_html: str, page_url: str) -> list[str]:
+    """Links on a register page that look like the aggregate file's download, absolute, in page order."""
+    links = []
+    for match in _AGGREGATE_LINK.finditer(page_html):
+        link = urllib.parse.urljoin(page_url, unescape(match.group(1)))
+        is_page = link.rstrip("/").lower().endswith((".pdf", ".css", ".js", ".png", ".svg"))
+        if link.startswith("http") and not is_page and link not in links:
+            links.append(link)
+    return links
+
+
+def short_aggregate_candidates() -> list[str]:
+    """Addresses to try for the aggregate file: links found on FI's pages first, then the known ones."""
+    found: list[str] = []
+    for page in SHORT_REGISTER_PAGES:
+        data = _get(page, quiet=True)
+        if data is None:
+            continue
+        for link in aggregate_links(data.decode("utf-8", errors="replace"), page):
+            if link not in found:
+                found.append(link)
+    return found + [url for url in SHORT_AGGREGATE_URLS if url not in found]
+
+
+def _is_spreadsheet(data: bytes) -> bool:
+    return data[:2] == b"PK"  # .ods and .xlsx are zip files; an HTML page is not
+
+
 def fetch_short_positions() -> dict[str, ShortPosition] | None:
     """Total short interest per issuer (0.1% or more); None when FI can't be reached or read."""
     data = None
-    for number, url in enumerate(SHORT_AGGREGATE_URLS, start=1):
-        data = _get(url, quiet=number < len(SHORT_AGGREGATE_URLS))
-        if data is not None:
+    for url in short_aggregate_candidates():
+        answer = _get(url, quiet=True)
+        if answer is not None and _is_spreadsheet(answer):
+            data = answer
             break
     if data is None:
         log.warning("FI's short positions file could not be downloaded")

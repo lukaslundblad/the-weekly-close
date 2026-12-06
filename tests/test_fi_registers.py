@@ -24,7 +24,9 @@ from weekly_close.fi_registers import (
     purchase_from_row,
     read_ods_rows,
     read_spreadsheet_rows,
+    aggregate_links,
     SHORT_AGGREGATE_URLS,
+    SHORT_REGISTER_PAGES,
     save_short_history,
     summarize_purchases,
 )
@@ -260,9 +262,33 @@ class TestShortRegister(unittest.TestCase):
 
     def test_falls_back_to_the_old_address(self):
         answers = {SHORT_AGGREGATE_URLS[0]: None, SHORT_AGGREGATE_URLS[1]: ods_bytes(AGGREGATE_ROWS)}
-        with patch("weekly_close.fi_registers._get", side_effect=lambda url, quiet=False: answers[url]) as get:
+        with patch("weekly_close.fi_registers._get", side_effect=lambda url, quiet=False: answers.get(url)) as get:
             self.assertIn("sweco", fetch_short_positions())
-        self.assertEqual(get.call_count, 2)
+        self.assertIn(SHORT_AGGREGATE_URLS[1], [c.args[0] for c in get.call_args_list])
+
+    def test_uses_the_link_on_fis_page_first(self):
+        page = (b'<a href="/sv/vara-register/fis-marknadsregister/blankning/GetAggregerade?format=xlsx&amp;x=1">'
+                b'Aggregerade positioner</a><link href="/css/aggregate.css">')
+        found = "https://www.fi.se/sv/vara-register/fis-marknadsregister/blankning/GetAggregerade?format=xlsx&x=1"
+        answers = {SHORT_REGISTER_PAGES[0]: page, found: xlsx_bytes(AGGREGATE_ROWS),
+                   SHORT_AGGREGATE_URLS[0]: b"<html>not found page</html>"}
+        with patch("weekly_close.fi_registers._get", side_effect=lambda url, quiet=False: answers.get(url)) as get:
+            self.assertIn("sweco", fetch_short_positions())
+        self.assertIn(found, [c.args[0] for c in get.call_args_list])
+        self.assertNotIn(SHORT_AGGREGATE_URLS[1], [c.args[0] for c in get.call_args_list])
+
+    def test_an_html_answer_is_not_the_file(self):
+        answers = {SHORT_AGGREGATE_URLS[0]: b"<html>moved</html>", SHORT_AGGREGATE_URLS[1]: ods_bytes(AGGREGATE_ROWS)}
+        with patch("weekly_close.fi_registers._get", side_effect=lambda url, quiet=False: answers.get(url)):
+            self.assertIn("sweco", fetch_short_positions())
+
+    def test_aggregate_links(self):
+        page = ('<a href="GetBlankningsregisterAggregat/">x</a> <script src="/js/aggregate.js"></script>'
+                ' <a href="/sv/other">y</a>')
+        self.assertEqual(
+            aggregate_links(page, "https://www.fi.se/sv/vara-register/blankningsregistret/"),
+            ["https://www.fi.se/sv/vara-register/blankningsregistret/GetBlankningsregisterAggregat/"],
+        )
 
     def test_fetch(self):
         with patch("weekly_close.fi_registers._get", return_value=ods_bytes(AGGREGATE_ROWS)):

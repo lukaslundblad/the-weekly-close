@@ -9,8 +9,9 @@ import sys
 from datetime import date
 
 from weekly_close.fi_registers import (
-    SHORT_AGGREGATE_URLS,
+    SHORT_REGISTER_PAGES,
     _get,
+    short_aggregate_candidates,
     fetch_insider_purchases,
     fetch_short_positions,
     issuer_key,
@@ -22,19 +23,34 @@ DEFAULT_NAMES = ["AB Volvo (publ)", "Telefonaktiebolaget LM Ericsson (publ)", "S
 
 
 def show_short_file():
-    """Which address answered, and the file's first rows, to confirm its layout and units."""
-    for url in SHORT_AGGREGATE_URLS:
+    """Download-looking links on FI's register pages, which address answered, and the file's first rows."""
+    import re
+
+    for page in SHORT_REGISTER_PAGES:
+        data = _get(page)
+        print(f"Page {page}: {'failed' if data is None else f'{len(data):,} bytes'}")
+        if data is None:
+            continue
+        text = data.decode("utf-8", errors="replace")
+        links = sorted(set(re.findall(r"""(?:href|action|data-[\w-]+)=["']([^"']+)["']""", text)))
+        for link in links:
+            if re.search(r"get|aggreg|xlsx|ods|download|ladda|fil", link, re.IGNORECASE):
+                print(f"  link: {link}")
+    for url in short_aggregate_candidates():
         data = _get(url)
         if data is None:
             continue
-        print(f"Short positions file from {url} ({len(data):,} bytes, starts {data[:4]!r})")
+        print(f"Answer from {url} ({len(data):,} bytes, starts {data[:4]!r})")
+        if data[:2] != b"PK":
+            print("  not a spreadsheet (probably an HTML page); trying the next address")
+            continue
         try:
             for row in read_spreadsheet_rows(data)[:6]:
                 print(f"  {row}")
         except Exception as exc:
             print(f"  could not read it: {exc!r}")
         return
-    print("No short positions address answered")
+    print("No short positions address answered with a spreadsheet")
 
 
 def main(names):
