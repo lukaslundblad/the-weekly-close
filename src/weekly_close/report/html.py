@@ -104,6 +104,37 @@ nav.edition a { font-weight:600; }
 .pricechart .cursor circle { fill:var(--ink); }
 .pricechart figcaption { font-size:13px; color:var(--muted); min-height:1.5em; font-variant-numeric:tabular-nums; }
 .page.archive { max-width:880px; }
+/* Stock cards (web edition): headline first, details folded. */
+.stocks { grid-template-columns:repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items:start; }
+article.card { padding:0; overflow:hidden; }
+.card-head { padding:16px 20px 10px; border-bottom:1px solid var(--hair); }
+.card-head h2 { font-size:22px; margin:0; }
+.card-head .ticker { color:var(--muted); font:600 13px/1 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing:.02em; }
+.card-price { margin:4px 0 8px; font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.card-price strong { color:var(--ink); font-size:16px; }
+.card-trend { background:var(--paper); border-radius:4px; padding:6px 8px; }
+.card-trend .spark { width:100%; height:48px; }
+.card-trend .spark polyline { vector-effect:non-scaling-stroke; stroke-width:1.75; }
+.card-trend .spark circle { display:none; }
+.card-block { border:0; border-radius:0; padding:12px 20px; border-bottom:1px solid var(--hair); overflow:visible; }
+.card-block h3 { margin:0 0 4px; font:600 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
+.card-block p { margin:0; }
+.hint { color:var(--muted); font-size:12px; font-weight:400; }
+.scorecard dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 18px; margin:6px 0; align-items:center; }
+.scorecard dt { font-size:14px; }
+.scorecard dd { margin:0; display:flex; align-items:center; gap:8px; }
+.dots { display:inline-flex; gap:8px; }
+.dots i { width:10px; height:10px; border-radius:50%; border:1.25px solid var(--rule); display:inline-block; }
+.dots i.on { background:var(--up); border-color:var(--up); }
+.move { font-size:12px; font-weight:600; }
+.move.up { color:var(--up); }
+.move.down { color:var(--down); }
+.signals-list { margin:0; padding-left:18px; font-size:14px; }
+.card-more { padding:10px 20px 16px; }
+.card-more > summary { cursor:pointer; color:var(--up); font-weight:600; font-size:14px; }
+.card-more[open] > summary { margin-bottom:6px; }
+.card > p, .card > ul { padding:0 20px; }
+@media print { .card-more > summary { display:none; } .card-more > * { display:block; } }
 @media print { nav.edition, .pricechart .ranges { display:none; } }
 """
 

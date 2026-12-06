@@ -40,20 +40,25 @@ def sparkline_points(values: Sequence[float], width: int = WIDTH, height: int = 
     ]
 
 
-def sparkline_svg(closes: Sequence[float] | None, label: str = "") -> Markup:
+def sparkline_svg(
+    closes: Sequence[float] | None, label: str = "", width: int = WIDTH, height: int = HEIGHT
+) -> Markup:
     """An inline SVG sparkline, or an empty string with fewer than two closes.
 
     ``label`` is read out by screen readers, e.g. "ABC.ST, last 6 months".
+    ``width`` and ``height`` size a larger trend line, such as a stock card's.
     """
-    points = sparkline_points(closes or [])
+    points = sparkline_points(closes or [], width, height)
     if not points:
         return Markup("")
     first, last = float(closes[0]), float(closes[-1])
     css = "up" if last > first else "down" if last < first else "flat"
     path = " ".join(f"{x:g},{y:g}" for x, y in points)
     end_x, end_y = points[-1]
+    # A larger trend line stretches to its container's width.
+    stretch = ' preserveAspectRatio="none"' if (width, height) != (WIDTH, HEIGHT) else ""
     return Markup(
-        f'<svg class="spark {css}" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" '
+        f'<svg class="spark {css}" width="{width}" height="{height}" viewBox="0 0 {width} {height}"{stretch} '
         f'role="img" aria-label="{escape(label)}">'
         f'<polyline points="{path}" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>'
         f'<circle cx="{end_x:g}" cy="{end_y:g}" r="2"/></svg>'

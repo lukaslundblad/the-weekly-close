@@ -494,6 +494,7 @@ def collect_stock(
     )
     stock.press_releases, stock.press_note = select_press_releases(press_releases)
     stock.company = _company(snapshot)
+    stock.name = company_search_name(snapshot.get("name"))
     if registers is not None:
         stock.insider_buying = _insider_buying(registers.insiders(snapshot.get("name")))
         stock.short_interest = _short_interest(registers.short_interest(ticker, snapshot.get("name")))

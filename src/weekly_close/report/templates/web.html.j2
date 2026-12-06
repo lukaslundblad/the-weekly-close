@@ -6,6 +6,9 @@
 {% block masthead_nav %}
 <nav class="edition" aria-label="Editions"><a href="../">All editions</a>{% if previous %} · <a href="../{{ previous.slug }}/" rel="prev">&larr; Week {{ previous.week }}</a>{% endif %}{% if following %} · <a href="../{{ following.slug }}/" rel="next">Week {{ following.week }} &rarr;</a>{% endif %}</nav>
 {% endblock %}
+{% block stock %}
+{% include "stock_card.html.j2" %}
+{% endblock %}
 {% block body_end %}
 <script type="application/json" id="price-series">{{ series | tojson }}</script>
 <script>

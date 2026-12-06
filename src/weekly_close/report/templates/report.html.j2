@@ -113,7 +113,9 @@
 {% if r.stocks %}
 <div class="stocks">
 {% for s in r.stocks %}
+{% block stock scoped %}
 {% include "stock.html.j2" %}
+{% endblock %}
 {% endfor %}
 </div>
 {% elif not r.stocks %}
