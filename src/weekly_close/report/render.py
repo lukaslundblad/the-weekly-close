@@ -6,6 +6,7 @@ output (HTML email, beginner mode) is a new template over the same data.
 """
 from __future__ import annotations
 
+import os
 from datetime import date
 from functools import lru_cache
 
@@ -107,6 +108,12 @@ def _standouts(report: WeeklyReport) -> list[str]:
 ALWAYS_EXPLAINED = ("omxs30", "change")
 
 
+def report_audience(audience: str | None = None) -> str:
+    """``standard`` or ``beginner``: the argument, else ``WEEKLY_CLOSE_AUDIENCE``."""
+    value = (audience or os.environ.get("WEEKLY_CLOSE_AUDIENCE") or "standard").strip().lower()
+    return check_audience(value)
+
+
 def check_audience(audience: str) -> str:
     if audience not in AUDIENCES:
         raise ValueError(f"unknown audience {audience!r}; use one of {', '.join(AUDIENCES)}")
@@ -178,20 +185,25 @@ def price_series(report: WeeklyReport) -> list[dict]:
     ]
 
 
-def render_web_edition(report: WeeklyReport, previous=None, following=None) -> str:
+def render_web_edition(
+    report: WeeklyReport, previous=None, following=None, audience: str = "standard"
+) -> str:
     """The week's page on the web: the desktop page plus archive links and live charts.
 
     ``previous`` and ``following`` are the neighbouring editions (objects with
-    ``slug`` and ``week``), or None.
+    ``slug`` and ``week``), or None. ``audience="beginner"`` adds the
+    plain-language notes and definitions, as on the desktop page.
     """
+    context = _beginner_context(report, audience)
     return _env("html").get_template("web.html.j2").render(
         r=report,
         standouts=_standouts(report),
-        style=STYLE,
+        style=STYLE + BEGINNER_STYLE if context["beginner"] else STYLE,
         web_style=WEB_STYLE,
         previous=previous,
         following=following,
         series=price_series(report),
+        **context,
     )
 
 

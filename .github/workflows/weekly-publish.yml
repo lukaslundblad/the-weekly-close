@@ -103,6 +103,9 @@ jobs:
           echo "path=$report" >> "$GITHUB_OUTPUT"
 
       - name: Build the web edition
+        env:
+          # Optional repository variable: "beginner" adds plain-language notes and definitions.
+          WEEKLY_CLOSE_AUDIENCE: ${{ vars.WEEKLY_CLOSE_AUDIENCE }}
         run: uv run python -m weekly_close.web "${{ steps.report.outputs.path }}" --site output/site
 
       - name: Keep the site (archive for next week)

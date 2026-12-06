@@ -7,7 +7,6 @@ one failing stock or source never costs the whole report.
 from __future__ import annotations
 
 import logging
-import os
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -64,7 +63,7 @@ from weekly_close.report.model import (
     StockSnapshot,
     WeeklyReport,
 )
-from weekly_close.report.render import check_audience, render_html, render_markdown, render_stock_markdown
+from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
@@ -585,12 +584,6 @@ def prefetch_prices(tickers: Iterable[str]) -> None:
 
     with ThreadPoolExecutor(max_workers=STOCK_WORKERS) as pool:
         list(pool.map(fetch, tickers))
-
-
-def report_audience(audience: str | None = None) -> str:
-    """``standard`` or ``beginner``: the argument, else ``WEEKLY_CLOSE_AUDIENCE``."""
-    value = (audience or os.environ.get("WEEKLY_CLOSE_AUDIENCE") or "standard").strip().lower()
-    return check_audience(value)
 
 
 def generate_weekly_report(

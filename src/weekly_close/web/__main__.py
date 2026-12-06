@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Sequence
 
 from weekly_close.report.html import latest_report_data
+from weekly_close.report.render import report_audience
 from weekly_close.web.site import SITE_DIR, add_edition, build_site
 
 
@@ -25,6 +26,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("reports", nargs="*", type=Path, help="report .json files (default: the newest)")
     parser.add_argument("--site", type=Path, default=SITE_DIR, help=f"site folder (default: {SITE_DIR})")
     parser.add_argument("--no-add", action="store_true", help="only rebuild the pages already in the site")
+    parser.add_argument(
+        "--beginner",
+        action="store_true",
+        help="beginner mode for the week pages (or WEEKLY_CLOSE_AUDIENCE=beginner)",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -39,7 +45,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(f"No report data at {data_path}", file=sys.stderr)
                 return 1
             add_edition(data_path, args.site)
-    editions = build_site(args.site)
+    editions = build_site(args.site, report_audience("beginner" if args.beginner else None))
     print(f"{len(editions)} edition(s) in {args.site}", file=sys.stderr)
     print(Path(args.site).resolve())
     return 0

@@ -14,6 +14,7 @@ Pages carry `noindex, nofollow`, so search engines are asked not to list them. T
 uv run weekly-close report --no-outlook       # or any earlier report in output/
 uv run python -m weekly_close.web             # adds the newest report to output/site/ and rebuilds every page
 uv run python -m weekly_close.web --no-add    # only rebuild, e.g. after a template change
+uv run python -m weekly_close.web --beginner  # week pages in beginner mode
 ```
 
 Open `output/site/index.html` in a browser. Each week folder keeps its `report.json` and charts, and every page is re-rendered from that data on each build, so template changes reach old weeks too. A second run in the same week replaces that week.
@@ -28,6 +29,7 @@ It is **off by default**: the schedule does nothing until the repository variabl
 |---------|------|---------|
 | `WEEKLY_PUBLISH_ENABLED` | variable | `true` turns on the Sunday run (06:30 UTC: 07:30 Stockholm in winter, 08:30 in summer) |
 | `WEEKLY_CLOSE_WATCHLIST` | variable | The watchlist, one ticker per line (`watchlist.txt` is gitignored). Variables are not public |
+| `WEEKLY_CLOSE_AUDIENCE` | variable | Optional; `beginner` builds the week pages in beginner mode (plain-language notes and definitions) |
 | `WEB_EDITION_TARGET` | variable | `cloudflare`, `github-pages`, or unset (build only) |
 | `CLOUDFLARE_PAGES_PROJECT` | variable | Cloudflare Pages project name |
 | `GEMINI_API_KEY` | secret | Optional; without it the outlook uses the rule-based fallback |

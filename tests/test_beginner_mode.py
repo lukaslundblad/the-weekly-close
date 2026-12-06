@@ -21,7 +21,7 @@ from weekly_close.report.model import (
     StockSnapshot,
     WeeklyReport,
 )
-from weekly_close.report.render import render_html, render_markdown
+from weekly_close.report.render import render_html, render_markdown, render_web_edition
 
 TEMPLATES = resources.files("weekly_close.report").joinpath("templates")
 
@@ -199,6 +199,14 @@ class RenderTests(unittest.TestCase):
         self.assertGreater(html.count('popovertarget="term-pe_ratio"'), 2)
         self.assertIn('<section class="plain" id="words"><h2>Words in this report</h2>', html)
         self.assertNotIn("<script", html)
+
+    def test_web_edition_in_both_audiences(self):
+        standard = render_web_edition(self.report)
+        beginner = render_web_edition(self.report, audience="beginner")
+        self.assertNotIn("popover", standard)
+        self.assertIn('id="plain-notes"', beginner)
+        self.assertIn('id="term-volatility" class="term" popover', beginner)
+        self.assertIn("What this means", beginner)
 
     def test_every_popover_target_exists(self):
         html = render_html(self.report, "beginner")

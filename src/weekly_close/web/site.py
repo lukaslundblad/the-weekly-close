@@ -130,8 +130,10 @@ _REDIRECT = """<!DOCTYPE html>
 """
 
 
-def build_site(site_dir: Path = SITE_DIR) -> list[Edition]:
+def build_site(site_dir: Path = SITE_DIR, audience: str = "standard") -> list[Edition]:
     """Render every week's page, the archive and the ``latest/`` redirect.
+
+    ``audience="beginner"`` renders the week pages in beginner mode.
 
     Returns the editions, newest first.
     """
@@ -142,7 +144,7 @@ def build_site(site_dir: Path = SITE_DIR) -> list[Edition]:
     for position, (edition, report) in enumerate(loaded):
         following = editions[position - 1] if position > 0 else None
         previous = editions[position + 1] if position + 1 < len(editions) else None
-        page = render_web_edition(report, previous=previous, following=following)
+        page = render_web_edition(report, previous=previous, following=following, audience=audience)
         (site_dir / edition.slug / "index.html").write_text(page, encoding="utf-8")
     (site_dir / "index.html").write_text(render_archive(editions), encoding="utf-8")
     latest_dir = site_dir / "latest"
