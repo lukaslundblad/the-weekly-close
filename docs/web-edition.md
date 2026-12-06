@@ -49,6 +49,6 @@ The site shows every watchlist stock and its numbers, so publishing it publishes
 
 ## Known limits
 
-- The seen-news memory is not carried between workflow runs, so every news item is marked **New** in the Sunday edition. Keeping `seen_news.json` with the site artifact would fix this.
+- The seen-news memory is not carried between workflow runs, so every news item is marked **New** in the Sunday edition. The same goes for the saved short-interest values, so the weekly short change is missing there. Keeping these state files with the site artifact would fix both.
 - GitHub pauses scheduled workflows in repositories without activity for 60 days; a run started by hand turns the schedule back on.
 - If no run succeeds for 90 days the artifact chain expires and the archive starts again; the deployed site keeps the old weeks until the next deploy replaces it.

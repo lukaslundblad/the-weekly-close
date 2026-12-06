@@ -42,6 +42,14 @@ def _beat_sentence(count: int, total: int, index: str) -> str:
     return f"{who} did better than {index} this week."
 
 
+def cluster_buy_line(clusters: list[tuple[str, int]], window_days: int) -> str | None:
+    """E.g. "**Insider cluster buys:** SWEC-B.ST (3 insiders) in the last 14 days."; None without any."""
+    if not clusters:
+        return None
+    parts = ", ".join(f"{label} ({people} insiders)" for label, people in clusters)
+    return f"**Insider cluster buys:** {parts} in the last {window_days} days."
+
+
 def week_summary_lines(
     indexes: list[Move], stocks: list[Move], benchmark: str | None = None
 ) -> list[str]:

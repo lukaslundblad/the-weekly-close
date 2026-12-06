@@ -22,6 +22,7 @@ from weekly_close.company_data import (
     fetch_insider_transactions,
     fetch_ticker_news,
 )
+from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.llm.client import LLMUnavailableError, generate_ai_outlook
 from weekly_close.market_data import (
@@ -48,6 +49,8 @@ from weekly_close.report.model import (
     Company,
     Event,
     IndexSnapshot,
+    InsiderBuying,
+    InsiderPurchase,
     InsiderTrade,
     Metrics,
     NewsItem,
@@ -56,11 +59,12 @@ from weekly_close.report.model import (
     Ownership,
     Performance,
     PressRelease,
+    ShortInterest,
     StockSnapshot,
     WeeklyReport,
 )
 from weekly_close.report.render import render_html, render_markdown, render_stock_markdown
-from weekly_close.report.summary import Move, week_summary_lines
+from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
@@ -409,8 +413,49 @@ def _insider_trades(records: list[dict]) -> list[InsiderTrade]:
     ]
 
 
-def collect_stock(ticker: str, include_outlook: bool = False, seen: SeenNews | None = None) -> StockSnapshot:
-    """Everything the report shows about one stock. Raises on unexpected errors."""
+# Insider purchases shown per stock (the cluster count uses all of them).
+INSIDER_PURCHASES_SHOWN = 5
+
+
+def _insider_buying(summary) -> InsiderBuying | None:
+    if summary is None:
+        return None
+    return InsiderBuying(
+        purchases=[
+            InsiderPurchase(
+                day=p.trade_date,
+                person=p.person,
+                role=p.role,
+                shares=p.shares,
+                price=p.price,
+                currency=p.currency,
+                value=p.value,
+            )
+            for p in summary.purchases[:INSIDER_PURCHASES_SHOWN]
+        ],
+        people=summary.people,
+        cluster=summary.cluster,
+        window_days=INSIDER_WINDOW_DAYS,
+    )
+
+
+def _short_interest(summary) -> ShortInterest | None:
+    if summary is None:
+        return None
+    return ShortInterest(percent=summary.percent, as_of=summary.as_of, change=summary.change)
+
+
+def collect_stock(
+    ticker: str,
+    include_outlook: bool = False,
+    seen: SeenNews | None = None,
+    registers: Registers | None = None,
+) -> StockSnapshot:
+    """Everything the report shows about one stock. Raises on unexpected errors.
+
+    ``registers`` holds this run's Finansinspektionen data (insider
+    purchases, short interest); without it those sections are left out.
+    """
     history = fetch_stock_data(ticker, 180)
     metrics = fetch_stock_metrics(ticker)
     if history is None:
@@ -447,6 +492,9 @@ def collect_stock(ticker: str, include_outlook: bool = False, seen: SeenNews | N
     )
     stock.press_releases, stock.press_note = select_press_releases(press_releases)
     stock.company = _company(snapshot)
+    if registers is not None:
+        stock.insider_buying = _insider_buying(registers.insiders(snapshot.get("name")))
+        stock.short_interest = _short_interest(registers.short_interest(ticker, snapshot.get("name")))
 
     ownership = fetch_basic_ownership_info(ticker)
     stock.ownership = _ownership(ownership)
@@ -497,14 +545,16 @@ def build_markdown_section(ticker: str, include_outlook: bool = False, seen: See
     return render_stock_markdown(collect_stock(ticker, include_outlook=include_outlook, seen=seen))
 
 
-def _collect_stock_safely(ticker: str, include_outlook: bool, seen: SeenNews | None = None) -> StockSnapshot:
+def _collect_stock_safely(
+    ticker: str, include_outlook: bool, seen: SeenNews | None = None, registers: Registers | None = None
+) -> StockSnapshot:
     """Collect one stock; an unexpected error affects only that stock.
 
     Data sources (yfinance, Cision, the LLM) fail in many small ways. One bad
     ticker or a changed response shape should not cost the whole report.
     """
     try:
-        stock = collect_stock(ticker, include_outlook=include_outlook, seen=seen)
+        stock = collect_stock(ticker, include_outlook=include_outlook, seen=seen, registers=registers)
         run_summary.stock_done(ticker, ok=True)
         return stock
     except Exception as exc:
@@ -582,12 +632,39 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
         return report
 
     seen = load_seen()
+    registers = collect_registers()
     with ThreadPoolExecutor(max_workers=STOCK_WORKERS) as pool:
         report.stocks = list(
-            pool.map(lambda ticker: _collect_stock_safely(ticker, include_outlook=include_outlook, seen=seen), tickers)
+            pool.map(
+                lambda ticker: _collect_stock_safely(
+                    ticker, include_outlook=include_outlook, seen=seen, registers=registers
+                ),
+                tickers,
+            )
         )
     _save_seen_safely(seen)
+    save_registers_state(registers)
+    report.week_summary.extend(_cluster_lines(report.stocks))
     return report
+
+
+def collect_registers() -> Registers:
+    """This run's Finansinspektionen data; a failing register only drops its sections."""
+    registers = load_registers(date.today())
+    if registers.purchases is None:
+        run_summary.section_failed("FI insider register")
+    if registers.shorts is None:
+        run_summary.section_failed("FI short register")
+    return registers
+
+
+def _cluster_lines(stocks: list[StockSnapshot]) -> list[str]:
+    """The summary line naming stocks where several insiders bought."""
+    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.cluster]
+    if not clustered:
+        return []
+    clusters = [(stock.ticker, stock.insider_buying.people) for stock in clustered]
+    return [cluster_buy_line(clusters, clustered[0].insider_buying.window_days)]
 
 
 def _save_seen_safely(seen: SeenNews) -> None:

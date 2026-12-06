@@ -11,6 +11,7 @@
 - **Against OMXS30:** 1 of your 3 stocks did better than OMXS30 this week.
 - **Over six months:** SWEC-B.ST leads at +15.62%; VOLV-B.ST trails at -7.84%.
 - **No price data this week:** NOPRICE.ST.
+- **Insider cluster buys:** SWEC-B.ST (2 insiders) in the last 14 days.
 
 ## World markets
 
@@ -110,6 +111,21 @@ Sweco AB provides architecture and engineering consultancy services.
 - Institutions: 45.12%
 - Insiders: 2.31%
 - Major holders: Investment AB Latour (21%)
+
+### Insider purchases
+
+**Cluster buy:** 2 different insiders bought shares in the last 14 days.
+
+- 2026-12-02 · Åsa Bergman (CEO) bought 5,000 shares for 762.0K SEK
+- 2026-11-26 · Jonas Eriksson (CFO) bought 1,200 shares for 177.6K SEK
+
+*Source: Finansinspektionen, purchases published in the last 14 days.*
+
+### Short interest
+
+- 1.23% of the shares sold short (+0.4 pp on last week), latest position 2026-12-03
+
+*Source: Finansinspektionen, net short positions of 0.1% or more.*
 
 ### Analyst ratings
 

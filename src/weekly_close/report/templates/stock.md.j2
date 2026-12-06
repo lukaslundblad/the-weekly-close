@@ -92,6 +92,31 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% endfor %}
 
 {% endif %}
+{% if s.insider_buying %}
+### Insider purchases
+
+{% if s.insider_buying.cluster %}
+**Cluster buy:** {{ s.insider_buying.people }} different insiders bought shares in the last {{ s.insider_buying.window_days }} days.
+
+{% endif %}
+{% for p in s.insider_buying.purchases %}
+- {{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}
+
+{% endfor %}
+
+*Source: Finansinspektionen, purchases published in the last {{ s.insider_buying.window_days }} days.*
+
+{% endif %}
+{% if s.short_interest %}
+{% set si = s.short_interest %}
+### Short interest
+
+- {% if si.percent is not none %}{{ si.percent | percent }} of the shares sold short{% else %}Below 0.1% (no reported positions){% endif %}{% if si.change is not none %} ({{ si.change | points }} on last week){% endif %}{% if si.as_of %}, latest position {{ si.as_of }}{% endif %}
+
+
+*Source: Finansinspektionen, net short positions of 0.1% or more.*
+
+{% endif %}
 {% if s.analysts %}
 ### Analyst ratings
 
