@@ -10,6 +10,19 @@
 - {{ line }}
 {% endfor %}
 {% endif %}
+{% set priced = r.stocks | selectattr("has_prices") | list %}
+{% if priced %}
+
+## Signals this week
+
+{% for s in priced if s.signals %}
+{% for line in s.signals %}
+- **{{ s.ticker }}:** {{ line }}
+{% endfor %}
+{% else %}
+Nothing stood out this week: no insider buying, large moves, new highs or lows, or financial reports.
+{% endfor %}
+{% endif %}
 
 ## World markets
 

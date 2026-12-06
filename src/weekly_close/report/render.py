@@ -36,6 +36,16 @@ MONTH_NAMES = (
 )
 
 
+def score_text(score) -> str:
+    """"4/5 (up from 3)", or "N/A" when the row could not be ranked."""
+    if score.value is None:
+        return "N/A"
+    text = f"{score.value}/5"
+    if score.previous is not None and score.previous != score.value:
+        text += f" ({'up' if score.value > score.previous else 'down'} from {score.previous})"
+    return text
+
+
 def long_date(value: str | date) -> str:
     """"Friday 4 December 2026"."""
     day = date.fromisoformat(value) if isinstance(value, str) else value
@@ -82,6 +92,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         world_flag=world_flag,
         inline_md=lambda text: Markup(inline_markdown(text)),
         sparkline=sparkline_svg,
+        score_text=score_text,
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
     )

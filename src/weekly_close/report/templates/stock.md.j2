@@ -27,6 +27,16 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% endfor %}
 
 {% endif %}
+{% if s.scorecard %}
+### Scorecard
+
+*Rank in your watchlist, 1 (lowest) to 5 (highest). Risk 5 is the bumpiest ride.*
+
+{% for score in s.scorecard %}
+- {{ score.name }}: {{ score | score_text }}
+{% endfor %}
+
+{% endif %}
 {% if s.chart %}
 ### Recent price chart
 

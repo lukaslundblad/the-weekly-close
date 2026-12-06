@@ -47,6 +47,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `run_summary.py` | Records what worked and failed during a run and logs one summary line at the end; recording outside a run is a no-op |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
+| `report/scorecard.py` | Scorecard (Value, Quality, Momentum, Sentiment, Risk: 1 to 5 by rank within the watchlist) and "Signals this week" (pure functions; filled in `collect_report`) |
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
 | `report/html.py` | Page style (`STYLE`) and the command that rebuilds a report's HTML page from its `.json` |
 | `history.py` | Each week's numbers per stock (`history/YYYY-WW.json` next to the seen-news file) and the "What changed since week N" lines from the newest earlier week; `apply_history` runs in `save_report_files` and never raises |

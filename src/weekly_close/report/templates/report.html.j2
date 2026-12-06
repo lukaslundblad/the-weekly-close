@@ -24,6 +24,23 @@
 </ul>
 </section>
 {% endif %}
+{% set priced = r.stocks | selectattr("has_prices") | list %}
+{% if priced %}
+<section class="signals"><h2>Signals this week</h2>
+{% set signalled = priced | selectattr("signals") | list %}
+{% if signalled %}
+<ul>
+{% for s in signalled %}
+{% for line in s.signals %}
+<li><a href="#stock-{{ s.ticker | anchor }}"><strong>{{ s.ticker }}</strong></a>: {{ line }}</li>
+{% endfor %}
+{% endfor %}
+</ul>
+{% else %}
+<p>Nothing stood out this week: no insider buying, large moves, new highs or lows, or financial reports.</p>
+{% endif %}
+</section>
+{% endif %}
 <div class="overview">
 <section><h2>World markets</h2>
 {% if not r.world.moves %}

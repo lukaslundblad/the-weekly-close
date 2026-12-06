@@ -14,7 +14,7 @@ Each item is one branch and one pull request. Released changes are listed in the
 - Merged from the backlog research: new metrics (B5: EV/EBIT, gross profit to assets, ROIC, operating margin trend, 12-1 month momentum), insider purchases (B6) and short interest (B7) from Finansinspektionen's registers.
 - Merged: the web edition for item 7 (site with weekly archive, sparklines, interactive charts, Sunday workflow with failure alert). It stays off until a publish target is chosen.
 
-- Overnight backlog PRs (B11 onwards) open for review: weekly metric history with "What changed" (B11).
+- Overnight backlog PRs (B11 onwards) open for review: weekly metric history with "What changed" (B11); scorecard and "Signals this week" (B12).
 
 ## Next
 

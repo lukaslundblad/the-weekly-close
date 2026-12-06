@@ -187,6 +187,15 @@ class Outlook:
 
 
 @dataclass
+class Score:
+    """One scorecard row: where the stock ranks in the watchlist, 1 to 5 (``report/scorecard.py``)."""
+
+    name: str  # "Value", "Quality", "Momentum", "Sentiment", "Risk"
+    value: int | None = None  # None: too few stocks with data to rank
+    previous: int | None = None  # the score in the newest earlier stored week, if any
+
+
+@dataclass
 class StockSnapshot:
     ticker: str
     # Set when the section could not be built: "no_prices", or the error's type name.
@@ -213,6 +222,8 @@ class StockSnapshot:
     # Sentences on the numbers that moved since an earlier stored week (``history.py``).
     changes: list[str] = field(default_factory=list)
     changes_since: str | None = None  # "week 48": the week compared with; None: no earlier week
+    scorecard: list[Score] = field(default_factory=list)  # empty: no prices, or reports before the scorecard
+    signals: list[str] = field(default_factory=list)  # this week's events, plain sentences
 
     @property
     def has_prices(self) -> bool:

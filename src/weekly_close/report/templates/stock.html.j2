@@ -27,6 +27,15 @@
 {% endfor %}
 </ul>
 {% endif %}
+{% if s.scorecard %}
+<h3>Scorecard</h3>
+<p><em>Rank in your watchlist, 1 (lowest) to 5 (highest). Risk 5 is the bumpiest ride.</em></p>
+<ul>
+{% for score in s.scorecard %}
+<li>{{ score.name }}: {{ score | score_text }}</li>
+{% endfor %}
+</ul>
+{% endif %}
 {% if s.chart %}
 <h3>Recent price chart</h3>
 <p><img src="{{ s.chart }}" alt="{{ s.ticker }} last 30 days"></p>

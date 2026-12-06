@@ -68,6 +68,7 @@ from weekly_close.report.render import render_html, render_markdown, render_stoc
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
+from weekly_close.report.scorecard import apply_scorecards, apply_signals
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
@@ -646,6 +647,8 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     _save_seen_safely(seen)
     save_registers_state(registers)
     report.week_summary.extend(_cluster_lines(report.stocks))
+    apply_scorecards(report.stocks)
+    apply_signals(report.stocks, report.prices_as_of)
     return report
 
 
