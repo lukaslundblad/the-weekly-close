@@ -42,6 +42,7 @@ class StockRecord:
     metrics: dict[str, float | None] = field(default_factory=dict)
     short_interest: float | None = None
     insider_buyers: int = 0
+    scores: dict[str, int] = field(default_factory=dict)  # scorecard row name -> 1..5
 
 
 @dataclass
@@ -72,6 +73,7 @@ def record_for(report: WeeklyReport) -> WeekRecord:
             metrics={key: value for key, value in asdict(stock.metrics).items() if value is not None},
             short_interest=stock.short_interest.percent if stock.short_interest else None,
             insider_buyers=stock.insider_buying.people if stock.insider_buying else 0,
+            scores={score.name: score.value for score in stock.scorecard if score.value is not None},
         )
     return record
 
@@ -91,6 +93,7 @@ def _from_dict(data: dict) -> WeekRecord | None:
                 metrics=dict(item.get("metrics") or {}),
                 short_interest=item.get("short_interest"),
                 insider_buyers=int(item.get("insider_buyers") or 0),
+                scores={str(k): int(v) for k, v in (item.get("scores") or {}).items()},
             )
             for ticker, item in (data.get("stocks") or {}).items()
             if isinstance(item, dict)
@@ -193,7 +196,7 @@ def what_changed(stock: StockSnapshot, before: StockRecord) -> list[str]:
 
 
 def apply_history(report: WeeklyReport, directory: Path | None = None) -> WeekRecord | None:
-    """Fill each stock's ``changes`` from the newest earlier week, then store this week.
+    """Fill each stock's ``changes`` and previous scores from the newest earlier week, then store this week.
 
     Returns the earlier week used, or None. Never raises: history is a bonus.
     """
@@ -207,6 +210,8 @@ def apply_history(report: WeeklyReport, directory: Path | None = None) -> WeekRe
                 if stock.has_prices and stored is not None:
                     stock.changes = what_changed(stock, stored)
                     stock.changes_since = before.label
+                    for score in stock.scorecard:
+                        score.previous = stored.scores.get(score.name)
         save_week(record, directory)
         return before
     except Exception as exc:

@@ -40,6 +40,8 @@ h3 { margin:18px 0 6px; font-size:18px; }
 .lead { background:var(--card); border:1px solid var(--rule); border-left:4px solid var(--ink);
         border-radius:6px; padding:18px 24px; margin-bottom:20px; font-size:16px; }
 .lead ul { margin:0; display:flex; flex-direction:column; gap:4px; }
+.signals { margin-bottom:20px; }
+.signals ul { margin:0; }
 nav.jump { display:flex; flex-wrap:wrap; gap:6px 14px; margin:28px 0 0; font-size:13px; color:var(--muted); }
 nav.jump a { font-weight:600; }
 .overview { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:20px; }

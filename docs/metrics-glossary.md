@@ -74,6 +74,13 @@ From Finansinspektionen (FI), the Swedish financial regulator, which publishes b
 | **Cluster buy** | Two or more different insiders bought shares in the same 14 days. | The strongest form of the signal, and also highlighted in "The week in two minutes". |
 | **Short interest** | The share of the company's stock that investors have borrowed and sold, betting the price will fall: the sum of all positions of 0.1% or more reported to FI. The change is on the previous week's report. | Heavily shorted stocks have tended to do worse than lightly shorted ones. Positions below 0.1% need not be reported, so "below 0.1%" can still mean some short selling. |
 
+## Scorecard and signals
+
+| Term | Meaning | Keep in mind |
+|------|---------|--------------|
+| **Scorecard** | Five rows, each 1 to 5, saying where a stock ranks **within your watchlist**: Value (cheaper on EV/EBIT and P/E), Quality (gross profit to assets, ROIC, operating margin), Momentum (12-1 month momentum, 6-month change), Sentiment (insiders buying, low and falling short interest), Risk (volatility and the largest fall from a high; 5 is the bumpiest). "Up from 3" compares with the last stored week. | A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked. A high score is a description, not a reason to buy. |
+| **Signals this week** | Events only: an insider purchase, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days. | A quiet week has none, and that is normal. |
+
 ## AI outlook
 
 The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead.

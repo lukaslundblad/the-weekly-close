@@ -511,3 +511,4 @@ class GoldenReportTests(unittest.TestCase):
         self.assertEqual(render_markdown(data), markdown)
         self.assertEqual(html.count("<article "), len(fx.TICKERS))
         self.assertIn("Sweco wins &lt;big&gt; contract", html)
+        self.assertIn("<h2>Signals this week</h2>", html)

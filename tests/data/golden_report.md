@@ -13,6 +13,13 @@
 - **No price data this week:** NOPRICE.ST.
 - **Insider cluster buys:** SWEC-B.ST (2 insiders) in the last 14 days.
 
+## Signals this week
+
+- **SWEC-B.ST:** Insider purchase: CEO Åsa Bergman bought 762.0K SEK of shares on 2 Dec.
+- **SWEC-B.ST:** Cluster buy: 2 insiders bought in the last 14 days.
+- **SWEC-B.ST:** Short interest rose from 0.9% to 1.2%.
+- **VOLV-B.ST:** Fell 2.3% this week, 2.2 times its usual weekly move.
+
 ## World markets
 
 Biggest moves this week, relative to each market's usual swings: Gold +5.23%, OMX Stockholm 30 +0.70%, USD/SEK -0.57%.

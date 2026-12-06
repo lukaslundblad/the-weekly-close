@@ -125,6 +125,20 @@ class TestApplyHistory(unittest.TestCase):
         self.assertEqual((report.stocks[1].changes, report.stocks[1].changes_since), ([], None))
         self.assertEqual(stored, ["2026-47", "2026-49"])
 
+    def test_scores_are_stored_and_compared(self):
+        from weekly_close.report.model import Score
+
+        with tempfile.TemporaryDirectory() as tmp:
+            save_week(WeekRecord(week=48, week_year=2026, prices_as_of="",
+                                 stocks={"SWEC-B.ST": StockRecord(scores={"Value": 2, "Risk": 4})}), Path(tmp))
+            stock = _stock()
+            stock.scorecard = [Score("Value", 3), Score("Quality", None), Score("Risk", 4)]
+            apply_history(_report(stocks=[stock]), Path(tmp))
+            stored = load_weeks(Path(tmp))[-1].stocks["SWEC-B.ST"].scores
+
+        self.assertEqual([s.previous for s in stock.scorecard], [2, None, 4])
+        self.assertEqual(stored, {"Value": 3, "Risk": 4})
+
     def test_first_week_has_no_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = _report(stocks=[_stock(pe_ratio=20.0)])
