@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- Web edition stock cards: every stock leads with its name and ticker, last close and changes, a six-month trend line, one **What changed** line, the scorecard as dots (with arrows when a score moved) and this week's signals; the full details are one click away. Reports now keep the company's name.
 - Scorecard for every stock: Value, Quality, Momentum, Sentiment and Risk, each 1 to 5 by rank within the watchlist, with "up from 3" when it moved since the last stored week. A **Signals this week** section near the top lists this week's events per stock (insider purchases and cluster buys, short interest moves, unusually large weekly moves, new 52-week highs or lows, financial reports), or says that nothing stood out.
 - Weekly history of the numbers: each run stores every stock's close, metrics, short interest and insider buyers in `history/YYYY-WW.json` next to the seen-news file, and each stock gets a **What changed since week N** list (P/E or EV/EBIT moved 10% or more, margins and ROIC by a percentage point or more, momentum turning, insider buying starting). The Sunday workflow now keeps this state, the seen news and the short interest between runs, so its edition marks news correctly too.
 - Web edition: a static site with one page per week at `/YYYY-WW/`, an archive page and `/latest/`, built with `python -m weekly_close.web` ([docs](docs/web-edition.md)). Week pages get interactive price charts (1M / 3M / 6M, the close for any day on hover).

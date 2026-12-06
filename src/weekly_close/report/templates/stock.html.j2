@@ -1,5 +1,7 @@
 {% set m = s.metrics %}
+{% if not (in_card | default(false)) %}
 <article id="stock-{{ s.ticker | anchor }}"><h2>{{ s.ticker }}</h2>
+{% endif %}
 {% if s.error == "no_prices" %}
 <p>Unable to fetch price history.</p>
 {% elif s.error %}
@@ -146,4 +148,6 @@
 {% endif %}
 {% endif %}
 {% endif %}
+{% if not (in_card | default(false)) %}
 </article>
+{% endif %}

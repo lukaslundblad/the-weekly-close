@@ -46,6 +46,32 @@ def score_text(score) -> str:
     return text
 
 
+def score_dots(score) -> Markup:
+    """A scorecard row as five dots with the score's one filled, and an arrow when it moved."""
+    if score.value is None:
+        return Markup('<span class="hint">not ranked</span>')
+    label = f"{score.value} of 5"
+    arrow = ""
+    if score.previous is not None and score.previous != score.value:
+        direction_word = "up" if score.value > score.previous else "down"
+        label += f", {direction_word} from {score.previous}"
+        arrow = f'<span class="move {direction_word}" aria-hidden="true">{"↑" if direction_word == "up" else "↓"}</span>'
+    dots = "".join('<i class="on"></i>' if n == score.value else "<i></i>" for n in range(1, 6))
+    return Markup(f'<span class="dots" role="img" aria-label="{escape(label)}">{dots}</span>{arrow}')
+
+
+QUIET_WEEK = "A quiet week: no signals, and no big moves in the numbers."
+
+
+def headline(stock: StockSnapshot) -> str:
+    """The card's one "What changed" line: this week's first signal, else the
+    biggest change since the stored week, else the price context."""
+    for lines in (stock.signals, stock.changes, stock.context):
+        if lines:
+            return lines[0]
+    return QUIET_WEEK
+
+
 def long_date(value: str | date) -> str:
     """"Friday 4 December 2026"."""
     day = date.fromisoformat(value) if isinstance(value, str) else value
@@ -93,6 +119,8 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         inline_md=lambda text: Markup(inline_markdown(text)),
         sparkline=sparkline_svg,
         score_text=score_text,
+        score_dots=score_dots,
+        headline=headline,
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
     )
@@ -162,6 +190,7 @@ def render_web_edition(report: WeeklyReport, previous=None, following=None) -> s
         previous=previous,
         following=following,
         series=price_series(report),
+        trend_closes={row.ticker: row.closes for row in report.overview},
     )
 
 

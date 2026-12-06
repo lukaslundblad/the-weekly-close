@@ -4,7 +4,8 @@ A static site with one page per week and an archive. It is the desktop report pa
 
 - **Archive:** every week at `/YYYY-WW/` (ISO year and week), an index page with the latest two-minute summary and a list of all weeks, and `/latest/` redirecting to the newest week. Each week page links to the archive and its neighbouring weeks.
 - **Sparklines:** a six-month trend line in every row of the "At a glance" table (also in the desktop page). Plain inline SVG, no script.
-- **Interactive price charts:** each stock card's static chart is replaced by a chart with 1M / 3M / 6M periods and the close for any day on hover or tap. Plain JavaScript in the page, no libraries and no network requests. Without JavaScript the static PNG stays.
+- **Stock cards:** each stock leads with a short card, laid out like the stock-card mock-up in the backlog research: company name and ticker, last close with the week's and six months' change, a six-month trend line, a one-line **What changed** (this week's first signal, else the biggest change since the last stored week, else the price context), the **Scorecard** as five dots per row with an arrow when a score moved, and **Signals this week**. Metrics, news, ownership, the chart and the AI outlook are folded under "Show metrics, news and AI outlook" (`<details>`, so it works without script and prints open). The desktop page keeps the full sections.
+- **Interactive price charts:** each stock's static chart is replaced by a chart with 1M / 3M / 6M periods and the close for any day on hover or tap. Plain JavaScript in the page, no libraries and no network requests. Without JavaScript the static PNG stays.
 
 Pages carry `noindex, nofollow`, so search engines are asked not to list them. That is a request, not access control.
 

@@ -208,3 +208,63 @@ class SiteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestStockCards(unittest.TestCase):
+    """The web edition leads each stock with a card; the desktop page keeps the full section."""
+
+    def _card_report(self):
+        from weekly_close.report.model import Score
+
+        report = _report(49)
+        stock = report.stocks[0]
+        stock.name = "ABC AB"
+        stock.signals = ["Insider purchase: CEO A bought 1.0M SEK of shares on 2 Dec."]
+        stock.changes, stock.changes_since = ["P/E fell from 20.0 to 17.0."], "week 48"
+        stock.scorecard = [Score("Value", 4, 3), Score("Quality", None), Score("Momentum", 2, 2)]
+        report.stocks.append(StockSnapshot(ticker="BAD.ST", error="no_prices"))
+        return report
+
+    def test_card_leads_with_headline_scorecard_and_signals(self):
+        from weekly_close.report.render import render_web_edition
+
+        page = render_web_edition(self._card_report())
+        card = page[page.index('<article id="stock-abcst" class="card">'):]
+        card = card[: card.index("</article>")]
+
+        self.assertIn('ABC AB <span class="ticker">· ABC.ST</span>', card)
+        self.assertIn('<svg class="spark up" width="320" height="48"', card)
+        # The headline is this week's first signal; the details are folded below.
+        self.assertLess(card.index("What changed"), card.index("Scorecard"))
+        self.assertIn("<p>Insider purchase: CEO A bought 1.0M SEK of shares on 2 Dec.</p>", card)
+        self.assertIn('aria-label="4 of 5, up from 3"', card)
+        self.assertIn('<span class="move up" aria-hidden="true">↑</span>', card)
+        self.assertIn('aria-label="2 of 5"', card)
+        self.assertIn("not ranked", card)
+        self.assertLess(card.index("Signals this week"), card.index('<details class="card-more">'))
+        self.assertIn("<h3>Metrics</h3>", card[card.index("<details"):])
+        # The full section's own article and heading are not repeated inside the card.
+        self.assertEqual(card.count("<article"), 1)
+        self.assertNotIn("<h2>ABC.ST</h2>", card)
+
+    def test_stock_without_prices_gets_a_plain_card(self):
+        from weekly_close.report.render import render_web_edition
+
+        page = render_web_edition(self._card_report())
+        card = page[page.index('<article id="stock-badst" class="card">'):]
+        self.assertIn("Unable to fetch price history.", card[: card.index("</article>")])
+
+    def test_desktop_page_keeps_the_full_sections(self):
+        page = render_html(self._card_report())
+        self.assertNotIn('class="card"', page)
+        self.assertIn('<article id="stock-abcst"><h2>ABC.ST</h2>', page)
+
+    def test_headline_falls_back_to_changes_context_then_a_quiet_week(self):
+        from weekly_close.report.render import QUIET_WEEK, headline
+
+        stock = StockSnapshot(ticker="A")
+        self.assertEqual(headline(stock), QUIET_WEEK)
+        stock.context = ["Near the top of its 52-week range."]
+        self.assertEqual(headline(stock), "Near the top of its 52-week range.")
+        stock.changes = ["ROIC rose from 10.0% to 12.0%."]
+        self.assertEqual(headline(stock), "ROIC rose from 10.0% to 12.0%.")

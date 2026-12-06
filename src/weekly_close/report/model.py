@@ -198,6 +198,7 @@ class Score:
 @dataclass
 class StockSnapshot:
     ticker: str
+    name: str | None = None  # company name from Yahoo, e.g. "Sweco AB (publ)"
     # Set when the section could not be built: "no_prices", or the error's type name.
     error: str | None = None
     currency: str | None = None
