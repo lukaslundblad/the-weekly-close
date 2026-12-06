@@ -22,6 +22,7 @@ from typing import Any, Protocol
 from weekly_close import run_summary
 from weekly_close.llm import cache as answer_cache
 from weekly_close.paths import LLM_ERROR_LOG
+from datetime import UTC
 
 
 
@@ -329,12 +330,12 @@ def _fallback_outlook(
 
 def _log_llm_error(error: Exception) -> None:
     """Append the error to the LLM error log for later diagnosis (best effort)."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     try:
         LLM_ERROR_LOG.parent.mkdir(parents=True, exist_ok=True)
         with open(LLM_ERROR_LOG, "a", encoding="utf-8") as fh:
-            fh.write(f"Timestamp: {datetime.now(timezone.utc).isoformat()}\n")
+            fh.write(f"Timestamp: {datetime.now(UTC).isoformat()}\n")
             fh.write(str(error)[:10000] + "\n")
     except OSError:
         pass

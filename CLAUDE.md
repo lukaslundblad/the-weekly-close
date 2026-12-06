@@ -64,7 +64,8 @@ uv sync                                         # install (add --extra pdf for P
 uv run weekly-close                             # run the CLI (or: uv run python -m weekly_close)
 uv run weekly-close report --no-outlook          # one-off report, prints its path (see --help)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
-uvx ruff check .                                # lint (CI runs the same; config in pyproject.toml)
+uvx ruff check .                                # lint (CI runs the same; config in pyproject.toml: E4/E7/E9/F, B, UP, SIM)
+uv run --with mypy mypy                         # type check of src/ (CI runs it non-blocking for now)
 uv run --with coverage coverage run --source=src -m unittest discover -s tests; uv run --with coverage coverage report   # coverage (CI shows it on each run's summary page)
 ```
 

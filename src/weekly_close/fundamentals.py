@@ -140,7 +140,7 @@ def operating_margins_from(income: pd.DataFrame | None) -> list[float]:
     operating = statement_values(income, OPERATING_INCOME_ROWS)
     revenue = statement_values(income, REVENUE_ROWS)
     margins = []
-    for profit, sales in zip(operating, revenue):
+    for profit, sales in zip(operating, revenue, strict=False):
         if profit is None or not sales or sales <= 0:
             break
         margins.append(profit / sales)

@@ -7,7 +7,7 @@ output (HTML email, beginner mode) is a new template over the same data.
 from __future__ import annotations
 
 from datetime import date
-from functools import lru_cache
+from functools import cache
 
 import jinja2
 import markdown as markdown_lib
@@ -88,7 +88,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
     return env
 
 
-@lru_cache(maxsize=None)
+@cache
 def _env(kind: str) -> jinja2.Environment:
     return _environment(autoescape=kind == "html")
 

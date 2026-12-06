@@ -11,7 +11,7 @@ import argparse
 import logging
 import sys
 from pathlib import Path
-from typing import Sequence
+from collections.abc import Sequence
 
 from weekly_close.report.html import latest_report_data
 from weekly_close.web.site import SITE_DIR, add_edition, build_site

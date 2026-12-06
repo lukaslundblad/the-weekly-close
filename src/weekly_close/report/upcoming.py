@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, timedelta
-from typing import Iterable, Mapping
+from collections.abc import Iterable, Mapping
 
 DEFAULT_DAYS = 14
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")

@@ -1,6 +1,6 @@
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, UTC
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pandas as pd
@@ -92,9 +92,9 @@ class TestAnalystRatings(unittest.TestCase):
 
 class TestPressReleaseLines(unittest.TestCase):
     def setUp(self):
-        from datetime import datetime, timezone
+        from datetime import datetime
 
-        self.now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        self.now = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
 
     def test_recent_releases_newest_first(self):
         releases = [
@@ -143,7 +143,7 @@ class TestPressReleasesInSection(unittest.TestCase):
     @patch("weekly_close.report.builder.fetch_stock_metrics", return_value={})
     @patch("weekly_close.report.builder.fetch_stock_data")
     def test_searches_by_company_name(self, stock_data_mock, _metrics, _plot, _news, snapshot_mock, press_mock, *_):
-        from datetime import datetime, timezone
+        from datetime import datetime
         from weekly_close.report.builder import build_markdown_section
 
         stock_data_mock.return_value = pd.DataFrame(
@@ -154,7 +154,7 @@ class TestPressReleasesInSection(unittest.TestCase):
             {
                 "title": "Repurchase of shares",
                 "link": "https://news.cision.com/bravida-holding-ab/r/x,c1",
-                "pubDate": datetime.now(timezone.utc).isoformat(),
+                "pubDate": datetime.now(UTC).isoformat(),
                 "type": "News",
             }
         ]

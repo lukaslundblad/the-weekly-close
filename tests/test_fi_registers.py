@@ -106,7 +106,7 @@ class TestInsiderExport(unittest.TestCase):
             {"Volym": "0"},
         ]
         for change in left_out:
-            row = dict(zip(HEADER, export_row(**change)))
+            row = dict(zip(HEADER, export_row(**change), strict=True))
             self.assertIsNone(purchase_from_row(row), change)
 
     def test_one_request_for_the_window(self):
