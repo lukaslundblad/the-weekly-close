@@ -47,6 +47,12 @@ Every option below is free. What differs is who can read the site.
 
 The site shows every watchlist stock and its numbers, so publishing it publishes the watchlist. Keep anything personal (holdings, prices paid) out of it until there is a private target (backlog B22).
 
+## Phone push (optional)
+
+`python -m weekly_close.push` sends one ntfy notification per report when something stands out: a stock moving at least twice its usual weekly move, an insider cluster buy, or a flagged world-market move. Quiet weeks send nothing. `--dry-run` prints the notification instead.
+
+To turn it on for the Sunday run: install the ntfy app, subscribe to a long random topic name, and store that name as the repository secret `WEEKLY_CLOSE_NTFY_TOPIC`. Optionally set the variable `WEEKLY_CLOSE_EDITION_URL` (for example `https://<project>.pages.dev/latest/`) so tapping the notification opens the edition. The push runs only on deploying runs. ntfy.sh is free with no account; anyone who knows the topic can read it, so treat the name as a password, and the message names only tickers and moves.
+
 ## Known limits
 
 - The seen-news memory is not carried between workflow runs, so every news item is marked **New** in the Sunday edition. The same goes for the saved short-interest values, so the weekly short change is missing there. Keeping these state files with the site artifact would fix both.

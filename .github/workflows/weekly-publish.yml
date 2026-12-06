@@ -10,7 +10,9 @@ name: Weekly publish
 #   WEEKLY_CLOSE_WATCHLIST   the watchlist, one ticker per line (watchlist.txt is gitignored)
 #   WEB_EDITION_TARGET       where to deploy: "cloudflare", "github-pages", or unset (build only)
 #   CLOUDFLARE_PAGES_PROJECT the Cloudflare Pages project name (target "cloudflare")
-# Secrets: GEMINI_API_KEY (optional), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (target "cloudflare").
+#   WEEKLY_CLOSE_EDITION_URL the public address of the web edition, opened when a push is tapped (optional)
+# Secrets: GEMINI_API_KEY (optional), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (target "cloudflare"),
+#          WEEKLY_CLOSE_NTFY_TOPIC (optional: phone push for flagged moves through ntfy.sh; a long random name).
 
 on:
   schedule:
@@ -120,6 +122,20 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
         run: npx --yes wrangler@4 pages deploy output/site --project-name "$PROJECT" --branch main
+
+      - name: Push flagged moves to the phone
+        # Only on deploying runs with a topic set; a failed push never fails the run.
+        if: steps.target.outputs.deploy != 'none'
+        continue-on-error: true
+        env:
+          WEEKLY_CLOSE_NTFY_TOPIC: ${{ secrets.WEEKLY_CLOSE_NTFY_TOPIC }}
+          WEEKLY_CLOSE_EDITION_URL: ${{ vars.WEEKLY_CLOSE_EDITION_URL }}
+        run: |
+          if [ -z "$WEEKLY_CLOSE_NTFY_TOPIC" ]; then
+            echo "No ntfy topic set; skipping the push."
+          else
+            uv run python -m weekly_close.push "${{ steps.report.outputs.path }}"
+          fi
 
       - name: Package for GitHub Pages
         if: steps.target.outputs.deploy == 'github-pages'

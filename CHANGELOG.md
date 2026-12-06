@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- Optional phone push through ntfy: `python -m weekly_close.push` sends one notification per report listing unusual weekly moves, insider cluster buys and flagged world markets, and nothing in a quiet week. Off unless `WEEKLY_CLOSE_NTFY_TOPIC` is set; the Sunday workflow pushes after deploying when the secret exists.
 - Web edition: a static site with one page per week at `/YYYY-WW/`, an archive page and `/latest/`, built with `python -m weekly_close.web` ([docs](docs/web-edition.md)). Week pages get interactive price charts (1M / 3M / 6M, the close for any day on hover).
 - Six-month sparklines in the "At a glance" table of the HTML page and the web edition; the report data now keeps each watchlist stock's daily closes.
 - `Weekly publish` workflow: builds the web edition every Sunday and keeps the archive between runs, opens an issue when a run fails, and deploys to Cloudflare Pages or GitHub Pages only when a target is configured. Off until enabled.
