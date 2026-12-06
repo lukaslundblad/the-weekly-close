@@ -67,6 +67,13 @@ No price data: NOPRICE.ST, BROKEN.ST.
 
 - The price is 6% below its 52-week high.
 
+### What changed since week 48
+
+- P/E rose from 21.0 to 24.3.
+- Operating margin rose from 8.5% to 9.1%.
+- 12-1 month momentum turned positive (+18.3%).
+- Insider buying started: 2 insiders bought shares.
+
 ### Recent price chart
 
 ![SWEC-B.ST last 30 days](graphs/SWEC-B.ST_last_30d.png)

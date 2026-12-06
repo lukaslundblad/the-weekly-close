@@ -44,6 +44,9 @@ jobs:
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       TZ: Europe/Stockholm
+      # Seen news, last week's short interest and the weekly metric history,
+      # carried from run to run as the "weekly-state" artifact (never published).
+      WEEKLY_CLOSE_STATE_PATH: output/state/seen_news.json
     steps:
       - uses: actions/checkout@v7
 
@@ -81,7 +84,7 @@ jobs:
           fi
           printf '%s\n' "$WATCHLIST" > watchlist.txt
 
-      - name: Restore the archive from the last successful run
+      - name: Restore the archive and state from the last successful run
         # The site of the last good run holds every earlier week. Artifacts are
         # kept 90 days, so the chain survives up to 12 failed or skipped weeks.
         env:
@@ -94,6 +97,12 @@ jobs:
             echo "Restored the archive from run $run_id" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::No earlier web edition found; starting a new archive."
+          fi
+          mkdir -p output/state
+          if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name weekly-state --dir output/state; then
+            echo "Restored the state (seen news, short interest, history) from run $run_id" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::No earlier state found; this week has nothing to compare with."
           fi
 
       - name: Generate the report
@@ -112,6 +121,14 @@ jobs:
           path: output/site
           retention-days: 90
           if-no-files-found: error
+
+      - name: Keep the state for next week
+        uses: actions/upload-artifact@v7
+        with:
+          name: weekly-state
+          path: output/state
+          retention-days: 90
+          if-no-files-found: warn
 
       - name: Deploy to Cloudflare Pages
         if: steps.target.outputs.deploy == 'cloudflare'

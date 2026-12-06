@@ -246,8 +246,11 @@ class TestReportGenerator(unittest.TestCase):
             output = Path(tmpdir) / "output"
             connection = MagicMock()
             with patch("weekly_close.report.builder.OUTPUT_DIR", output), \
+                    patch.dict("os.environ", {"WEEKLY_CLOSE_STATE_PATH": str(output / "seen_news.json")}), \
                     patch("weekly_close.report.builder.save_report_file") as save_mock:
                 report_path = save_report_files(connection, report)
+            # The week's numbers are stored next to the state, for next week's "What changed".
+            self.assertTrue((output / "history" / "2026-01.json").is_file())
 
             expected_path = output / "weekly_close_2026-01-01_00-00-00.md"
             # resolve(): Windows temp folders can be given as short 8.3 paths.
@@ -494,6 +497,7 @@ class GoldenReportTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             fx.seed_seen_news(tmp)
+            fx.seed_history(tmp)
             with fx.offline_report(tmp), self.assertLogs("weekly_close", level="INFO"):
                 path = Path(generate_weekly_report(MagicMock(), list(fx.TICKERS), include_outlook=True))
             markdown = path.read_text(encoding="utf-8")

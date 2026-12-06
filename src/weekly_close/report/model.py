@@ -210,6 +210,9 @@ class StockSnapshot:
     earnings: list[str] = field(default_factory=list)
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable
+    # Sentences on the numbers that moved since an earlier stored week (``history.py``).
+    changes: list[str] = field(default_factory=list)
+    changes_since: str | None = None  # "week 48": the week compared with; None: no earlier week
 
     @property
     def has_prices(self) -> bool:

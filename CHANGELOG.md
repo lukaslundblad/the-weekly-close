@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- Weekly history of the numbers: each run stores every stock's close, metrics, short interest and insider buyers in `history/YYYY-WW.json` next to the seen-news file, and each stock gets a **What changed since week N** list (P/E or EV/EBIT moved 10% or more, margins and ROIC by a percentage point or more, momentum turning, insider buying starting). The Sunday workflow now keeps this state, the seen news and the short interest between runs, so its edition marks news correctly too.
 - Web edition: a static site with one page per week at `/YYYY-WW/`, an archive page and `/latest/`, built with `python -m weekly_close.web` ([docs](docs/web-edition.md)). Week pages get interactive price charts (1M / 3M / 6M, the close for any day on hover).
 - Six-month sparklines in the "At a glance" table of the HTML page and the web edition; the report data now keeps each watchlist stock's daily closes.
 - `Weekly publish` workflow: builds the web edition every Sunday and keeps the archive between runs, opens an issue when a run fails, and deploys to Cloudflare Pages or GitHub Pages only when a target is configured. Off until enabled.
