@@ -43,7 +43,12 @@ USER_AGENT = "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-c
 TIMEOUT_SECONDS = 30
 
 INSIDER_EXPORT_URL = "https://marknadssok.fi.se/Publiceringsklient/sv-SE/Search/Search"
-SHORT_AGGREGATE_URL = "https://www.fi.se/BlankningsRegister/GetBlankningsregisterAggregat"
+# The aggregate short positions file, tried in order. FI moved the register
+# under /sv/vara-register/ in late 2026; the old path now answers 404.
+SHORT_AGGREGATE_URLS = (
+    "https://www.fi.se/sv/vara-register/blankningsregistret/GetBlankningsregisterAggregat/",
+    "https://www.fi.se/BlankningsRegister/GetBlankningsregisterAggregat",
+)
 
 # FI returns at most this many rows per export; a full answer means rows were cut.
 INSIDER_EXPORT_CAP = 1000
@@ -136,7 +141,7 @@ def _number(text) -> float | None:
         return None
 
 
-def _get(url: str, params: dict[str, str] | None = None) -> bytes | None:
+def _get(url: str, params: dict[str, str] | None = None, quiet: bool = False) -> bytes | None:
     if params:
         url = f"{url}?{urllib.parse.urlencode(params)}"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -144,7 +149,7 @@ def _get(url: str, params: dict[str, str] | None = None) -> bytes | None:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
             return response.read()
     except Exception as exc:  # network errors, HTTP errors, timeouts
-        log.warning("Finansinspektionen request failed (%s): %r", url.split("?")[0], exc)
+        (log.info if quiet else log.warning)("Finansinspektionen request failed (%s): %r", url.split("?")[0], exc)
         return None
 
 
@@ -312,6 +317,7 @@ def read_ods_rows(data: bytes) -> list[list[str]]:
     repeat_attr = f"{{{_ODS_NS['table']}}}number-columns-repeated"
     value_attr = f"{{{_ODS_NS['office']}}}value"
     date_attr = f"{{{_ODS_NS['office']}}}date-value"
+    type_attr = f"{{{_ODS_NS['office']}}}value-type"
     rows = []
     for row in table.iter(f"{{{_ODS_NS['table']}}}table-row"):
         cells: list[str] = []
@@ -319,6 +325,8 @@ def read_ods_rows(data: bytes) -> list[list[str]]:
             if cell.tag not in cell_tags:
                 continue
             value = cell.get(value_attr) or cell.get(date_attr)
+            if value is not None and cell.get(type_attr) == "percentage":
+                value = repr(float(value) * 100)  # stored as a fraction; the file's columns say "%"
             if value is None:
                 value = "\n".join("".join(p.itertext()) for p in cell.findall("text:p", _ODS_NS))
             repeat = min(int(cell.get(repeat_attr, "1")), _MAX_REPEAT)
@@ -328,6 +336,75 @@ def read_ods_rows(data: bytes) -> list[list[str]]:
         if cells:
             rows.append(cells)
     return rows
+
+
+_XLSX_NS = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+
+
+def _column_index(reference: str) -> int:
+    """"C7" -> 2 (zero-based column of a cell reference)."""
+    letters = re.match(r"[A-Z]+", reference.upper())
+    index = 0
+    for letter in letters.group(0) if letters else "A":
+        index = index * 26 + ord(letter) - ord("A") + 1
+    return index - 1
+
+
+def read_xlsx_rows(data: bytes) -> list[list[str]]:
+    """The first sheet of an Excel (.xlsx) workbook as rows of text, empty rows dropped."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        names = archive.namelist()
+        shared: list[str] = []
+        if "xl/sharedStrings.xml" in names:
+            strings = ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))
+            shared = ["".join(t.text or "" for t in item.iter(f"{{{_XLSX_NS['main']}}}t"))
+                      for item in strings.findall("main:si", _XLSX_NS)]
+        sheets = sorted(n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n))
+        if not sheets:
+            return []
+        first = min(sheets, key=lambda n: int(re.search(r"\d+", n.rsplit("/", 1)[1]).group(0)))
+        sheet = ElementTree.fromstring(archive.read(first))
+    rows = []
+    for row in sheet.iter(f"{{{_XLSX_NS['main']}}}row"):
+        cells: dict[int, str] = {}
+        for position, cell in enumerate(row.findall("main:c", _XLSX_NS)):
+            kind = cell.get("t")
+            if kind == "inlineStr":
+                value = "".join(t.text or "" for t in cell.iter(f"{{{_XLSX_NS['main']}}}t"))
+            else:
+                v = cell.find("main:v", _XLSX_NS)
+                value = v.text if v is not None and v.text is not None else ""
+                if kind == "s" and value.isdigit() and int(value) < len(shared):
+                    value = shared[int(value)]
+            column = _column_index(cell.get("r")) if cell.get("r") else position
+            cells[column] = value.strip()
+        if any(cells.values()):
+            width = max(cells) + 1
+            line = [cells.get(i, "") for i in range(width)]
+            while line and not line[-1]:
+                line.pop()
+            rows.append(line)
+    return rows
+
+
+def read_spreadsheet_rows(data: bytes) -> list[list[str]]:
+    """Rows of an OpenDocument (.ods) or Excel (.xlsx) file: FI has published both."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        names = set(archive.namelist())
+    if "content.xml" in names:
+        return read_ods_rows(data)
+    if "xl/workbook.xml" in names:
+        return read_xlsx_rows(data)
+    raise ValueError("neither an OpenDocument nor an Excel file")
+
+
+def _iso_date(text: str | None) -> str | None:
+    """An ISO date from "2026-12-03", "2026-12-03 00:00:00" or an Excel day number."""
+    if not text:
+        return None
+    if re.fullmatch(r"\d{5}(\.0+)?", text):  # Excel stores dates as days since 1899-12-30
+        return (date(1899, 12, 30) + timedelta(days=int(float(text)))).isoformat()
+    return text[:10]
 
 
 @dataclass(frozen=True)
@@ -366,18 +443,23 @@ def parse_short_aggregate(rows: list[list[str]]) -> dict[str, ShortPosition]:
         percent = _number(row[pct_col])
         if key is None or percent is None:
             continue
-        as_of = row[date_col][:10] if date_col is not None and len(row) > date_col and row[date_col] else None
+        as_of = _iso_date(row[date_col]) if date_col is not None and len(row) > date_col else None
         positions[key] = ShortPosition(issuer=row[name_col], percent=percent / 100, as_of=as_of)
     return positions
 
 
 def fetch_short_positions() -> dict[str, ShortPosition] | None:
     """Total short interest per issuer (0.1% or more); None when FI can't be reached or read."""
-    data = _get(SHORT_AGGREGATE_URL)
+    data = None
+    for number, url in enumerate(SHORT_AGGREGATE_URLS, start=1):
+        data = _get(url, quiet=number < len(SHORT_AGGREGATE_URLS))
+        if data is not None:
+            break
     if data is None:
+        log.warning("FI's short positions file could not be downloaded")
         return None
     try:
-        positions = parse_short_aggregate(read_ods_rows(data))
+        positions = parse_short_aggregate(read_spreadsheet_rows(data))
     except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, ValueError) as exc:
         log.warning("could not read FI's short positions file: %r", exc)
         return None

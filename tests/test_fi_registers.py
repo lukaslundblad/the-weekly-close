@@ -23,6 +23,8 @@ from weekly_close.fi_registers import (
     parse_short_aggregate,
     purchase_from_row,
     read_ods_rows,
+    read_spreadsheet_rows,
+    SHORT_AGGREGATE_URLS,
     save_short_history,
     summarize_purchases,
 )
@@ -153,6 +155,9 @@ def ods_bytes(rows: list[list[object]]) -> bytes:
     def cell(value):
         if value is None:
             return '<table:table-cell table:number-columns-repeated="1000"/>'
+        if isinstance(value, tuple):  # ("percentage", 0.0123): stored as a fraction
+            return (f'<table:table-cell office:value-type="{value[0]}" office:value="{value[1]}">'
+                    f'<text:p>{value[1]:.2%}</text:p></table:table-cell>')
         if isinstance(value, float):
             return (f'<table:table-cell office:value-type="float" office:value="{value}">'
                     f'<text:p>{value:.2f}</text:p></table:table-cell>')
@@ -174,6 +179,42 @@ def ods_bytes(rows: list[list[object]]) -> bytes:
         archive.writestr("mimetype", "application/vnd.oasis.opendocument.spreadsheet")
         archive.writestr("content.xml", content)
     return buffer.getvalue()
+
+
+def _zip(files: dict[str, str]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, text in files.items():
+            archive.writestr(name, text)
+    return buffer.getvalue()
+
+
+def xlsx_bytes(rows: list[list[object]]) -> bytes:
+    """A minimal Excel workbook: strings shared, numbers inline, dates as Excel day numbers."""
+    from datetime import date as day
+
+    shared: list[str] = []
+    xml_rows = []
+    for r, row in enumerate(rows, start=1):
+        cells = []
+        for c, value in enumerate(row):
+            ref = f"{chr(ord('A') + c)}{r}"
+            if isinstance(value, float):
+                cells.append(f'<c r="{ref}"><v>{value}</v></c>')
+            elif isinstance(value, str) and len(value) == 10 and value[4] == "-":
+                serial = (day.fromisoformat(value) - day(1899, 12, 30)).days
+                cells.append(f'<c r="{ref}" s="1"><v>{serial}</v></c>')
+            else:
+                shared.append(str(value))
+                cells.append(f'<c r="{ref}" t="s"><v>{len(shared) - 1}</v></c>')
+        xml_rows.append(f'<row r="{r}">{"".join(cells)}</row>')
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    strings = "".join(f"<si><t>{text}</t></si>" for text in shared)
+    return _zip({
+        "xl/workbook.xml": f"<workbook {ns}/>",
+        "xl/sharedStrings.xml": f"<sst {ns}>{strings}</sst>",
+        "xl/worksheets/sheet1.xml": f"<worksheet {ns}><sheetData>{''.join(xml_rows)}</sheetData></worksheet>",
+    })
 
 
 AGGREGATE_ROWS = [
@@ -204,6 +245,24 @@ class TestShortRegister(unittest.TestCase):
         positions = parse_short_aggregate(reordered)
         self.assertAlmostEqual(positions["sweco"].percent, 0.025)
         self.assertEqual(parse_short_aggregate([["no header"]]), {})
+
+    def test_percentage_cells_read_as_percent(self):
+        data = ods_bytes([["x", ("percentage", 0.0123)]])
+        self.assertAlmostEqual(float(read_ods_rows(data)[0][1]), 1.23)
+
+    def test_reads_xlsx_too(self):
+        positions = parse_short_aggregate(read_spreadsheet_rows(xlsx_bytes(AGGREGATE_ROWS)))
+        self.assertAlmostEqual(positions["sweco"].percent, 0.012345)
+        self.assertEqual(positions["sweco"].as_of, "2026-12-03")  # stored as an Excel day number
+        self.assertEqual(positions["volvo"].as_of, "2026-12-01")
+        with self.assertRaises(ValueError):
+            read_spreadsheet_rows(_zip({"other.txt": "x"}))
+
+    def test_falls_back_to_the_old_address(self):
+        answers = {SHORT_AGGREGATE_URLS[0]: None, SHORT_AGGREGATE_URLS[1]: ods_bytes(AGGREGATE_ROWS)}
+        with patch("weekly_close.fi_registers._get", side_effect=lambda url, quiet=False: answers[url]) as get:
+            self.assertIn("sweco", fetch_short_positions())
+        self.assertEqual(get.call_count, 2)
 
     def test_fetch(self):
         with patch("weekly_close.fi_registers._get", return_value=ods_bytes(AGGREGATE_ROWS)):

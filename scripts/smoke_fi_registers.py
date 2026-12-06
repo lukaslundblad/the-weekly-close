@@ -8,12 +8,37 @@ how many rows each register returned, so a changed file format shows up:
 import sys
 from datetime import date
 
-from weekly_close.fi_registers import fetch_insider_purchases, fetch_short_positions, issuer_key, summarize_purchases
+from weekly_close.fi_registers import (
+    SHORT_AGGREGATE_URLS,
+    _get,
+    fetch_insider_purchases,
+    fetch_short_positions,
+    issuer_key,
+    read_spreadsheet_rows,
+    summarize_purchases,
+)
 
 DEFAULT_NAMES = ["AB Volvo (publ)", "Telefonaktiebolaget LM Ericsson (publ)", "Sweco AB (publ)", "Investor AB (publ)"]
 
 
+def show_short_file():
+    """Which address answered, and the file's first rows, to confirm its layout and units."""
+    for url in SHORT_AGGREGATE_URLS:
+        data = _get(url)
+        if data is None:
+            continue
+        print(f"Short positions file from {url} ({len(data):,} bytes, starts {data[:4]!r})")
+        try:
+            for row in read_spreadsheet_rows(data)[:6]:
+                print(f"  {row}")
+        except Exception as exc:
+            print(f"  could not read it: {exc!r}")
+        return
+    print("No short positions address answered")
+
+
 def main(names):
+    show_short_file()
     today = date.today()
     purchases = fetch_insider_purchases(today)
     shorts = fetch_short_positions()
