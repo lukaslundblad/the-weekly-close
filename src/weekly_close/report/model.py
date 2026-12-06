@@ -72,6 +72,10 @@ class OverviewRow:
     currency: str | None
     one_week: float | None
     six_months: float | None
+    # Daily closes over the same six months, oldest first: the sparkline and
+    # the web edition's interactive chart. Empty in reports saved before them.
+    dates: list[str] = field(default_factory=list)  # ISO dates
+    closes: list[float] = field(default_factory=list)
 
 
 @dataclass

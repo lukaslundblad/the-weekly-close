@@ -1,0 +1,210 @@
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+import pandas as pd
+
+from weekly_close.report.builder import collect_watchlist_overview
+from weekly_close.report.model import (
+    IndexSnapshot,
+    OverviewRow,
+    Performance,
+    StockSnapshot,
+    WeeklyReport,
+)
+from weekly_close.report.render import price_series, render_html
+from weekly_close.report.sparkline import sparkline_points, sparkline_svg
+from weekly_close.web.__main__ import main
+from weekly_close.web.site import add_edition, build_site, load_editions, week_slug
+
+
+def _report(week: int, closes=(100.0, 101.0, 99.0, 104.0)) -> WeeklyReport:
+    report = WeeklyReport(
+        generated=f"2026-12-{week - 42:02d} 07:30:00",
+        week=week,
+        week_year=2026,
+        prices_as_of="2026-12-04",
+        week_summary=[f"**Markets this week:** OMXS30 +{week / 100:.2f}%."],
+        indexes=[IndexSnapshot("Sweden", "OMXS30", "^OMX", Performance(0.01, 0.02, 0.03), "graphs/^OMX_last_30d.png")],
+    )
+    report.overview.append(
+        OverviewRow(
+            ticker="ABC.ST",
+            last=closes[-1],
+            currency="SEK",
+            one_week=0.01,
+            six_months=0.04,
+            dates=[f"2026-12-0{day}" for day in range(1, len(closes) + 1)],
+            closes=list(closes),
+        )
+    )
+    report.stocks.append(
+        StockSnapshot(ticker="ABC.ST", currency="SEK", last_close=closes[-1], chart="graphs/ABC.ST_last_30d.png")
+    )
+    return report
+
+
+def _save_run(folder: Path, report: WeeklyReport, with_charts: bool = True) -> Path:
+    if with_charts:
+        (folder / "graphs").mkdir(exist_ok=True)
+        (folder / "graphs" / "ABC.ST_last_30d.png").write_bytes(b"png")
+    return report.save(folder / f"weekly_close_week{report.week}.json")
+
+
+class SparklineTests(unittest.TestCase):
+    def test_points_span_the_box_with_the_high_on_top(self):
+        points = sparkline_points([1.0, 3.0, 2.0])
+        self.assertEqual(points[0], (2.0, 22.0))
+        self.assertEqual(points[1], (50.0, 2.0))
+        self.assertEqual(points[-1][0], 98.0)
+
+    def test_long_series_are_downsampled_keeping_the_ends(self):
+        points = sparkline_points([float(value) for value in range(500)])
+        self.assertEqual(len(points), 60)
+        self.assertEqual(points[-1], (98.0, 2.0))
+
+    def test_direction_class_and_label(self):
+        self.assertIn('class="spark up"', sparkline_svg([1, 2], "ABC <b>"))
+        self.assertIn('class="spark down"', sparkline_svg([2, 1]))
+        self.assertIn('class="spark flat"', sparkline_svg([2, 2]))
+        self.assertIn('aria-label="ABC &lt;b&gt;"', sparkline_svg([1, 2], "ABC <b>"))
+
+    def test_too_short_is_empty(self):
+        self.assertEqual(sparkline_svg([1.0]), "")
+        self.assertEqual(sparkline_svg(None), "")
+
+
+class OverviewSeriesTests(unittest.TestCase):
+    def test_rows_carry_their_daily_closes(self):
+        history = pd.DataFrame(
+            {"Close": [100.0, 101.123456, 102.0]}, index=pd.date_range("2026-06-01", periods=3, freq="B")
+        )
+        with patch("weekly_close.report.builder.fetch_stock_data", return_value=history), patch(
+            "weekly_close.report.builder.fetch_stock_metrics", return_value={"currency": "SEK"}
+        ):
+            rows, _ = collect_watchlist_overview(["ABC.ST"])
+        self.assertEqual(rows[0].dates, ["2026-06-01", "2026-06-02", "2026-06-03"])
+        self.assertEqual(rows[0].closes, [100.0, 101.1235, 102.0])
+
+    def test_closes_survive_the_json_round_trip(self):
+        report = _report(49)
+        self.assertEqual(WeeklyReport.from_json(report.to_json()).overview[0].closes, report.overview[0].closes)
+
+    def test_desktop_page_shows_sparklines_only_with_data(self):
+        report = _report(49)
+        self.assertIn("<th>6-month trend</th>", render_html(report))
+        self.assertIn('<svg class="spark up"', render_html(report))
+        report.overview[0].closes = []
+        self.assertNotIn("6-month trend", render_html(report))
+
+    def test_price_series_skips_rows_without_matching_dates(self):
+        report = _report(49)
+        self.assertEqual(price_series(report)[0]["anchor"], "abcst")
+        report.overview[0].dates = []
+        self.assertEqual(price_series(report), [])
+
+
+class SiteTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.site = self.tmp / "site"
+        self.run_dir = self.tmp / "run"
+        self.run_dir.mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_week_slug_is_zero_padded(self):
+        self.assertEqual(week_slug(_report(49)), "2026-49")
+        report = _report(49)
+        report.week = 3
+        self.assertEqual(week_slug(report), "2026-03")
+
+    def test_add_edition_copies_data_and_existing_charts(self):
+        with self.assertLogs("weekly_close.web.site", "WARNING"):
+            week_dir = add_edition(_save_run(self.run_dir, _report(49)), self.site)
+        self.assertEqual(week_dir, self.site / "2026-49")
+        self.assertTrue((week_dir / "graphs" / "ABC.ST_last_30d.png").is_file())
+        stored = WeeklyReport.load(week_dir / "report.json")
+        self.assertEqual(stored.stocks[0].chart, "graphs/ABC.ST_last_30d.png")
+        self.assertIsNone(stored.indexes[0].chart)  # the ^OMX chart file was missing
+
+    def test_charts_outside_the_report_folder_are_not_copied(self):
+        report = _report(49)
+        report.stocks[0].chart = "../secret.png"
+        (self.tmp / "secret.png").write_bytes(b"x")
+        with self.assertLogs("weekly_close.web.site", "WARNING"):
+            week_dir = add_edition(_save_run(self.run_dir, report), self.site)
+        self.assertIsNone(WeeklyReport.load(week_dir / "report.json").stocks[0].chart)
+
+    def test_rerun_in_the_same_week_replaces_it(self):
+        with self.assertLogs("weekly_close.web.site", "WARNING"):
+            add_edition(_save_run(self.run_dir, _report(49)), self.site)
+            (self.site / "2026-49" / "stale.txt").write_text("old")
+            add_edition(_save_run(self.run_dir, _report(49, closes=(1.0, 2.0))), self.site)
+        self.assertFalse((self.site / "2026-49" / "stale.txt").exists())
+        self.assertEqual(len(load_editions(self.site)), 1)
+
+    def test_build_writes_pages_archive_and_latest(self):
+        with self.assertLogs("weekly_close.web.site", "WARNING"):
+            for week in (47, 49, 48):
+                add_edition(_save_run(self.run_dir, _report(week)), self.site)
+        (self.site / "notes").mkdir()  # not a week folder: ignored
+        editions = build_site(self.site)
+        self.assertEqual([edition.slug for edition in editions], ["2026-49", "2026-48", "2026-47"])
+
+        archive = (self.site / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="2026-49/">Latest: week 49, 2026</a>', archive)
+        self.assertLess(archive.index('href="2026-48/"'), archive.index('href="2026-47/"'))
+        self.assertIn('<meta name="robots" content="noindex, nofollow">', archive)
+
+        middle = (self.site / "2026-48" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="../2026-47/" rel="prev">&larr; Week 47</a>', middle)
+        self.assertIn('<a href="../2026-49/" rel="next">Week 49 &rarr;</a>', middle)
+        self.assertIn('<a href="../">All editions</a>', middle)
+        self.assertIn('<svg class="spark up"', middle)
+        series = middle.split('<script type="application/json" id="price-series">')[1].split("</script>")[0]
+        self.assertEqual(json.loads(series)[0]["closes"], [100.0, 101.0, 99.0, 104.0])
+        self.assertIn("function draw(", middle)
+
+        newest = (self.site / "2026-49" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('rel="next"', newest)
+        self.assertIn("url=../2026-49/", (self.site / "latest" / "index.html").read_text(encoding="utf-8"))
+
+    def test_series_cannot_break_out_of_the_script_tag(self):
+        report = _report(49)
+        report.overview[0].ticker = "</script><b>X"
+        with self.assertLogs("weekly_close.web.site", "WARNING"):
+            add_edition(_save_run(self.run_dir, report), self.site)
+        page = build_site(self.site) and (self.site / "2026-49" / "index.html").read_text(encoding="utf-8")
+        series = page.split('id="price-series">')[1].split("</script>")[0]
+        self.assertEqual(json.loads(series)[0]["ticker"], "</script><b>X")
+
+    def test_empty_site_builds_an_empty_archive(self):
+        self.assertEqual(build_site(self.site), [])
+        self.assertIn("No editions yet.", (self.site / "index.html").read_text(encoding="utf-8"))
+        self.assertFalse((self.site / "latest").exists())
+
+    def test_command_adds_a_report_and_prints_the_site(self):
+        data = _save_run(self.run_dir, _report(49))
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main([str(data.with_suffix(".md")), "--site", str(self.site)])
+        self.assertEqual(code, 0)
+        self.assertEqual(out.getvalue().strip(), str(self.site.resolve()))
+        self.assertTrue((self.site / "2026-49" / "index.html").is_file())
+
+    def test_command_without_reports_fails_cleanly(self):
+        err = io.StringIO()
+        with redirect_stderr(err), patch("weekly_close.web.__main__.latest_report_data", return_value=None):
+            self.assertEqual(main(["--site", str(self.site)]), 1)
+        self.assertIn("No report found", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

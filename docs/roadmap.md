@@ -11,13 +11,13 @@ Each item is one branch and one pull request. Released changes are listed in the
 - **v0.1.0** released on 2026-12-02 (on-demand Markdown report).
 - Merged for **v0.2.0** (see the changelog under *Unreleased*): press releases in the report, `LLM_PROVIDER` setting, watchlist file with search by name, world markets, HTML report, memory of earlier news, email delivery, plus the weekly summary, at-a-glance table, price context, risk measures, "Coming up" and several fixes.
 - Code cleanup from the backlog research (B1 to B4): faster, parallel data fetching; structured Gemini output; "AI outlook" naming and run-summary logging; the report saved as data and rendered with templates.
-- Next up: item 7, the scheduled weekly run.
+- In progress: item 7, the scheduled weekly run, as the web edition on `feat/web-edition` (site, archive, sparklines, interactive charts, Sunday workflow with failure alert; off until a publish target is chosen).
 
 ## Next
 
 | # | Branch | What it delivers |
 |---|--------|------------------|
-| 7 | `feat/weekly-publish` | Scheduled run every Sunday ~07:30 (Stockholm), published to GitHub Pages |
+| 7 | `feat/web-edition` | Scheduled run every Sunday ~07:30 (Stockholm): web edition with a weekly archive; publish target (Cloudflare Pages or GitHub Pages) still to choose |
 | 8b | `feat/email-html` | HTML body for the email, a template over the report data (today: plain text with the Markdown file and charts attached) |
 | 6b | `feat/seen-press-releases` | Use the news memory for press releases too, so they are also marked **New** |
 
