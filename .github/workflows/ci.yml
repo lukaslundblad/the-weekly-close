@@ -65,11 +65,11 @@ jobs:
         run: uvx ruff@0.17.6 check --output-format=github .
 
   typecheck:
-    # Non-blocking for now: reports type errors in src/ without failing CI,
-    # until the existing ones are fixed. Then drop continue-on-error.
+    # Non-blocking for now: lists type errors in src/ in the log and as a
+    # warning, without failing CI, until the existing ones are fixed. Then
+    # drop the "|| echo" so new errors fail the check.
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -79,4 +79,4 @@ jobs:
         run: uv sync --locked
       - name: Mypy
         # Pinned for the same reason as ruff.
-        run: uv run --with mypy==1.19.1 mypy
+        run: uv run --with mypy==1.19.1 mypy || echo "::warning title=mypy::Type errors in src/ (non-blocking for now); see this step's log."
