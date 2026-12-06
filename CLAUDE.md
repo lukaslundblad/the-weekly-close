@@ -33,6 +33,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `cli.py` | Interactive menu and one-off commands (`report`, `list`, `add`, `remove`); `run()` is the `weekly-close` entry point |
 | `market_data.py` | Prices, metrics (incl. currency), performance via yfinance. Performance values are **fractions** (0.02 = 2%) |
 | `yahoo.py` | One `yf.Ticker` and `.info` per symbol inside `run_cache()` (the report run); every yfinance call goes through it. Tests patch `weekly_close.yahoo.yf.Ticker` |
+| `fi_registers.py` | Finansinspektionen's insider register (CSV export) and net short positions (ODS file), fetched once per run for all issuers and matched to stocks by company name (`issuer_key`); insider purchases with cluster buys, short interest with the weekly change (state in `short_interest.json` next to the seen-news file). Network functions return `None` instead of raising |
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
@@ -70,7 +71,7 @@ Env vars:
 - `LLM_PROVIDER=gemini|none` (default `gemini`; `none` always uses the rule-based fallback).
 - `LLM_MOCK=1`: fixed sample outlook for development.
 - `WEEKLY_CLOSE_NO_LLM_CACHE=1`: skip the 24-hour outlook cache in `output/llm_cache.json`, e.g. while changing the prompt.
-- `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`).
+- `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`). Last week's short interest (`short_interest.json`) is kept in the same folder.
 - `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 
 Logging: warnings and a one-line run summary go to stderr through the `logging` module (configured in `cli.run`); stdout is kept for results such as the report path. Use `log = logging.getLogger(__name__)`, not `print`, for warnings in library code.

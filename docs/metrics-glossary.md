@@ -47,6 +47,16 @@ What each number in the report means, in plain words, and what it does not tell 
 | **Analyst ratings** | How many analysts currently say buy, hold or sell, from the latest month Yahoo has. |
 | **Earnings calendar** | Upcoming dates when the company is scheduled to publish results. |
 
+## Insider purchases and short interest
+
+From Finansinspektionen (FI), the Swedish financial regulator, which publishes both registers free of charge. Matched to each stock by company name; a stock FI lists under a different name shows nothing.
+
+| Term | Meaning | Keep in mind |
+|------|---------|--------------|
+| **Insider purchases** | Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published by FI in the last 14 days. Trades tied to share programmes are left out. | Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. Insiders only have to report once their trades pass EUR 20,000 in a year. |
+| **Cluster buy** | Two or more different insiders bought shares in the same 14 days. | The strongest form of the signal, and also highlighted in "The week in two minutes". |
+| **Short interest** | The share of the company's stock that investors have borrowed and sold, betting the price will fall: the sum of all positions of 0.1% or more reported to FI. The change is on the previous week's report. | Heavily shorted stocks have tended to do worse than lightly shorted ones. Positions below 0.1% need not be reported, so "below 0.1%" can still mean some short selling. |
+
 ## AI outlook
 
 The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead.

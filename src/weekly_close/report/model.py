@@ -128,6 +128,36 @@ class InsiderTrade:
 
 
 @dataclass
+class InsiderPurchase:
+    """One purchase of shares from Finansinspektionen's insider register."""
+
+    day: str  # trade date, ISO
+    person: str
+    role: str
+    shares: float
+    price: float | None
+    currency: str | None
+    value: float | None  # shares x price, in ``currency``
+
+
+@dataclass
+class InsiderBuying:
+    purchases: list[InsiderPurchase] = field(default_factory=list)  # newest first
+    people: int = 0  # different insiders who bought in the window
+    cluster: bool = False  # several insiders bought: the strongest form of the signal
+    window_days: int = 14
+
+
+@dataclass
+class ShortInterest:
+    """Total reported short positions (0.1% or more), from Finansinspektionen."""
+
+    percent: float | None  # fraction of the shares; None: below 0.1% now
+    as_of: str | None  # date of the latest reported position, ISO
+    change: float | None = None  # on last week, as a fraction (0.012 = 1.2 pp); None: no earlier run
+
+
+@dataclass
 class AnalystRatings:
     buy: int
     hold: int
@@ -164,6 +194,8 @@ class StockSnapshot:
     company: Company = field(default_factory=Company)
     ownership: Ownership | None = None
     insider_trades: list[InsiderTrade] = field(default_factory=list)
+    insider_buying: InsiderBuying | None = None  # None: no purchases, or the register was unavailable
+    short_interest: ShortInterest | None = None
     analysts: AnalystRatings | None = None
     earnings: list[str] = field(default_factory=list)
     outlook_requested: bool = False

@@ -17,6 +17,23 @@ def format_fraction(value: float | None, signed: bool = False) -> str:
     return f"{v * 100:+.2f}%" if signed else f"{v * 100:.2f}%"
 
 
+def format_count(value: float | None) -> str:
+    """A whole number with thousands separators: 5000 -> "5,000"."""
+    try:
+        return f"{float(value):,.0f}"
+    except (TypeError, ValueError):
+        return "N/A"
+
+
+def format_points(value: float | None) -> str:
+    """A change between two fractions, in percentage points: 0.012 -> "+1.2 pp"."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "N/A"
+    return f"{v * 100:+.1f} pp"
+
+
 def format_currency(value: float | None, currency: str | None = None) -> str:
     if value is None:
         return "N/A"
