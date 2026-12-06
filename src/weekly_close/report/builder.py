@@ -23,6 +23,7 @@ from weekly_close.company_data import (
     fetch_ticker_news,
 )
 from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
+from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.llm.client import LLMUnavailableError, generate_ai_outlook
 from weekly_close.market_data import (
@@ -504,6 +505,7 @@ def collect_stock(
     stock.earnings = [
         line for item in fetch_earnings_calendar(ticker, max_items=3) for line in _earnings_lines(item)
     ]
+    stock.estimates = fetch_estimates(ticker)
 
     if include_outlook:
         stock.outlook_requested = True

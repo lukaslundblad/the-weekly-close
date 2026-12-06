@@ -131,6 +131,11 @@ Sweco AB provides architecture and engineering consultancy services.
 
 - 4 buy · 2 hold · 0 sell (6 analysts)
 
+### Earnings and estimates
+
+- Latest results (2026-10-23): EPS 1.92 against an estimate of 1.76, a 9.1% beat
+- Estimates for this year: 3 raised and 1 cut in the last 30 days; the average moved +4.20% in 90 days
+
 ### Earnings calendar
 
 - Next report: 2026-12-10 (EPS estimate 1.85, range 1.70–2.00)
@@ -187,6 +192,10 @@ Neutral-to-moderate upside if market conditions stabilize.
 ### Insider activity
 
 - Jane Doe: Purchase (1000 shares, 280000)
+
+### Earnings and estimates
+
+- Estimates for this year: 0 raised and 4 cut in the last 30 days
 
 ### Earnings calendar
 

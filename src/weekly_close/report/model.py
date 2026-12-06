@@ -187,6 +187,30 @@ class Outlook:
 
 
 @dataclass
+class EarningsSurprise:
+    quarter: str  # ISO date of the quarter's report
+    actual: float  # EPS
+    estimate: float  # analysts' average EPS estimate
+    surprise: float | None  # (actual - estimate) / |estimate|, a fraction
+
+
+@dataclass
+class EstimateRevisions:
+    period: str  # "this year" or "next quarter"
+    up_30d: int = 0  # analysts who raised their EPS estimate in the last 30 days
+    down_30d: int = 0  # ... and who cut it
+    change_90d: float | None = None  # change in the average estimate over 90 days, a fraction
+
+
+@dataclass
+class Estimates:
+    """Earnings surprise and estimate revisions from Yahoo (``estimates.py``)."""
+
+    surprise: EarningsSurprise | None = None
+    revisions: EstimateRevisions | None = None
+
+
+@dataclass
 class StockSnapshot:
     ticker: str
     # Set when the section could not be built: "no_prices", or the error's type name.
@@ -208,6 +232,7 @@ class StockSnapshot:
     short_interest: ShortInterest | None = None
     analysts: AnalystRatings | None = None
     earnings: list[str] = field(default_factory=list)
+    estimates: Estimates | None = None  # None: Yahoo has no surprise or revision data
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable
 

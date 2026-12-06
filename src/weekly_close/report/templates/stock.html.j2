@@ -107,6 +107,18 @@
 <h3>Analyst ratings</h3>
 <ul><li>{{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analysts)</li></ul>
 {% endif %}
+{% if s.estimates %}
+{% set e = s.estimates %}
+<h3>Earnings and estimates</h3>
+<ul>
+{% if e.surprise %}
+<li>Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ colored(e.surprise.surprise | direction, e.surprise.surprise | surprise) }}{% endif %}</li>
+{% endif %}
+{% if e.revisions %}
+<li>Estimates for {{ e.revisions.period }}: {{ e.revisions.up_30d }} raised and {{ e.revisions.down_30d }} cut in the last 30 days{% if e.revisions.change_90d is not none %}; the average moved {{ change(e.revisions.change_90d) }} in 90 days{% endif %}</li>
+{% endif %}
+</ul>
+{% endif %}
 {% if s.earnings %}
 <h3>Earnings calendar</h3>
 <ul>

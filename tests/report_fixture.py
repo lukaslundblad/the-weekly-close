@@ -121,6 +121,21 @@ CALENDAR = {
     "VOLV-B.ST": [{"Earnings Date": "2027-01-28"}],
 }
 
+def _estimates():
+    from weekly_close.report.model import EarningsSurprise, Estimates, EstimateRevisions
+
+    return {
+        "SWEC-B.ST": Estimates(
+            surprise=EarningsSurprise(quarter="2026-10-23", actual=1.92, estimate=1.76, surprise=0.0909),
+            revisions=EstimateRevisions(period="this year", up_30d=3, down_30d=1, change_90d=0.042),
+        ),
+        "VOLV-B.ST": Estimates(revisions=EstimateRevisions(period="this year", up_30d=0, down_30d=4)),
+    }
+
+
+ESTIMATES = _estimates()
+
+
 def _registers():
     """Finansinspektionen data: two Sweco insiders bought (a cluster), and last week's short interest."""
     from weekly_close.fi_registers import Purchase, Registers, ShortHistory, ShortPosition
@@ -205,6 +220,7 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: ANALYSTS.get(t, [])))
         enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
         enter(_section_patch("prefetch_prices"))
+        enter(_section_patch("fetch_estimates", side_effect=lambda t: ESTIMATES.get(t)))
         enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))
         enter(_section_patch(
             "plot_recent_history",

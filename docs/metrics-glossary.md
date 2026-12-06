@@ -54,6 +54,13 @@ From the last full year's annual report as Yahoo has it, so these change once a 
 |------|---------|--------------|
 | **Beta** | How much the stock tends to move when the market moves. 1 = like the market, above 1 = more, below 1 = less. | Measured against a US index by Yahoo, and on past data. |
 
+## Earnings and estimates
+
+| Term | Meaning | Keep in mind |
+|------|---------|--------------|
+| **Earnings surprise** | How far the latest quarter's earnings per share beat or missed the analysts' average estimate, as a percentage of the estimate. | Surprises against analysts' forecasts have been followed by a drift in the same direction for weeks. A beat on a low estimate says less than it seems. |
+| **Estimate revisions** | How many analysts raised or cut this year's EPS estimate in the last 30 days, and how much the average estimate moved in 90 days. | Many smaller Swedish companies have few or no analysts, so the section is often missing. |
+
 ## Ownership and analysts
 
 | Term | Meaning |
