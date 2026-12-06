@@ -27,6 +27,7 @@ import os
 import re
 import tempfile
 from html import unescape
+from html.parser import HTMLParser
 import threading
 import urllib.parse
 import urllib.request
@@ -483,12 +484,83 @@ def short_aggregate_candidates() -> list[str]:
     return found + [url for url in SHORT_AGGREGATE_URLS if url not in found]
 
 
+class _TableParser(HTMLParser):
+    """Rows of every HTML table on a page, as cell text."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rows: list[list[str]] = []
+        self._row: list[str] | None = None
+        self._cell: list[str] | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self._row = []
+        elif tag in ("td", "th") and self._row is not None:
+            self._cell = []
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self._row is not None and self._cell is not None:
+            self._row.append(" ".join("".join(self._cell).split()))
+            self._cell = None
+        elif tag == "tr" and self._row is not None:
+            if any(self._row):
+                self.rows.append(self._row)
+            self._row = None
+
+    def handle_data(self, data):
+        if self._cell is not None:
+            self._cell.append(data)
+
+
+def html_table_rows(page_html: str) -> list[list[str]]:
+    parser = _TableParser()
+    parser.feed(page_html)
+    parser.close()
+    return parser.rows
+
+
+# Fewer issuers than this in the page's table suggests it is paged or cut,
+# which would make stocks look like they dropped below 0.1%.
+MIN_SHORT_ISSUERS = 50
+
+
+def fetch_short_positions_from_page() -> dict[str, ShortPosition] | None:
+    """The per-issuer totals from the table on FI's register page; None if it can't be read.
+
+    The page lists every issuer with its LEI, the date of the latest
+    position and "Summa blankning %": the same data as the aggregate file,
+    without a download whose address keeps moving.
+    """
+    for page in SHORT_REGISTER_PAGES:
+        data = _get(page, quiet=True)
+        if data is None:
+            continue
+        positions = parse_short_aggregate(html_table_rows(data.decode("utf-8", errors="replace")))
+        if len(positions) >= MIN_SHORT_ISSUERS:
+            return positions
+        if positions:
+            log.warning("FI's short register page listed only %d issuers; not used", len(positions))
+    return None
+
+
 def _is_spreadsheet(data: bytes) -> bool:
     return data[:2] == b"PK"  # .ods and .xlsx are zip files; an HTML page is not
 
 
 def fetch_short_positions() -> dict[str, ShortPosition] | None:
-    """Total short interest per issuer (0.1% or more); None when FI can't be reached or read."""
+    """Total short interest per issuer (0.1% or more); None when FI can't be reached or read.
+
+    Read from the table on FI's register page; the aggregate file is the
+    fallback.
+    """
+    try:
+        positions = fetch_short_positions_from_page()
+    except Exception as exc:  # an unexpected page layout must not stop the file fallback
+        log.info("could not read FI's short register page: %r", exc)
+        positions = None
+    if positions:
+        return positions
     data = None
     for url in short_aggregate_candidates():
         answer = _get(url, quiet=True)

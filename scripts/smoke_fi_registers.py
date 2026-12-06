@@ -11,6 +11,7 @@ from datetime import date
 from weekly_close.fi_registers import (
     SHORT_REGISTER_PAGES,
     _get,
+    html_table_rows,
     short_aggregate_candidates,
     fetch_insider_purchases,
     fetch_short_positions,
@@ -32,6 +33,10 @@ def show_short_file():
         if data is None:
             continue
         text = data.decode("utf-8", errors="replace")
+        rows = html_table_rows(text)
+        print(f"  table rows on the page: {len(rows)}")
+        for row in rows[:4] + rows[-2:]:
+            print(f"  row: {row}")
         links = sorted(set(re.findall(r"""(?:href|action|data-[\w-]+)=["']([^"']+)["']""", text)))
         for link in links:
             if re.search(r"get|aggreg|xlsx|ods|download|ladda|fil", link, re.IGNORECASE):

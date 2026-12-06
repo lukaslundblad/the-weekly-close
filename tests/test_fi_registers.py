@@ -25,6 +25,7 @@ from weekly_close.fi_registers import (
     read_ods_rows,
     read_spreadsheet_rows,
     aggregate_links,
+    html_table_rows,
     SHORT_AGGREGATE_URLS,
     SHORT_REGISTER_PAGES,
     save_short_history,
@@ -281,6 +282,37 @@ class TestShortRegister(unittest.TestCase):
         answers = {SHORT_AGGREGATE_URLS[0]: b"<html>moved</html>", SHORT_AGGREGATE_URLS[1]: ods_bytes(AGGREGATE_ROWS)}
         with patch("weekly_close.fi_registers._get", side_effect=lambda url, quiet=False: answers.get(url)):
             self.assertIn("sweco", fetch_short_positions())
+
+    def test_reads_the_table_on_fis_page(self):
+        rows = "".join(
+            f"<tr><td><a href='/e?id={i}'>Company {i} AB</a></td><td>LEI{i}</td><td>2026-12-0{i % 5 + 1}</td>"
+            f"<td>{i % 3},{i:02d}</td></tr>"
+            for i in range(60)
+        )
+        page = ("<table><thead><tr><th>Emittentens namn</th><th>Emittentens LEI-kod</th>"
+                "<th>Positionsdatum senaste position</th><th>Summa blankning %</th></tr></thead>"
+                f"<tbody>{rows}<tr><td>Sweco AB (publ)</td><td>X</td><td>2026-12-03</td><td>1,23</td></tr>"
+                "</tbody></table>").encode()
+        with patch("weekly_close.fi_registers._get", side_effect=lambda url, quiet=False: page) as get:
+            positions = fetch_short_positions()
+        self.assertEqual(len(positions), 61)
+        self.assertAlmostEqual(positions["sweco"].percent, 0.0123)
+        self.assertEqual(positions["sweco"].as_of, "2026-12-03")
+        get.assert_called_once()  # no file download needed
+
+    def test_a_short_table_is_not_trusted(self):
+        page = (b"<table><tr><th>Namn</th><th>LEI</th><th>Datum</th><th>Summa blankning %</th></tr>"
+                b"<tr><td>Sweco AB</td><td>X</td><td>2026-12-03</td><td>1,23</td></tr></table>")
+        answers = {SHORT_REGISTER_PAGES[0]: page, SHORT_AGGREGATE_URLS[1]: ods_bytes(AGGREGATE_ROWS)}
+        with patch("weekly_close.fi_registers._get", side_effect=lambda url, quiet=False: answers.get(url)):
+            positions = fetch_short_positions()
+        self.assertAlmostEqual(positions["sweco"].percent, 0.012345)  # from the file, not the page
+
+    def test_html_table_rows(self):
+        self.assertEqual(
+            html_table_rows("<p>x</p><table><tr><th> A </th><td>b <b>c</b></td></tr><tr></tr></table>"),
+            [["A", "b c"]],
+        )
 
     def test_aggregate_links(self):
         page = ('<a href="GetBlankningsregisterAggregat/">x</a> <script src="/js/aggregate.js"></script>'
