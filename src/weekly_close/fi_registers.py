@@ -428,7 +428,7 @@ def parse_short_aggregate(rows: list[list[str]]) -> dict[str, ShortPosition]:
     an "LEI" column. Columns are found by their header words, so a reordered
     file still reads.
     """
-    for index, header in enumerate(rows):
+    for index, header in enumerate(rows):  # noqa: B007 (index is used after the loop)
         lowered = [cell.casefold() for cell in header]
         if any("lei" in cell for cell in lowered):
             break

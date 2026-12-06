@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Development
+
+- Stricter lint: ruff now also checks bugbear (B), pyupgrade (UP) and simplify (SIM) rules; the code was updated to match (modern type hints, `datetime.UTC`, fewer nested `with` blocks). CI runs mypy on `src/` as a non-blocking check.
+
 ### Added
 
 - Web edition: a static site with one page per week at `/YYYY-WW/`, an archive page and `/latest/`, built with `python -m weekly_close.web` ([docs](docs/web-edition.md)). Week pages get interactive price charts (1M / 3M / 6M, the close for any day on hover).

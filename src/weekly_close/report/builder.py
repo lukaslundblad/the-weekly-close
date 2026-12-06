@@ -10,9 +10,9 @@ import logging
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, UTC
 from pathlib import Path
-from typing import Iterable
+from collections.abc import Iterable
 
 from weekly_close.company_data import (
     fetch_analyst_recommendations,
@@ -115,7 +115,7 @@ PRESS_RELEASE_STALE_DAYS = 180
 
 def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRelease], str | None]:
     """The releases to show, newest first, and a note when only an older one is shown."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
 
     dated = []
     for release in releases:
@@ -124,7 +124,7 @@ def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRel
         except ValueError:
             continue
         if published.tzinfo is None:
-            published = published.replace(tzinfo=timezone.utc)
+            published = published.replace(tzinfo=UTC)
         dated.append((published, release))
     dated.sort(key=lambda pair: pair[0], reverse=True)
 
