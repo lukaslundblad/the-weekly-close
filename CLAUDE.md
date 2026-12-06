@@ -40,6 +40,8 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/builder.py` | Collects the run into a `WeeklyReport` (fetching, computing, charts; stocks in parallel) and saves `.json`, `.md` and `.html`; `generate_weekly_report` is the run. No wording or layout here |
 | `report/model.py` | The report as data: `WeeklyReport`, `StockSnapshot` and friends (dataclasses, JSON round trip). Changes are fractions, dates ISO strings, missing values `None` |
 | `report/render.py`, `report/templates/` | Jinja2 templates turning a `WeeklyReport` into Markdown (`report.md.j2`, `stock.md.j2`) and HTML (`report.html.j2`, `stock.html.j2`); number formats come from `report/formatting.py` as filters. A new output is a new template |
+| `report/sparkline.py` | Inline SVG sparklines for table rows (the `sparkline` template filter) |
+| `web/site.py`, `web/__main__.py` | Web edition: copies a report's `.json` and charts into `output/site/YYYY-WW/`, renders every week (`web.html.j2`, `web_chart.js`) and the archive (`archive.html.j2`); `python -m weekly_close.web` ([docs](docs/web-edition.md)) |
 | `run_summary.py` | Records what worked and failed during a run and logs one summary line at the end; recording outside a run is a no-op |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
@@ -74,6 +76,8 @@ Env vars:
 - `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 
 Logging: warnings and a one-line run summary go to stderr through the `logging` module (configured in `cli.run`); stdout is kept for results such as the report path. Use `log = logging.getLogger(__name__)`, not `print`, for warnings in library code.
+
+Weekly publish: `.github/workflows/weekly-publish.yml` builds the web edition on Sundays; off unless the `WEEKLY_PUBLISH_ENABLED` variable is `true`, and deploys only when `WEB_EDITION_TARGET` is set (see [docs/web-edition.md](docs/web-edition.md)). Changing the target changes what is public: a red change.
 
 CI: one workflow, `.github/workflows/ci.yml` (`uv sync --locked`, entry point check, tests, package build) on Ubuntu and Windows, on every PR and push to `main`. `uv sync --locked` fails when `uv.lock` is out of date: run `uv lock` and commit it with the `pyproject.toml` change; can be started by hand (`gh workflow run ci.yml --ref <branch>`). GitHub sometimes starts PR runs several minutes late.
 

@@ -1,0 +1,169 @@
+name: Weekly publish
+
+# Builds the web edition every Sunday morning and, only when a target is
+# configured, deploys it. Off by default: the schedule does nothing until the
+# repository variable WEEKLY_PUBLISH_ENABLED is "true". Setup and privacy
+# notes: docs/web-edition.md.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   WEEKLY_PUBLISH_ENABLED   "true" turns the Sunday schedule on
+#   WEEKLY_CLOSE_WATCHLIST   the watchlist, one ticker per line (watchlist.txt is gitignored)
+#   WEB_EDITION_TARGET       where to deploy: "cloudflare", "github-pages", or unset (build only)
+#   CLOUDFLARE_PAGES_PROJECT the Cloudflare Pages project name (target "cloudflare")
+# Secrets: GEMINI_API_KEY (optional), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (target "cloudflare").
+
+on:
+  schedule:
+    # Sunday 06:30 UTC: 07:30 in Stockholm in winter (CET), 08:30 in summer (CEST).
+    # Cron runs in UTC only, and GitHub may start scheduled runs late.
+    - cron: "30 6 * * 0"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy to WEB_EDITION_TARGET (unchecked: build and keep the artifact only)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: weekly-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || vars.WEEKLY_PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read  # download the previous run's site, which holds the archive
+    outputs:
+      deploy: ${{ steps.target.outputs.deploy }}
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TZ: Europe/Stockholm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Decide whether to deploy
+        id: target
+        env:
+          TARGET: ${{ vars.WEB_EDITION_TARGET }}
+          MANUAL_DEPLOY: ${{ inputs.deploy }}
+        run: |
+          deploy=none
+          if [ -n "$TARGET" ] && { [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$MANUAL_DEPLOY" = true ]; }; then
+            case "$TARGET" in
+              cloudflare|github-pages) deploy="$TARGET" ;;
+              *) echo "::error::Unknown WEB_EDITION_TARGET '$TARGET' (use cloudflare or github-pages)"; exit 1 ;;
+            esac
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "Deploy target: $deploy" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write the watchlist
+        env:
+          WATCHLIST: ${{ vars.WEEKLY_CLOSE_WATCHLIST }}
+        run: |
+          if [ -z "$WATCHLIST" ]; then
+            echo "::error::Set the repository variable WEEKLY_CLOSE_WATCHLIST (one ticker per line)."
+            exit 1
+          fi
+          printf '%s\n' "$WATCHLIST" > watchlist.txt
+
+      - name: Restore the archive from the last successful run
+        # The site of the last good run holds every earlier week. Artifacts are
+        # kept 90 days, so the chain survives up to 12 failed or skipped weeks.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p output/site
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/weekly-publish.yml/runs?status=success&per_page=1" \
+            --jq '.workflow_runs[0].id // empty')
+          if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name web-edition --dir output/site; then
+            echo "Restored the archive from run $run_id" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::No earlier web edition found; starting a new archive."
+          fi
+
+      - name: Generate the report
+        id: report
+        run: |
+          report=$(uv run weekly-close report)
+          echo "path=$report" >> "$GITHUB_OUTPUT"
+
+      - name: Build the web edition
+        run: uv run python -m weekly_close.web "${{ steps.report.outputs.path }}" --site output/site
+
+      - name: Keep the site (archive for next week)
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-edition
+          path: output/site
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.target.outputs.deploy == 'cloudflare'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: npx --yes wrangler@4 pages deploy output/site --project-name "$PROJECT" --branch main
+
+      - name: Package for GitHub Pages
+        if: steps.target.outputs.deploy == 'github-pages'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: output/site
+
+  github-pages:
+    # Publishes to a PUBLIC site (GitHub Free). Runs only with WEB_EDITION_TARGET=github-pages.
+    needs: build
+    if: needs.build.outputs.deploy == 'github-pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  alert:
+    # A failed Sunday run opens an issue (or comments on the open one), which
+    # GitHub emails to the repository owner. Free, and needs no extra secrets.
+    needs: [build, github-pages]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update the failure issue
+        run: |
+          title="Weekly publish failed"
+          body="The weekly publish run failed on $(date -u +%Y-%m-%d) ($GITHUB_EVENT_NAME): $RUN_URL"
+          number=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=publish-failure&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/labels" -f name=publish-failure -f color=B4530A > /dev/null 2>&1 || true
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body" -f "labels[]=publish-failure" > /dev/null
+          fi
