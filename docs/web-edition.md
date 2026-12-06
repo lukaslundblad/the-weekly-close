@@ -6,6 +6,8 @@ A static site with one page per week and an archive. It is the desktop report pa
 - **Sparklines:** a six-month trend line in every row of the "At a glance" table (also in the desktop page). Plain inline SVG, no script.
 - **Interactive price charts:** each stock card's static chart is replaced by a chart with 1M / 3M / 6M periods and the close for any day on hover or tap. Plain JavaScript in the page, no libraries and no network requests. Without JavaScript the static PNG stays.
 
+- **Atom feed:** `feed.xml` lists the latest 20 weeks with their two-minute summaries, so any feed reader picks up a new edition. Set the variable `WEEKLY_CLOSE_EDITION_URL` to the site's public address to give the feed absolute links (recommended; without it links are relative to the feed).
+
 Pages carry `noindex, nofollow`, so search engines are asked not to list them. That is a request, not access control.
 
 ## Build it locally

@@ -172,6 +172,10 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(json.loads(series)[0]["closes"], [100.0, 101.0, 99.0, 104.0])
         self.assertIn("function draw(", middle)
 
+        feed = (self.site / "feed.xml").read_text(encoding="utf-8")
+        self.assertLess(feed.index("<title>Week 49, 2026</title>"), feed.index("<title>Week 47, 2026</title>"))
+        self.assertIn('href="feed.xml"', archive)
+
         newest = (self.site / "2026-49" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn('rel="next"', newest)
         self.assertIn("url=../2026-49/", (self.site / "latest" / "index.html").read_text(encoding="utf-8"))
