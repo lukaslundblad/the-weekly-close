@@ -7,6 +7,7 @@ Layout of the site folder (``output/site/`` by default)::
     2026-49/report.json     the week's data (a copy of the run's .json)
     2026-49/graphs/*.png    the week's static charts
     2026-49/index.html      the week's page, rendered from report.json
+    feed.xml                an Atom feed of the latest weeks
 
 Every page is rebuilt from the stored ``report.json`` on each build, so a
 template change reaches old weeks too. Adding a week whose folder already
@@ -24,6 +25,7 @@ from pathlib import Path
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.model import WeeklyReport
 from weekly_close.report.render import render_archive, render_web_edition
+from weekly_close.web.feed import FEED_NAME, render_feed, site_url
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +44,7 @@ class Edition:
     prices_as_of: str
     stocks: int
     summary: list[str] = field(default_factory=list)
+    generated: str = ""  # "YYYY-MM-DD HH:MM:SS", local time
 
 
 def week_slug(report: WeeklyReport) -> str:
@@ -109,6 +112,7 @@ def load_editions(site_dir: Path = SITE_DIR) -> list[tuple[Edition, WeeklyReport
                 prices_as_of=report.prices_as_of,
                 stocks=len(report.stocks),
                 summary=list(report.week_summary),
+                generated=report.generated,
             ),
             report,
         ))
@@ -145,6 +149,7 @@ def build_site(site_dir: Path = SITE_DIR) -> list[Edition]:
         page = render_web_edition(report, previous=previous, following=following)
         (site_dir / edition.slug / "index.html").write_text(page, encoding="utf-8")
     (site_dir / "index.html").write_text(render_archive(editions), encoding="utf-8")
+    (site_dir / FEED_NAME).write_text(render_feed(editions, site_url()), encoding="utf-8")
     latest_dir = site_dir / "latest"
     if editions:
         latest = editions[0]

@@ -10,6 +10,7 @@ name: Weekly publish
 #   WEEKLY_CLOSE_WATCHLIST   the watchlist, one ticker per line (watchlist.txt is gitignored)
 #   WEB_EDITION_TARGET       where to deploy: "cloudflare", "github-pages", or unset (build only)
 #   CLOUDFLARE_PAGES_PROJECT the Cloudflare Pages project name (target "cloudflare")
+#   WEEKLY_CLOSE_EDITION_URL the site's public address, for absolute links in feed.xml (optional)
 # Secrets: GEMINI_API_KEY (optional), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (target "cloudflare").
 
 on:
@@ -103,6 +104,8 @@ jobs:
           echo "path=$report" >> "$GITHUB_OUTPUT"
 
       - name: Build the web edition
+        env:
+          WEEKLY_CLOSE_EDITION_URL: ${{ vars.WEEKLY_CLOSE_EDITION_URL }}
         run: uv run python -m weekly_close.web "${{ steps.report.outputs.path }}" --site output/site
 
       - name: Keep the site (archive for next week)
