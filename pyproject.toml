@@ -30,7 +30,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # The report templates ship with the package (read through jinja2.PackageLoader).
-"weekly_close.report" = ["templates/*.j2"]
+"weekly_close.report" = ["templates/*.j2", "templates/*.js"]
 
 [tool.ruff]
 target-version = "py314"
