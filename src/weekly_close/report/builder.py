@@ -68,6 +68,7 @@ from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lin
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
+from weekly_close.sectors import classify as classify_sector, extract_lens
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
 from weekly_close.world import fetch_world_markets
@@ -506,9 +507,31 @@ def collect_stock(
     ]
 
     if include_outlook:
+        stock.sector_lens = _sector_lens(ticker, snapshot, press_releases, stock.last_close)
         stock.outlook_requested = True
         stock.outlook = _outlook(ticker, metrics, performance, news, ownership, press_releases)
     return stock
+
+
+def _sector_lens(ticker, snapshot, press_releases, price):
+    """Sector numbers from the newest financial report's text; None for other sectors or without it."""
+    kind = classify_sector(ticker, snapshot.get("sector"), snapshot.get("industry"))
+    if kind is None:
+        return None
+    report = next(
+        (pr for pr in press_releases if pr.get("type") == "FinancialReport" and pr.get("content")), None
+    )
+    if report is None:
+        return None
+    return extract_lens(
+        kind,
+        snapshot.get("name") or ticker,
+        report.get("title") or "financial report",
+        (report.get("pubDate") or "")[:10],
+        report["content"],
+        price,
+        cache_path=LLM_CACHE_PATH,
+    )
 
 
 def _outlook(ticker, metrics, performance, news, ownership, press_releases) -> Outlook | None:

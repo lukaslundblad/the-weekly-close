@@ -36,6 +36,20 @@ MONTH_NAMES = (
 )
 
 
+def lens_value(figure, currency: str | None = None) -> str:
+    """A sector-lens figure in its unit: "13.2%", "3.1x", "312.00 SEK"."""
+    if figure.unit == "percent":
+        return f"{figure.value * 100:.1f}%"
+    if figure.unit == "times":
+        return f"{figure.value:.1f}x"
+    return format_currency(figure.value, currency)
+
+
+def nav_gap(value: float) -> str:
+    """Price against NAV: "a 12.5% discount to NAV" or "a 3.0% premium to NAV"."""
+    return f"a {abs(value) * 100:.1f}% {'discount' if value < 0 else 'premium'} to NAV"
+
+
 def long_date(value: str | date) -> str:
     """"Friday 4 December 2026"."""
     day = date.fromisoformat(value) if isinstance(value, str) else value
@@ -82,6 +96,9 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         world_flag=world_flag,
         inline_md=lambda text: Markup(inline_markdown(text)),
         sparkline=sparkline_svg,
+        lens_value=lens_value,
+        nav_gap=nav_gap,
+        lens_name=lambda kind: {"investment": "investment company", "property": "property company"}.get(kind, kind),
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
     )
