@@ -75,15 +75,20 @@ No price data: NOPRICE.ST, BROKEN.ST.
 
 - P/E ratio: 24.31
 - Forward P/E: 21.50
+- EV/EBIT: 19.84
 - PEG ratio: N/A
 - EPS: 6.12 SEK
 - Dividend yield: 1.85%
 - Market cap: 52.2B SEK
+- Gross profit to assets: 41.23%
+- Return on invested capital (ROIC): 11.87%
+- Operating margin: 9.12% (+0.9 pp on the year before)
 - Beta: 0.92
 - 52-week range: 120.00 SEK – 190.50 SEK
 - Average volume: 310.0K shares/day
 - Volatility (6 months, yearly rate): 7.47%
 - Largest fall from a high (6 months): -3.04%
+- Momentum (12 months, skipping the last month): +18.34%
 
 ### Recent news
 
@@ -164,15 +169,20 @@ Neutral-to-moderate upside if market conditions stabilize.
 
 - P/E ratio: 11.20
 - Forward P/E: N/A
+- EV/EBIT: 9.60
 - PEG ratio: 1.40
 - EPS: 22.40 SEK
 - Dividend yield: N/A
 - Market cap: 520.0B SEK
+- Gross profit to assets: 22.01%
+- Return on invested capital (ROIC): N/A
+- Operating margin: 12.10% (-1.4 pp on the year before)
 - Beta: 1.21
 - 52-week range: 230.00 SEK – 320.00 SEK
 - Average volume: 4.2M shares/day
 - Volatility (6 months, yearly rate): 7.46%
 - Largest fall from a high (6 months): -15.49%
+- Momentum (12 months, skipping the last month): -7.21%
 
 ### Insider activity
 

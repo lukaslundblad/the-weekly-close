@@ -63,6 +63,19 @@ METRICS = {
     "BROKEN.ST": {"currency": "SEK"},
 }
 
+FUNDAMENTALS = {
+    "SWEC-B.ST": {
+        "ev_to_ebit": 19.84, "gross_profit_to_assets": 0.4123, "roic": 0.1187,
+        "operating_margin": 0.0912, "operating_margin_change": 0.0085,
+    },
+    "VOLV-B.ST": {
+        "ev_to_ebit": 9.6, "gross_profit_to_assets": 0.2201, "roic": None,
+        "operating_margin": 0.121, "operating_margin_change": -0.0143,
+    },
+}
+
+MOMENTUM = {"SWEC-B.ST": 0.1834, "VOLV-B.ST": -0.0721}
+
 NEWS = {
     "SWEC-B.ST": [
         {"title": "Sweco wins <big> contract", "publisher": "Reuters", "link": "https://example.com/a?utm=1"},
@@ -182,6 +195,8 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_index_data", side_effect=lambda symbol, days: HISTORIES.get(symbol)))
         enter(_section_patch("fetch_stock_metrics", side_effect=_metrics))
         enter(_section_patch("collect_registers", side_effect=_registers))
+        enter(_section_patch("fetch_fundamentals", side_effect=lambda t: dict(FUNDAMENTALS.get(t, {}))))
+        enter(_section_patch("fetch_momentum", side_effect=lambda t: MOMENTUM.get(t)))
         enter(_section_patch("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in NEWS.get(t, [])]))
         enter(_section_patch("fetch_company_snapshot", side_effect=lambda t: dict(SNAPSHOTS.get(t, {}))))
         enter(_section_patch("fetch_company_press_releases", side_effect=_press))

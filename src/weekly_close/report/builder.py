@@ -23,6 +23,7 @@ from weekly_close.company_data import (
     fetch_ticker_news,
 )
 from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
+from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.llm.client import LLMUnavailableError, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
@@ -353,6 +354,7 @@ def _draw_chart(fig, subset, ticker: str, first: float, last: float, color: str,
 
 
 def _metrics(metrics: dict, history) -> Metrics:
+    """``metrics`` holds Yahoo's figures and the fundamentals; risk comes from ``history``."""
     known = {name: metrics.get(name) for name in Metrics.__dataclass_fields__ if name in metrics}
     return Metrics(**known, volatility=annualized_volatility(history), max_drawdown=max_drawdown(history))
 
@@ -460,6 +462,8 @@ def collect_stock(
         run_summary.no_prices(ticker)
         return StockSnapshot(ticker=ticker, error="no_prices")
 
+    # Fundamentals and momentum join Yahoo's metrics, so the AI outlook sees them too.
+    metrics = {**metrics, **fetch_fundamentals(ticker), "momentum_12_1": fetch_momentum(ticker)}
     currency = metrics.get("currency")
     performance = summarize_performance(history)
     stock = StockSnapshot(

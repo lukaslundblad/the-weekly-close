@@ -29,15 +29,21 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 
 - P/E ratio: {{ m.pe_ratio | ratio }}
 - Forward P/E: {{ m.forward_pe | ratio }}
+- EV/EBIT: {{ m.ev_to_ebit | ratio }}
 - PEG ratio: {{ m.peg_ratio | ratio }}
 - EPS: {{ m.eps | currency(s.currency) }}
 - Dividend yield: {{ m.dividend_yield | percent }}
 - Market cap: {{ m.market_cap | compact(s.currency) }}
+- Gross profit to assets: {{ m.gross_profit_to_assets | percent }}
+- Return on invested capital (ROIC): {{ m.roic | percent }}
+- Operating margin: {{ m.operating_margin | percent }}{% if m.operating_margin_change is not none %} ({{ m.operating_margin_change | points }} on the year before){% endif %}
+
 - Beta: {{ m.beta | ratio }}
 - 52-week range: {{ m.fifty_two_week_low | currency(s.currency) }} – {{ m.fifty_two_week_high | currency(s.currency) }}
 - Average volume: {{ m.average_volume | compact }} shares/day
 - Volatility (6 months, yearly rate): {{ m.volatility | percent }}
 - Largest fall from a high (6 months): {{ m.max_drawdown | signed }}
+- Momentum (12 months, skipping the last month): {{ m.momentum_12_1 | signed }}
 
 {% if s.news %}
 ### Recent news

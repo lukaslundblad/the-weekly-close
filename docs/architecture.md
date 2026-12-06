@@ -20,12 +20,14 @@ flowchart LR
     YC --> MD["market_data.py<br/>(history cache)"]
     YF --> WD["world.py<br/>14 world markets"]
     YC --> CD["company_data.py"]
+    YC --> FU["fundamentals.py<br/>EV/EBIT, ROIC, margins,<br/>12-1 momentum"]
     CI --> NW["news/cision.py"]
     FI --> FR["fi_registers.py<br/>short_interest.json"]
 
     MD --> B
     WD --> B
     CD --> B
+    FU --> B
     NW --> B
     FR --> B
     SN["seen_news.py<br/>seen_news.json"] <--> B

@@ -88,6 +88,12 @@ class Metrics:
     average_volume: float | None = None
     volatility: float | None = None  # 6 months, yearly rate
     max_drawdown: float | None = None  # 6 months, negative fraction
+    momentum_12_1: float | None = None  # change from 12 months ago to 1 month ago
+    ev_to_ebit: float | None = None  # enterprise value / EBIT (last 12 months, else last year)
+    gross_profit_to_assets: float | None = None  # last year
+    roic: float | None = None  # return on invested capital, last year
+    operating_margin: float | None = None  # last year
+    operating_margin_change: float | None = None  # on the year before, as a fraction (0.012 = 1.2 pp)
 
 
 @dataclass
