@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- Private holdings page: list positions in `holdings.txt` (gitignored; `TICKER SHARES AVERAGE_PRICE`) and `python -m weekly_close.holdings` writes `holdings.html` next to the newest report, with each position's value, gain since purchase and change this week, and totals per currency. Holdings never enter the report data or the web edition.
 - Web edition: a static site with one page per week at `/YYYY-WW/`, an archive page and `/latest/`, built with `python -m weekly_close.web` ([docs](docs/web-edition.md)). Week pages get interactive price charts (1M / 3M / 6M, the close for any day on hover).
 - Six-month sparklines in the "At a glance" table of the HTML page and the web edition; the report data now keeps each watchlist stock's daily closes.
 - `Weekly publish` workflow: builds the web edition every Sunday and keeps the archive between runs, opens an issue when a run fails, and deploys to Cloudflare Pages or GitHub Pages only when a target is configured. Off until enabled.

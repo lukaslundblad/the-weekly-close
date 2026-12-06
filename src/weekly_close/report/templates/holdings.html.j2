@@ -1,0 +1,45 @@
+{% macro colored(css, text) %}{% if css %}<span class="{{ css }}">{{ text }}</span>{% else %}{{ text }}{% endif %}{% endmacro %}
+{% macro change(value) %}{{ colored(value | direction, value | signed) }}{% endmacro %}
+{% macro amount(value, currency) %}{{ colored(value | direction, value | signed_amount(currency)) }}{% endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Your holdings: week {{ r.week }}, {{ r.week_year }}</title>
+<style>{{ style | safe }}</style>
+</head>
+<body>
+<div class="page archive">
+<header><h1>Your holdings</h1><p><em>Private page. Prices from the week {{ r.week }} report, as of {{ r.prices_as_of | long_date }}. Not part of the web edition.</em></p></header>
+{% if book.totals %}
+<section class="lead"><h2>In total</h2>
+<ul>
+{% for t in book.totals %}
+<li><strong>{{ t.value | currency(t.currency) }}</strong>: {{ amount(t.gain, t.currency) }} ({{ change(t.gain_fraction) }}) since you bought, {{ amount(t.week_change, t.currency) }} this week.</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+<section><h2>Positions</h2>
+{% if book.positions %}
+<table>
+<thead><tr><th>Stock</th><th align="right">Shares</th><th align="right">Paid</th><th align="right">Last close</th><th align="right">Value</th><th align="right">Gain</th><th align="right">This week</th></tr></thead>
+<tbody>
+{% for p in book.positions %}
+<tr><td>{{ p.ticker }}</td><td align="right">{{ p.shares | count }}</td><td align="right">{{ p.average_price | currency(p.currency) }}</td><td align="right">{{ p.last | currency(p.currency) }}</td><td align="right">{{ p.value | currency(p.currency) }}</td><td align="right">{{ change(p.gain_fraction) }}</td><td align="right">{{ change(p.one_week) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>No positions in the holdings file.</p>
+{% endif %}
+{% if book.unpriced %}
+<p>Not in this report, so not valued: {{ book.unpriced | join(", ") }}. Add them to the watchlist to include them.</p>
+{% endif %}
+</section>
+<footer>Your own numbers, kept on your computer. Not investment advice.</footer>
+</div>
+</body>
+</html>

@@ -53,6 +53,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): saved reports; its watchlist table is only read once, to move it to `watchlist.txt` |
+| `holdings.py` | Private holdings page: `holdings.txt` (gitignored, `WEEKLY_CLOSE_HOLDINGS_PATH`) valued at a report's prices into `holdings.html`; never part of the report data or web edition |
 | `paths.py` | `DB_PATH`, `WATCHLIST_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 
 Outside the package: `tests/` (`unittest`, file names mirror modules; must pass with no API key and without live network assertions), `scripts/` (`import_watchlist.py`; `smoke_*.py` are manual live-network checks, **not** tests), `docs/`.

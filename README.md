@@ -63,6 +63,16 @@ uv run python -m weekly_close.report.html     # newest report in output/, or pas
 
 The web edition (one page per week, an archive, sparklines and interactive charts) is built into `output/site/` with `uv run python -m weekly_close.web`; see [docs/web-edition.md](docs/web-edition.md) for the Sunday workflow and where it can be published.
 
+### Optional: your holdings (private)
+
+List what you own in `holdings.txt` (gitignored), one `TICKER SHARES AVERAGE_PRICE` per line, then:
+
+```powershell
+uv run python -m weekly_close.holdings     # writes output/holdings.html from the newest report
+```
+
+The page shows each position's value, gain since purchase and change this week, with totals per currency. Holdings are never written into the report data or the web edition.
+
 ### Optional: PDF extraction
 
 ```powershell

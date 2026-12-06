@@ -56,6 +56,14 @@ def inline_markdown(text: str) -> str:
     return html
 
 
+def _signed_amount(value: float | None, currency: str | None = None) -> str:
+    """"+1,234.50 SEK"; "N/A" when missing."""
+    if value is None:
+        return "N/A"
+    sign = "+" if value > 0 else "-" if value < 0 else ""
+    return sign + format_currency(abs(value), currency)
+
+
 def _environment(autoescape: bool) -> jinja2.Environment:
     env = jinja2.Environment(
         loader=jinja2.PackageLoader("weekly_close.report", "templates"),
@@ -73,6 +81,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         ratio=format_ratio,
         points=format_points,
         count=format_count,
+        signed_amount=_signed_amount,
         anchor=heading_anchor,
         direction=direction,
         long_date=long_date,
@@ -152,6 +161,11 @@ def render_web_edition(report: WeeklyReport, previous=None, following=None) -> s
         following=following,
         series=price_series(report),
     )
+
+
+def render_holdings(report: WeeklyReport, book) -> str:
+    """The private holdings page (``holdings.py``); never part of the web edition."""
+    return _env("html").get_template("holdings.html.j2").render(r=report, book=book, style=STYLE)
 
 
 def render_archive(editions) -> str:

@@ -45,7 +45,7 @@ Every option below is free. What differs is who can read the site.
 | `github-pages` | Public | GitHub Free serves Pages from public repositories only, and the site is public. Enable Pages with *Source: GitHub Actions* |
 | `cloudflare` | Public by URL unless protected | `*.pages.dev` sites are reachable by anyone with the address. To make it private, put the project behind Cloudflare Access (Zero Trust free plan) |
 
-The site shows every watchlist stock and its numbers, so publishing it publishes the watchlist. Keep anything personal (holdings, prices paid) out of it until there is a private target (backlog B22).
+The site shows every watchlist stock and its numbers, so publishing it publishes the watchlist. Holdings are kept out of it by design: `python -m weekly_close.holdings` writes a separate local page and never touches the report data or the site.
 
 ## Known limits
 
