@@ -187,6 +187,23 @@ class Outlook:
 
 
 @dataclass
+class ThesisCheck:
+    text: str  # "operating margin 9.1% (rule: > 6.0%)"
+    holds: bool | None  # None: the number is missing
+
+
+@dataclass
+class Thesis:
+    """The user's own thesis for a stock and this week's check of its rule (``thesis.py``)."""
+
+    text: str | None = None  # "margin recovery"
+    watch: str | None = None  # the rule as written: "operating_margin > 6%"
+    checks: list[ThesisCheck] = field(default_factory=list)
+    holds: bool | None = None  # None: no rule, or a number is missing
+    note: str | None = None  # set when the rule could not be read
+
+
+@dataclass
 class StockSnapshot:
     ticker: str
     # Set when the section could not be built: "no_prices", or the error's type name.
@@ -210,6 +227,7 @@ class StockSnapshot:
     earnings: list[str] = field(default_factory=list)
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable
+    thesis: Thesis | None = None  # None: no thesis in the watchlist
 
     @property
     def has_prices(self) -> bool:

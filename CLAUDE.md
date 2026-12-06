@@ -51,7 +51,8 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/html.py` | Page style (`STYLE`) and the command that rebuilds a report's HTML page from its `.json` |
 | `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
-| `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
+| `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search`. A line may end with `| thesis: ...; watch: ...` |
+| `thesis.py` | Thesis tracker: parses the watch rule (`operating_margin > 6% and pe < 15`) and checks it against a stock each week (pure functions) |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): saved reports; its watchlist table is only read once, to move it to `watchlist.txt` |
 | `paths.py` | `DB_PATH`, `WATCHLIST_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 

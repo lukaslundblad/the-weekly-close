@@ -19,6 +19,21 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% if s.context %}
 
 {% endif %}
+{% if s.thesis %}
+### Your thesis
+
+{% if s.thesis.text %}
+*{{ s.thesis.text }}*
+
+{% endif %}
+{% for c in s.thesis.checks %}
+- {{ c.holds | verdict }}: {{ c.text }}
+{% endfor %}
+{% if s.thesis.note %}
+{{ s.thesis.note }}
+{% endif %}
+
+{% endif %}
 {% if s.chart %}
 ### Recent price chart
 
