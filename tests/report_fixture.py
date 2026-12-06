@@ -67,10 +67,14 @@ FUNDAMENTALS = {
     "SWEC-B.ST": {
         "ev_to_ebit": 19.84, "gross_profit_to_assets": 0.4123, "roic": 0.1187,
         "operating_margin": 0.0912, "operating_margin_change": 0.0085,
+        "f_score": 7, "f_score_checks": 9, "net_debt_to_ebitda": 1.42, "interest_cover": 11.8,
+        "fcf_yield": 0.0461, "dividend_cover": 1.9,
     },
     "VOLV-B.ST": {
         "ev_to_ebit": 9.6, "gross_profit_to_assets": 0.2201, "roic": None,
         "operating_margin": 0.121, "operating_margin_change": -0.0143,
+        "f_score": 5, "f_score_checks": 8, "net_debt_to_ebitda": -0.3, "interest_cover": None,
+        "fcf_yield": None, "dividend_cover": None,
     },
 }
 

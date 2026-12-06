@@ -4,7 +4,10 @@ The research behind the choice: EV/EBIT led long-run comparisons of value
 measures, gross profit to assets predicts returns about as well as
 book-to-market, and 12-month momentum that skips the latest month is the
 standard momentum measure. ROIC and the operating margin trend say whether
-the business is good and getting better or worse.
+the business is good and getting better or worse. The balance sheet and cash
+measures (Piotroski F-score, net debt to EBITDA, interest cover, free cash
+flow yield, dividend cover) say whether it can carry its debt and pay its
+dividend from cash.
 
 The ``*_from`` functions are pure (statements in, a number out) so they can
 be tested without the network. ``fetch_fundamentals`` reads the statements
@@ -37,6 +40,16 @@ INVESTED_CAPITAL_ROWS = ("Invested Capital",)
 DEBT_ROWS = ("Total Debt",)
 EQUITY_ROWS = ("Stockholders Equity", "Common Stock Equity")
 CASH_ROWS = ("Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments")
+NET_INCOME_ROWS = ("Net Income", "Net Income Common Stockholders")
+OPERATING_CASH_ROWS = ("Operating Cash Flow", "Cash Flow From Continuing Operating Activities")
+LONG_TERM_DEBT_ROWS = ("Long Term Debt", "Long Term Debt And Capital Lease Obligation")
+CURRENT_ASSETS_ROWS = ("Current Assets",)
+CURRENT_LIABILITIES_ROWS = ("Current Liabilities",)
+SHARES_ROWS = ("Ordinary Shares Number", "Share Issued")
+EBITDA_ROWS = ("EBITDA", "Normalized EBITDA")
+INTEREST_ROWS = ("Interest Expense", "Interest Expense Non Operating")
+FREE_CASH_FLOW_ROWS = ("Free Cash Flow",)
+DIVIDENDS_PAID_ROWS = ("Cash Dividends Paid", "Common Stock Dividend Paid")
 
 # Used when the effective tax rate can't be computed (a loss, or a missing
 # line): the Swedish corporate tax rate, since the watchlist is mostly Swedish.
@@ -147,6 +160,104 @@ def operating_margins_from(income: pd.DataFrame | None) -> list[float]:
     return margins
 
 
+def _two_years(statement, names) -> tuple[float | None, float | None]:
+    values = statement_values(statement, names)
+    return (values[0] if values else None, values[1] if len(values) > 1 else None)
+
+
+def _ratio(top: float | None, bottom: float | None) -> float | None:
+    if top is None or not bottom:
+        return None
+    return top / bottom
+
+
+def piotroski_from(
+    income: pd.DataFrame | None, balance: pd.DataFrame | None, cashflow: pd.DataFrame | None
+) -> tuple[int | None, int]:
+    """Piotroski's F-score: (checks passed, checks that could be made), latest year against the one before.
+
+    The nine yes/no checks: positive return on assets, positive operating cash
+    flow, a higher return on assets, cash flow above profit, less long-term
+    debt to assets, a higher current ratio, no new shares, a higher gross
+    margin and a higher asset turnover. A check with a missing line is
+    skipped; the score is None when fewer than ``PIOTROSKI_MIN_CHECKS`` can be made.
+    """
+    net_income, net_income_before = _two_years(income, NET_INCOME_ROWS)
+    assets, assets_before = _two_years(balance, ASSETS_ROWS)
+    cash_flow, _ = _two_years(cashflow, OPERATING_CASH_ROWS)
+    debt, debt_before = _two_years(balance, LONG_TERM_DEBT_ROWS)
+    current_assets, current_assets_before = _two_years(balance, CURRENT_ASSETS_ROWS)
+    current_debt, current_debt_before = _two_years(balance, CURRENT_LIABILITIES_ROWS)
+    shares, shares_before = _two_years(balance, SHARES_ROWS)
+    gross, gross_before = _two_years(income, GROSS_PROFIT_ROWS)
+    revenue, revenue_before = _two_years(income, REVENUE_ROWS)
+
+    roa, roa_before = _ratio(net_income, assets), _ratio(net_income_before, assets_before)
+    checks: list[bool | None] = [
+        None if roa is None else roa > 0,
+        None if cash_flow is None else cash_flow > 0,
+        None if roa is None or roa_before is None else roa > roa_before,
+        None if cash_flow is None or net_income is None else cash_flow > net_income,
+    ]
+    leverage = _ratio(debt if debt is not None else 0.0, assets) if assets else None
+    leverage_before = _ratio(debt_before if debt_before is not None else 0.0, assets_before) if assets_before else None
+    if debt is None and debt_before is None:
+        leverage = leverage_before = None
+    checks.append(None if leverage is None or leverage_before is None else leverage <= leverage_before)
+    current, current_before = _ratio(current_assets, current_debt), _ratio(current_assets_before, current_debt_before)
+    checks.append(None if current is None or current_before is None else current > current_before)
+    checks.append(None if shares is None or shares_before is None else shares <= shares_before)
+    margin, margin_before = _ratio(gross, revenue), _ratio(gross_before, revenue_before)
+    checks.append(None if margin is None or margin_before is None else margin > margin_before)
+    turnover, turnover_before = _ratio(revenue, assets), _ratio(revenue_before, assets_before)
+    checks.append(None if turnover is None or turnover_before is None else turnover > turnover_before)
+
+    made = [check for check in checks if check is not None]
+    if len(made) < PIOTROSKI_MIN_CHECKS:
+        return None, len(made)
+    return sum(made), len(made)
+
+
+# The F-score is shown only when at least this many of the nine checks can be made.
+PIOTROSKI_MIN_CHECKS = 7
+
+
+def net_debt_to_ebitda_from(balance: pd.DataFrame | None, income: pd.DataFrame | None) -> float | None:
+    """(Total debt − cash) / EBITDA, latest year; negative means net cash. None when EBITDA ≤ 0."""
+    ebitda = _latest(income, EBITDA_ROWS)
+    debt = _latest(balance, DEBT_ROWS)
+    if ebitda is None or ebitda <= 0 or debt is None:
+        return None
+    return (debt - (_latest(balance, CASH_ROWS) or 0.0)) / ebitda
+
+
+def interest_cover_from(income: pd.DataFrame | None) -> float | None:
+    """EBIT over interest expense, latest year; None without interest expense."""
+    ebit = _latest(income, EBIT_ROWS)
+    interest = _latest(income, INTEREST_ROWS)
+    if ebit is None or not interest:
+        return None
+    return ebit / abs(interest)
+
+
+def fcf_yield_from(cashflow: pd.DataFrame | None, market_cap) -> float | None:
+    """Free cash flow over market value, latest year."""
+    free_cash_flow = _latest(cashflow, FREE_CASH_FLOW_ROWS)
+    market_cap = _number(market_cap)
+    if free_cash_flow is None or not market_cap or market_cap <= 0:
+        return None
+    return free_cash_flow / market_cap
+
+
+def dividend_cover_from(cashflow: pd.DataFrame | None) -> float | None:
+    """Free cash flow over dividends paid, latest year; None when no dividend was paid."""
+    free_cash_flow = _latest(cashflow, FREE_CASH_FLOW_ROWS)
+    dividends = _latest(cashflow, DIVIDENDS_PAID_ROWS)
+    if free_cash_flow is None or not dividends:
+        return None
+    return free_cash_flow / abs(dividends)
+
+
 def momentum_12_1(history: pd.DataFrame | None, months: int = 12, skip_months: int = 1) -> float | None:
     """Price change from 12 months ago to 1 month ago (the "12-1" momentum measure).
 
@@ -188,12 +299,12 @@ def _statement(handle, name: str) -> pd.DataFrame | None:
 
 
 def fetch_fundamentals(ticker_symbol: str) -> dict[str, float | None]:
-    """EV/EBIT, gross profit to assets, ROIC and operating margins for one stock. Never raises.
+    """Value, quality and balance sheet measures for one stock. Never raises.
 
     EV/EBIT uses the last twelve months' EBIT when Yahoo has it, otherwise
-    the latest year's. It is left out when the statements are in another
-    currency than the share price (Yahoo's ``financialCurrency``), since the
-    ratio would mix the two.
+    the latest year's. EV/EBIT and the free cash flow yield are left out
+    when the statements are in another currency than the share price
+    (Yahoo's ``financialCurrency``), since the ratio would mix the two.
     """
     symbol = normalize_ticker(ticker_symbol)
     empty = {
@@ -202,6 +313,12 @@ def fetch_fundamentals(ticker_symbol: str) -> dict[str, float | None]:
         "roic": None,
         "operating_margin": None,
         "operating_margin_change": None,
+        "f_score": None,
+        "f_score_checks": None,
+        "net_debt_to_ebitda": None,
+        "interest_cover": None,
+        "fcf_yield": None,
+        "dividend_cover": None,
     }
     if not symbol:
         return empty
@@ -210,6 +327,7 @@ def fetch_fundamentals(ticker_symbol: str) -> dict[str, float | None]:
         income = _statement(handle, "income_stmt")
         balance = _statement(handle, "balance_sheet")
         ttm = _statement(handle, "ttm_income_stmt")
+        cashflow = _statement(handle, "cashflow")
         info = yahoo.info(symbol)
     except Exception as exc:
         log.warning("%s: fundamentals unavailable: %r", symbol, exc)
@@ -221,6 +339,11 @@ def fetch_fundamentals(ticker_symbol: str) -> dict[str, float | None]:
     result["roic"] = roic_from(income, balance)
     result["operating_margin"] = margins[0] if margins else None
     result["operating_margin_change"] = margins[0] - margins[1] if len(margins) >= 2 else None
+    score, checks = piotroski_from(income, balance, cashflow)
+    result["f_score"], result["f_score_checks"] = score, checks if score is not None else None
+    result["net_debt_to_ebitda"] = net_debt_to_ebitda_from(balance, income)
+    result["interest_cover"] = interest_cover_from(income)
+    result["dividend_cover"] = dividend_cover_from(cashflow)
 
     price_currency = info.get("currency")
     statement_currency = info.get("financialCurrency")
@@ -229,6 +352,7 @@ def fetch_fundamentals(ticker_symbol: str) -> dict[str, float | None]:
         if ebit is None:
             ebit = _latest(income, EBIT_ROWS)
         result["ev_to_ebit"] = ev_to_ebit_from(info.get("enterpriseValue"), ebit)
+        result["fcf_yield"] = fcf_yield_from(cashflow, info.get("marketCap"))
     return result
 
 

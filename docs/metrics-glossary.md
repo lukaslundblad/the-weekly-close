@@ -42,6 +42,18 @@ From the last full year's annual report as Yahoo has it, so these change once a 
 | **ROIC** | Return on invested capital: operating profit after tax divided by the money invested in the business (debt plus equity, minus cash). Above the cost of capital, often around 8 to 10%, means growth creates value. | Uses the year's effective tax rate (20.6%, the Swedish rate, when it can't be worked out). Not meaningful for banks and investment companies. |
 | **Operating margin** | Operating profit divided by sales, with the change on the year before in percentage points (pp). | The trend matters more than the level: margins differ a lot between industries. |
 
+## Balance sheet and cash
+
+Also from the last full year's annual report (and the year before, for the F-score).
+
+| Term | Meaning | Keep in mind |
+|------|---------|--------------|
+| **Piotroski F-score** | Nine yes/no checks, latest year against the one before: profit on assets above zero and rising, operating cash flow above zero and above profit, less long-term debt to assets, a better current ratio, no new shares, a higher gross margin and higher sales per unit of assets. 8 to 9 is strong, 0 to 2 weak. "6/8" means only eight checks could be made. | Designed to tell winners from losers among cheap stocks. Shown only when at least seven checks can be made. |
+| **Net debt / EBITDA** | Debt minus cash, divided by a year's operating profit before depreciation: roughly how many years of profit would pay off the debt. "Net cash" means more cash than debt. | Above about 3 is a lot for most industries; property companies and utilities run higher on purpose. |
+| **Interest cover** | Operating profit (EBIT) divided by interest paid. 4.0x means profit covers the interest four times. | Below about 2x leaves little room if profit falls or rates rise. |
+| **Free cash flow yield** | Free cash flow (cash from operations minus investments in the business) divided by the market value. | One year's cash flow can swing with large investments; look at it next to the operating margin. |
+| **Dividend cover (free cash flow)** | Free cash flow divided by dividends paid. Above 1x means the dividend was paid from the year's cash. | Below 1x for several years means the dividend is funded by debt or savings. |
+
 ## Momentum
 
 | Term | Meaning | Keep in mind |
