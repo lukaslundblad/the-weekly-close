@@ -10,7 +10,10 @@ name: Weekly publish
 #   WEEKLY_CLOSE_WATCHLIST   the watchlist, one ticker per line (watchlist.txt is gitignored)
 #   WEB_EDITION_TARGET       where to deploy: "cloudflare", "github-pages", or unset (build only)
 #   CLOUDFLARE_PAGES_PROJECT the Cloudflare Pages project name (target "cloudflare")
-# Secrets: GEMINI_API_KEY (optional), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (target "cloudflare").
+#   WEEKLY_CLOSE_EMAIL_ENABLED "true" sends the teaser email after a deploy
+#   WEEKLY_CLOSE_WEB_URL     the deployed site's root address, which the email links to
+# Secrets: GEMINI_API_KEY (optional), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (target "cloudflare"),
+#   WEEKLY_CLOSE_SMTP_USER, WEEKLY_CLOSE_SMTP_PASSWORD and WEEKLY_CLOSE_EMAIL_TO (email).
 
 on:
   schedule:
@@ -143,10 +146,53 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
+  email:
+    # The teaser email, sent last so its link points at a page that exists.
+    # Only after a deploy, and only with WEEKLY_CLOSE_EMAIL_ENABLED=true.
+    needs: [build, github-pages]
+    if: >-
+      always() && needs.build.result == 'success'
+      && (needs.github-pages.result == 'success' || needs.github-pages.result == 'skipped')
+      && needs.build.outputs.deploy != 'none' && vars.WEEKLY_CLOSE_EMAIL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read  # download this run's site artifact
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Get this week's report data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name web-edition --dir output/site
+
+      - name: Send the teaser
+        env:
+          WEEKLY_CLOSE_SMTP_USER: ${{ secrets.WEEKLY_CLOSE_SMTP_USER }}
+          WEEKLY_CLOSE_SMTP_PASSWORD: ${{ secrets.WEEKLY_CLOSE_SMTP_PASSWORD }}
+          WEEKLY_CLOSE_EMAIL_TO: ${{ secrets.WEEKLY_CLOSE_EMAIL_TO }}
+          WEEKLY_CLOSE_WEB_URL: ${{ vars.WEEKLY_CLOSE_WEB_URL }}
+        run: |
+          if [ -z "$WEEKLY_CLOSE_WEB_URL" ]; then
+            echo "::error::Set the repository variable WEEKLY_CLOSE_WEB_URL to the site's address."
+            exit 1
+          fi
+          week=$(ls -d output/site/[0-9][0-9][0-9][0-9]-[0-9][0-9] | sort | tail -n 1)
+          uv run python -m weekly_close.email_delivery "$week/report.json"
+
   alert:
     # A failed Sunday run opens an issue (or comments on the open one), which
     # GitHub emails to the repository owner. Free, and needs no extra secrets.
-    needs: [build, github-pages]
+    needs: [build, github-pages, email]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5
