@@ -12,6 +12,14 @@ What each number in the report means, in plain words, and what it does not tell 
 | **S&P 500** | Index of 500 large US companies. Used as the "rest of the world" reference. |
 | **Today / 1 week / 6 months** | Price change from the close at the start of the period to the latest close, as a percentage. Uses Yahoo's adjusted prices, so splits and dividend payouts do not show up as drops. |
 
+## Swedish rates
+
+| Term | Meaning | Keep in mind |
+|------|---------|--------------|
+| **Riksbank policy rate** | The rate the central bank sets; it steers what banks charge each other and, through them, loan and mortgage rates. | Changes only at the Riksbank's meetings, so "0 bp" most weeks is normal. |
+| **STIBOR 3 months** | The rate at which Swedish banks lend to each other for three months; many company loans and floating mortgages follow it. | Moves ahead of the policy rate when markets expect a change. |
+| **Government bond, 2 and 10 years** | What the Swedish state pays to borrow for two and ten years. Higher yields make future profits worth less today, which weighs most on property and growth stocks. | 1 bp (basis point) is 0.01 percentage points. |
+
 ## Performance and price
 
 | Term | Meaning | Keep in mind |

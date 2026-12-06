@@ -33,6 +33,7 @@ from weekly_close.market_data import (
     summarize_performance,
 )
 from weekly_close import run_summary, yahoo
+from weekly_close.rates import fetch_rates
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
@@ -620,6 +621,7 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     report = new_report(datetime.now())
     report.week_summary = collect_week_summary(tickers)
     report.world = fetch_world_markets()
+    report.rates = fetch_rates(date.fromisoformat(report.prices_as_of))
     try:
         report.indexes = collect_indexes()
     except Exception as exc:

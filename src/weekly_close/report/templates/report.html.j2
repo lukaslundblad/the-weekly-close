@@ -43,6 +43,23 @@
 <p><em>Last close per market (dates differ by time zone). Flagged: moves over {{ "%g" | format(r.world.threshold) }} times the market's typical move over six months.{% if r.world.missing %} No data: {{ r.world.missing | join(", ") }}.{% endif %}</em></p>
 {% endif %}
 </section>
+{% if r.rates %}
+<section><h2>Swedish rates</h2>
+{% if r.rates.failed %}
+<p>Swedish rates are unavailable for this report.</p>
+{% else %}
+<table>
+<thead><tr><th>Rate</th><th align="right">Level</th><th align="right">1 week</th></tr></thead>
+<tbody>
+{% for row in r.rates.rows %}
+<tr><td>{{ row.name }}</td><td align="right">{{ row.value | percent }}</td><td align="right">{{ colored(row.week_change | direction, row.week_change | bp) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p><em>Source: Sveriges Riksbank, latest values up to {{ r.rates.rows | map(attribute="as_of") | max | short_date }}.{% if r.rates.missing %} No data: {{ r.rates.missing | join(", ") }}.{% endif %}</em></p>
+{% endif %}
+</section>
+{% endif %}
 <section><h2>Index summary</h2>
 {% if r.indexes_failed %}
 <p>Index data is unavailable for this report.</p>

@@ -86,3 +86,12 @@ def direction(value: float | None) -> str:
     if v < 0:
         return "down"
     return ""
+
+
+def format_basis_points(value: float | None) -> str:
+    """A change between two rates as basis points: 0.0025 -> "+25 bp", 0 -> "0 bp"."""
+    try:
+        v = round(float(value) * 10_000)
+    except (TypeError, ValueError):
+        return "N/A"
+    return f"{v:+d} bp" if v else "0 bp"

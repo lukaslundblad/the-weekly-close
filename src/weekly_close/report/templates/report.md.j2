@@ -59,6 +59,24 @@ Index data is unavailable for this report.
 {% endfor %}
 
 {% endif %}
+{% if r.rates %}
+## Swedish rates
+
+{% if r.rates.failed %}
+Swedish rates are unavailable for this report.
+
+{% else %}
+| Rate | Level | 1 week |
+| --- | ---: | ---: |
+{% for row in r.rates.rows %}
+| {{ row.name }} | {{ row.value | percent }} | {{ row.week_change | bp }} |
+{% endfor %}
+
+*Source: Sveriges Riksbank, latest values up to {{ r.rates.rows | map(attribute="as_of") | max | short_date }}.*{% if r.rates.missing %} *No data: {{ r.rates.missing | join(", ") }}.*{% endif %}
+
+
+{% endif %}
+{% endif %}
 ## Watchlist
 
 {% if r.overview or r.overview_missing %}

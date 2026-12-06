@@ -121,6 +121,21 @@ CALENDAR = {
     "VOLV-B.ST": [{"Earnings Date": "2027-01-28"}],
 }
 
+RIKSBANK = {
+    "SECBREPOEFF": [("2026-11-20", 1.75), ("2026-11-27", 1.75), ("2026-12-04", 1.75)],
+    "SEDP3MSTIBORDELAYC": [("2026-11-26", 1.92), ("2026-11-27", 1.93), ("2026-12-04", 1.88)],
+    "SEGVB2YC": [("2026-11-27", 1.71), ("2026-12-03", 1.66), ("2026-12-04", 1.64)],
+}
+
+
+def _riksbank(url):
+    """The SWEA API's answer for one series (``.../Observations/<series>/<from>/<to>``); 10-year missing."""
+    series = url.split("/Observations/")[1].split("/")[0]
+    if series not in RIKSBANK:
+        raise OSError("HTTP Error 404")
+    return [{"date": day, "value": value} for day, value in RIKSBANK[series]]
+
+
 def _registers():
     """Finansinspektionen data: two Sweco insiders bought (a cluster), and last week's short interest."""
     from weekly_close.fi_registers import Purchase, Registers, ShortHistory, ShortPosition
@@ -205,6 +220,7 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: ANALYSTS.get(t, [])))
         enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
         enter(_section_patch("prefetch_prices"))
+        enter(patch("weekly_close.rates._get_json", side_effect=_riksbank))
         enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))
         enter(_section_patch(
             "plot_recent_history",

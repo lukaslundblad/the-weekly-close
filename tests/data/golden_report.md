@@ -44,6 +44,16 @@ Biggest moves this week, relative to each market's usual swings: Gold +5.23%, OM
 
 - **Thu 10 Dec:** SWEC-B.ST reports results
 
+## Swedish rates
+
+| Rate | Level | 1 week |
+| --- | ---: | ---: |
+| Riksbank policy rate | 1.75% | 0 bp |
+| STIBOR 3 months | 1.88% | -5 bp |
+| Government bond, 2 years | 1.64% | -7 bp |
+
+*Source: Sveriges Riksbank, latest values up to Fri 4 Dec.* *No data: Government bond, 10 years.*
+
 ## Watchlist
 
 ### At a glance
