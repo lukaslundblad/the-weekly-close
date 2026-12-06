@@ -6,6 +6,7 @@ output (HTML email, beginner mode) is a new template over the same data.
 """
 from __future__ import annotations
 
+import re
 from datetime import date
 from functools import lru_cache
 
@@ -56,6 +57,28 @@ def inline_markdown(text: str) -> str:
     return html
 
 
+_MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+# Inline styles for up/down in email, where <style> classes may be dropped.
+_EMAIL_CHANGE_STYLES = {
+    "up": 'class="wc-up" style="color:#1F5FA8;font-weight:600"',
+    "down": 'class="wc-down" style="color:#B4530A;font-weight:600"',
+}
+
+
+def plain_text(text: str) -> str:
+    """Short Markdown as plain text: emphasis dropped, links as "text (url)"."""
+    text = _MD_LINK_RE.sub(r"\1 (\2)", str(text))
+    return text.replace("**", "").replace("__", "")
+
+
+def email_changes(html: str) -> str:
+    """Like `color_changes`, with the colours inline for mail apps."""
+    html = color_changes(html)
+    for css, attributes in _EMAIL_CHANGE_STYLES.items():
+        html = html.replace(f'<span class="{css}">', f"<span {attributes}>")
+    return html
+
+
 def _environment(autoescape: bool) -> jinja2.Environment:
     env = jinja2.Environment(
         loader=jinja2.PackageLoader("weekly_close.report", "templates"),
@@ -84,6 +107,8 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         sparkline=sparkline_svg,
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
+        email_changes=lambda html: Markup(email_changes(str(escape(html)))),
+        plain=plain_text,
     )
     return env
 
@@ -159,3 +184,29 @@ def render_archive(editions) -> str:
     return _env("html").get_template("archive.html.j2").render(
         editions=list(editions), style=STYLE, web_style=WEB_STYLE
     )
+
+
+# The teaser lists at most this many "Coming up" events; the edition has them all.
+EMAIL_COMING_UP_LIMIT = 5
+
+
+def _email_context(report: WeeklyReport, edition_url: str | None) -> dict:
+    currencies = sorted({row.currency for row in report.overview if row.currency})
+    preheader = plain_text(report.week_summary[0]) if report.week_summary else ""
+    return {
+        "r": report,
+        "edition_url": edition_url,
+        "coming_up": report.coming_up[:EMAIL_COMING_UP_LIMIT],
+        "currencies": currencies,
+        "preheader": preheader,
+    }
+
+
+def render_email_html(report: WeeklyReport, edition_url: str | None = None) -> str:
+    """The teaser email: two-minute summary, at-a-glance table, link to the edition."""
+    return _env("html").get_template("email.html.j2").render(**_email_context(report, edition_url))
+
+
+def render_email_text(report: WeeklyReport, edition_url: str | None = None) -> str:
+    """The teaser as plain text, for mail apps that don't show HTML."""
+    return _env("md").get_template("email.txt.j2").render(**_email_context(report, edition_url))

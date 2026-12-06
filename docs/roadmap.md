@@ -19,7 +19,7 @@ Each item is one branch and one pull request. Released changes are listed in the
 | # | Branch | What it delivers |
 |---|--------|------------------|
 | 7 | `feat/web-edition` | Scheduled run every Sunday ~07:30 (Stockholm): web edition with a weekly archive; publish target (Cloudflare Pages or GitHub Pages) still to choose |
-| 8b | `feat/email-html` | HTML body for the email, a template over the report data (today: plain text with the Markdown file and charts attached) |
+| 8b | `feat/email-html` | In review: short HTML teaser email over the report data, linking to the web edition (backlog B9) |
 | 6b | `feat/seen-press-releases` | Use the news memory for press releases too, so they are also marked **New** |
 
 Target for **v0.2.0**: item 7, i.e. the weekly briefing delivered by web page and email.

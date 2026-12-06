@@ -81,7 +81,7 @@ uv run python -m weekly_close.email_delivery          # or pass a report path
 uv run python -m weekly_close.email_delivery --dry-run   # write an .eml file, send nothing
 ```
 
-The email has the report as plain text, with the Markdown file and its charts attached. `WEEKLY_CLOSE_SMTP_HOST` and `WEEKLY_CLOSE_SMTP_PORT` select another SMTP-over-SSL server.
+The email is a short teaser for the phone: the two-minute summary, the at-a-glance table and what is coming up. Set `WEEKLY_CLOSE_WEB_URL` to the web edition's address (or pass `--web-url`) and it links to that week's page; without it the Markdown report and its charts are attached. `WEEKLY_CLOSE_SMTP_HOST` and `WEEKLY_CLOSE_SMTP_PORT` select another SMTP-over-SSL server.
 
 ## Project structure
 
@@ -104,7 +104,7 @@ All code lives in the `weekly_close` package under `src/`:
 | `run_summary.py` | One-line summary of each run in the log: what worked, what failed |
 | `storage.py` | SQLite storage for saved reports |
 | `seen_news.py` | Remembers which news earlier reports showed, so new items are marked |
-| `email_delivery.py` | Emails a report over SMTP (Gmail by default) |
+| `email_delivery.py` | Emails a report as a short HTML teaser over SMTP (Gmail by default) |
 | `report/html.py` | Page style, and a command to rebuild a report's HTML page |
 | `paths.py` | Where the database and generated output live |
 
