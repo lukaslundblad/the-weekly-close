@@ -9,6 +9,7 @@ flowchart LR
     subgraph Sources["Free data sources"]
         YF["yfinance<br/>prices, metrics, profile,<br/>ownership, calendar"]
         CI["Cision RSS<br/>press releases"]
+        FI["Finansinspektionen<br/>insider trades,<br/>short positions"]
         GM["Gemini free tier<br/>(optional)"]
     end
 
@@ -21,12 +22,14 @@ flowchart LR
     YC --> CD["company_data.py"]
     YC --> FU["fundamentals.py<br/>EV/EBIT, ROIC, margins,<br/>12-1 momentum"]
     CI --> NW["news/cision.py"]
+    FI --> FR["fi_registers.py<br/>short_interest.json"]
 
     MD --> B
     WD --> B
     CD --> B
     FU --> B
     NW --> B
+    FR --> B
     SN["seen_news.py<br/>seen_news.json"] <--> B
     B --> SUM["report/summary.py<br/>week in two minutes"]
     B --> CTX["report/context.py<br/>52-week range, volume"]
@@ -46,7 +49,7 @@ flowchart LR
 2. **World markets**: 14 indexes, currencies, commodities and rates; moves that are unusual for that market are flagged.
 3. **Index summary**: OMXS30 and S&P 500 with charts.
 4. **Watchlist at a glance**: one table, best week first, linked to each stock.
-5. **One section per stock**: performance and chart, price context, metrics, news (new items first), the company's own press releases, company profile, ownership, insider activity, analyst ratings, earnings calendar and an AI outlook.
+5. **One section per stock**: performance and chart, price context, metrics, news (new items first), the company's own press releases, company profile, ownership, insider activity, insider purchases and short interest (from Finansinspektionen), analyst ratings, earnings calendar and an AI outlook.
 
 ## Design principles
 

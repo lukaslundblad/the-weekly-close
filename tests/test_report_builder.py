@@ -15,6 +15,7 @@ from weekly_close.report.builder import (
     save_report_files,
     select_press_releases,
 )
+from weekly_close.fi_registers import Registers
 from weekly_close.report.model import AnalystRatings, Outlook, PressRelease, StockSnapshot, WorldMarkets
 
 
@@ -322,6 +323,7 @@ class TestReportResilience(unittest.TestCase):
     @patch("weekly_close.report.builder._save_seen_safely")
     @patch("weekly_close.report.builder.prefetch_prices")
     @patch("weekly_close.report.builder.collect_watchlist_overview", return_value=([], []))
+    @patch("weekly_close.report.builder.collect_registers", side_effect=lambda: Registers(today=date(2026, 12, 6)))
     @patch("weekly_close.report.builder.collect_coming_up", return_value=[])
     @patch("weekly_close.report.builder.fetch_world_markets", side_effect=WorldMarkets)
     @patch("weekly_close.report.builder.collect_week_summary", return_value=[])
@@ -348,13 +350,14 @@ class TestReportResilience(unittest.TestCase):
         self.assertEqual([stock.ticker for stock in report.stocks], tickers)
         self.assertEqual([c.args[1] for c in save_report_mock.call_args_list], tickers)
 
+    @patch("weekly_close.report.builder.collect_registers", side_effect=lambda: Registers(today=date(2026, 12, 6)))
     @patch("weekly_close.report.builder.prefetch_prices")
     @patch("weekly_close.report.builder.save_report")
     @patch("weekly_close.report.builder.save_report_files")
     @patch("weekly_close.report.builder.collect_indexes")
     @patch("weekly_close.report.builder.collect_stock")
     def test_failing_stock_does_not_abort_the_report(
-        self, section_mock, index_mock, save_files_mock, save_report_mock, _prefetch
+        self, section_mock, index_mock, save_files_mock, save_report_mock, _prefetch, _registers
     ):
         from weekly_close.report.builder import generate_weekly_report
 

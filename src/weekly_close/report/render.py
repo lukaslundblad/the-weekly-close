@@ -16,6 +16,7 @@ from markupsafe import Markup, escape
 from weekly_close.report.formatting import (
     direction,
     format_compact,
+    format_count,
     format_currency,
     format_fraction,
     format_points,
@@ -70,6 +71,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         compact=format_compact,
         ratio=format_ratio,
         points=format_points,
+        count=format_count,
         anchor=heading_anchor,
         direction=direction,
         long_date=long_date,
