@@ -66,3 +66,20 @@ uv run python scripts/smoke_news_miner.py            # counts and extraction per
 uv run python scripts/smoke_financial_reports.py     # financial-report detection
 uv run python scripts/smoke_extraction_snippets.py   # prints extracted text snippets
 ```
+
+## Coverage and a second source (MFN)
+
+Many Swedish issuers publish through MFN (Modular Finance) rather than Cision, so some watchlist companies get no press releases in the report. To see which, run:
+
+```powershell
+uv run python scripts/smoke_press_coverage.py      # every stock in watchlist.txt
+```
+
+It prints, per stock, the name searched, how many releases Cision returned and the newest date, and lists the companies with none (or only old ones) to check on mfn.se.
+
+What MFN offers, from its integration guide (checked 2026-12-07):
+
+- A JSON (or XML) feed at `https://feed.mfn.se/v1/feed/<feed_id>`, filterable by `type` (`ir`/`pr`), `tag` (for example `sub:report:interim`, `:regulatory`), `lang`, `from`/`to` dates, with up to 500 items per request ([feed docs](https://modfin.gitbook.io/mfn-integration-guide/-MbDBLBpI3LuyvwyWLVw/api/feed)).
+- The `feed_id` is handed out by MFN when an integration is set up, typically for an issuer's own IR website. The guide says nothing about access for third parties, price or terms.
+
+**Recommendation:** run the coverage script first. If several watchlist companies are missing, ask MFN (support@mfn.se) whether a free, non-commercial feed for personal use is possible before building anything; adding MFN is a new data source, so it needs a go-ahead under the project rules. Scraping mfn.se's web pages instead would be fragile and may break its terms, so it is not proposed.

@@ -26,6 +26,8 @@ Target for **v0.2.0**: item 7, i.e. the weekly briefing delivered by web page an
 
 ## Later / parked
 
+- MFN as a second press-release source (B18): waiting on the coverage check (`scripts/smoke_press_coverage.py`) and on whether MFN grants a free personal feed.
+
 - US filings (SEC/EDGAR), Avanza support, finishing the Nasdaq Stockholm fetcher, Q&A beyond the CLI.
 - Corporate actions (dividends, buybacks, splits), deeper first-time analysis of newly added stocks, sector peer comparison.
 - Phone-friendly report layout.
