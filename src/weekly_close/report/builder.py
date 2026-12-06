@@ -24,6 +24,7 @@ from weekly_close.company_data import (
 )
 from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
+from weekly_close.history import apply_history
 from weekly_close.llm.client import LLMUnavailableError, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
@@ -688,7 +689,12 @@ def report_path_for(generated: str, suffix: str = ".md") -> Path:
 
 
 def save_report_files(connection, report: WeeklyReport) -> str:
-    """Write the JSON data, the Markdown and the HTML; returns the Markdown path."""
+    """Store the week's numbers, then write the JSON data, the Markdown and the HTML.
+
+    Returns the Markdown path. Storing the week first fills each stock's
+    "What changed" lines from the newest earlier week.
+    """
+    apply_history(report)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     markdown_path = report_path_for(report.generated)
     report.save(markdown_path.with_suffix(".json"))

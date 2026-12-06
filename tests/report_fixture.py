@@ -224,6 +224,25 @@ def seed_seen_news(tmp_dir) -> None:
     (Path(tmp_dir) / "seen_news.json").write_text(json.dumps(state), encoding="utf-8")
 
 
+def seed_history(tmp_dir) -> None:
+    """Week 48's numbers, so Sweco's report says what changed since then."""
+    import json
+    from pathlib import Path
+
+    week = {
+        "version": 1, "week": 48, "week_year": 2026, "prices_as_of": "2026-11-27",
+        "stocks": {
+            "SWEC-B.ST": {"last_close": 150.0, "one_week": 0.01, "short_interest": 0.0087, "insider_buyers": 0,
+                          "metrics": {"pe_ratio": 21.0, "operating_margin": 0.085, "momentum_12_1": -0.02}},
+            "VOLV-B.ST": {"last_close": 280.0, "one_week": -0.01, "short_interest": None, "insider_buyers": 0,
+                          "metrics": {"pe_ratio": 11.5, "ev_to_ebit": 9.8}},
+        },
+    }
+    directory = Path(tmp_dir) / "history"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "2026-48.json").write_text(json.dumps(week), encoding="utf-8")
+
+
 if __name__ == "__main__":
     # Regenerate tests/data/golden_report.md after an intended report change.
     import shutil
@@ -236,6 +255,7 @@ if __name__ == "__main__":
     target = Path(__file__).parent / "data" / "golden_report.md"
     with tempfile.TemporaryDirectory() as tmp:
         seed_seen_news(tmp)
+        seed_history(tmp)
         with offline_report(tmp):
             shutil.copy(generate_weekly_report(MagicMock(), list(TICKERS), include_outlook=True), target)
     print(target)

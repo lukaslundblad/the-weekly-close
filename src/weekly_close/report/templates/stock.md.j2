@@ -19,6 +19,14 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% if s.context %}
 
 {% endif %}
+{% if s.changes %}
+### What changed since {{ s.changes_since }}
+
+{% for line in s.changes %}
+- {{ line }}
+{% endfor %}
+
+{% endif %}
 {% if s.chart %}
 ### Recent price chart
 
