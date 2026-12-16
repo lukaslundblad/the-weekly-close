@@ -130,6 +130,7 @@ article.card { padding:0; overflow:hidden; }
 .move.up { color:var(--up); }
 .move.down { color:var(--down); }
 .signals-list { margin:0; padding-left:18px; font-size:14px; }
+.card-block.plain { margin:0; border-radius:0; }
 .card-more { padding:10px 20px 16px; }
 .card-more > summary { cursor:pointer; color:var(--up); font-weight:600; font-size:14px; }
 .card-more[open] > summary { margin-bottom:6px; }

@@ -309,12 +309,21 @@ key = "scorecard"
 name = "Scorecard"
 meaning = "Five rows, each 1 to 5, saying where a stock ranks **within your watchlist**: Value (cheaper on EV/EBIT and P/E), Quality (gross profit to assets, ROIC, operating margin), Momentum (12-1 month momentum, 6-month change), Sentiment (insiders buying, low and falling short interest), Risk (volatility and the largest fall from a high; 5 is the bumpiest). \"Up from 3\" compares with the last stored week."
 keep_in_mind = "A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked. A high score is a description, not a reason to buy."
+plain = "Five quick grades from 1 to 5 that compare this share with the other shares on your list. Value is how cheap it is, Quality how profitable, Momentum how well the price has gone, Sentiment whether insiders buy, Risk how bumpy the price is."
 
 [[section.term]]
 key = "signals_this_week"
 name = "Signals this week"
 meaning = "Events only: an insider purchase, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days."
 keep_in_mind = "A quiet week has none, and that is normal."
+plain = "Things that happened this week that are worth a look, like people who run the company buying shares or an unusually big price move. Most weeks most shares have none."
+
+[[section.term]]
+key = "thesis"
+name = "Your thesis"
+meaning = "Your own reason for following the stock, written after `| thesis:` on its line in `watchlist.txt`, with an optional rule after `watch:` (for example `operating_margin > 6% and pe < 15`) that the report checks every week: Holds, Broken or Not checked."
+keep_in_mind = "The report only checks the rule you wrote; it never turns it into a buy or sell call."
+plain = "Your own idea of why the share is interesting, with a simple rule the report checks each week. Holds means the numbers still match your idea, Broken means at least one does not."
 
 [[section]]
 name = "Sector lenses"
@@ -325,6 +334,7 @@ key = "net_asset_value_nav_per_share"
 name = "Net asset value (NAV) per share"
 meaning = "For an investment company: the value of its holdings minus debt, per share. The share often trades at a discount to it (*substansrabatt*)."
 keep_in_mind = "The discount is the valuation question for these companies; P/E says little. NAV is from the last report, the price is today's."
+plain = "What everything an investment company owns is worth, minus its debts, per share. If the share costs less than this, you buy the holdings at a discount."
 
 [[section.term]]
 key = "loan_to_value"

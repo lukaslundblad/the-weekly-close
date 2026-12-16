@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -19,7 +20,7 @@ from weekly_close.report.model import (
 from weekly_close.report.render import price_series, render_html
 from weekly_close.report.sparkline import sparkline_points, sparkline_svg
 from weekly_close.web.__main__ import main
-from weekly_close.web.site import add_edition, build_site, load_editions, week_slug
+from weekly_close.web.site import add_edition, build_site, load_editions, open_edition, week_slug
 
 
 def _report(week: int, closes=(100.0, 101.0, 99.0, 104.0)) -> WeeklyReport:
@@ -159,14 +160,14 @@ class SiteTests(unittest.TestCase):
         self.assertEqual([edition.slug for edition in editions], ["2026-49", "2026-48", "2026-47"])
 
         archive = (self.site / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<a href="2026-49/">Latest: week 49, 2026</a>', archive)
-        self.assertLess(archive.index('href="2026-48/"'), archive.index('href="2026-47/"'))
+        self.assertIn('<a href="2026-49/index.html">Latest: week 49, 2026</a>', archive)
+        self.assertLess(archive.index('href="2026-48/index.html"'), archive.index('href="2026-47/index.html"'))
         self.assertIn('<meta name="robots" content="noindex, nofollow">', archive)
 
         middle = (self.site / "2026-48" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<a href="../2026-47/" rel="prev">&larr; Week 47</a>', middle)
-        self.assertIn('<a href="../2026-49/" rel="next">Week 49 &rarr;</a>', middle)
-        self.assertIn('<a href="../">All editions</a>', middle)
+        self.assertIn('<a href="../2026-47/index.html" rel="prev">&larr; Week 47</a>', middle)
+        self.assertIn('<a href="../2026-49/index.html" rel="next">Week 49 &rarr;</a>', middle)
+        self.assertIn('<a href="../index.html">All editions</a>', middle)
         self.assertIn('<svg class="spark up"', middle)
         series = middle.split('<script type="application/json" id="price-series">')[1].split("</script>")[0]
         self.assertEqual(json.loads(series)[0]["closes"], [100.0, 101.0, 99.0, 104.0])
@@ -178,7 +179,7 @@ class SiteTests(unittest.TestCase):
 
         newest = (self.site / "2026-49" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn('rel="next"', newest)
-        self.assertIn("url=../2026-49/", (self.site / "latest" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("url=../2026-49/index.html", (self.site / "latest" / "index.html").read_text(encoding="utf-8"))
 
     def test_series_cannot_break_out_of_the_script_tag(self):
         report = _report(49)
@@ -188,6 +189,24 @@ class SiteTests(unittest.TestCase):
         page = build_site(self.site) and (self.site / "2026-49" / "index.html").read_text(encoding="utf-8")
         series = page.split('id="price-series">')[1].split("</script>")[0]
         self.assertEqual(json.loads(series)[0]["ticker"], "</script><b>X")
+
+    def test_open_edition_adds_builds_and_opens_the_newest_week_from_disk(self):
+        opened = []
+        with self.assertLogs("weekly_close.web.site", "WARNING"):
+            add_edition(_save_run(self.run_dir, _report(48)), self.site)
+            page = open_edition(_save_run(self.run_dir, _report(49)), self.site, opener=opened.append)
+        self.assertEqual(page, (self.site / "2026-49" / "index.html").resolve())
+        self.assertEqual(opened, [page.as_uri()])
+        # Every link names an index.html, so the pages work opened from disk (file://).
+        for html in self.site.rglob("index.html"):
+            for href in re.findall(r'href="([^"#]+)"', html.read_text(encoding="utf-8")):
+                if not href.startswith(("http", "mailto:")):
+                    self.assertFalse(href.endswith("/"), f"{html}: {href}")
+
+    def test_open_edition_on_an_empty_site_opens_nothing(self):
+        opened = []
+        self.assertIsNone(open_edition(None, self.site, opener=opened.append))
+        self.assertEqual(opened, [])
 
     def test_empty_site_builds_an_empty_archive(self):
         self.assertEqual(build_site(self.site), [])
@@ -250,6 +269,31 @@ class TestStockCards(unittest.TestCase):
         # The full section's own article and heading are not repeated inside the card.
         self.assertEqual(card.count("<article"), 1)
         self.assertNotIn("<h2>ABC.ST</h2>", card)
+
+    def test_card_shows_the_thesis_and_sector_lens_on_its_face(self):
+        from weekly_close.report.model import LensFigure, SectorLens, Thesis, ThesisCheck
+        from weekly_close.report.render import render_web_edition
+
+        report = self._card_report()
+        stock = report.stocks[0]
+        stock.thesis = Thesis(text="margin recovery", checks=[ThesisCheck("operating margin 9.1% (rule: > 6.0%)", True)], holds=True)
+        stock.sector_lens = SectorLens(
+            kind="investment", source_title="Q3 report", source_day="2026-10-17",
+            figures=[LensFigure("nav_per_share", "Net asset value per share", "currency", 333.0, "SEK 333 per share")],
+            price_to_nav=-0.1,
+        )
+        page = render_web_edition(report)
+        card = page[page.index('<article id="stock-abcst" class="card">'):]
+        card = card[: card.index("</article>")]
+        face, folded = card[: card.index("<details")], card[card.index("<details"):]
+        self.assertIn("<h3>Your thesis: Holds</h3>", face)
+        self.assertIn("<em>margin recovery</em>", face)
+        self.assertIn("Sector lens", face)
+        self.assertIn("a 10.0% discount to NAV", face)
+        # Shown on the card face, so not repeated in the folded details; the lens keeps its quotes there.
+        self.assertNotIn("Your thesis", folded)
+        self.assertNotIn("<h3>Scorecard</h3>", folded)
+        self.assertIn("SEK 333 per share", folded)
 
     def test_stock_without_prices_gets_a_plain_card(self):
         from weekly_close.report.render import render_web_edition

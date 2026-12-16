@@ -21,6 +21,7 @@ The Weekly Close produces a **weekly market briefing for a personal watchlist** 
   - *Red* (changes scope, adds a data source or service, could cost money, changes what is public, deletes data, rewrites history): propose with a recommendation first and wait for an answer.
 - **High tempo, fast CI/CD.** This project aims to deliver as much as possible, as fast as possible. CI is the safety net, not the maintainer's review of each small change. The maintainer does not test single small changes one at a time.
 - **One branch = one scoped change** while building. Prefixes: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/`, `chore/`, `test/`. Branch from `main`; avoid stacked PRs (see Gotchas). Parallel work can use git worktrees under `.claude/worktrees/` (gitignored).
+- **Claude tests and looks first.** Before handing anything over, run it end to end and look at the result yourself: the tests and lint, then the real outputs (report, beginner mode, web edition, dashboard, email and push dry runs, holdings), rendered from `scripts/demo_edition.py` (offline demo data) or a live run, screenshotted with headless Chrome and checked for anything missing, broken or hard to find. Fix what you find. The maintainer only looks at the finished result: send screenshots and a short verdict, never a manual test checklist. Name only what you truly can't check (a real API key, real secrets, live publishing).
 - **Batch for testing:** when several PRs are open, squash them all into one integration branch (`integration/<topic>`) with one PR to `main`, conflicts resolved and CI green. The maintainer tests that one branch, and it is merged to `main` in one go when it works; the individual PRs are then closed. Don't ask for approval PR by PR.
 - **Commit messages:** [Conventional Commits](https://www.conventionalcommits.org/), `type(scope): summary`; the body explains why.
 - **Keep docs current in the same PR:** `docs/roadmap.md` when work starts, finishes or is re-prioritised; `docs/decisions.md` when a product or technical decision is made; `CHANGELOG.md` (under *Unreleased*) for user-visible changes.
@@ -77,6 +78,8 @@ uv run weekly-close report --no-outlook          # one-off report, prints its pa
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
 uvx ruff check .                                # lint (CI runs the same; config in pyproject.toml: E4/E7/E9/F, B, UP, SIM)
 uv run --with mypy mypy                         # type check of src/ (CI runs it non-blocking for now)
+uv run weekly-close open                        # add the newest report to the web edition and open it in the browser
+uv run python scripts/demo_edition.py output/demo; uv run python -m weekly_close.web --site output/demo/site output/demo/weekly_close_*.json   # two offline demo weeks to look at
 uv run --with coverage coverage run --source=src -m unittest discover -s tests; uv run --with coverage coverage report   # coverage (CI shows it on each run's summary page)
 ```
 

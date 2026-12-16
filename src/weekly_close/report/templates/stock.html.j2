@@ -30,7 +30,7 @@
 {% endfor %}
 </ul>
 {% endif %}
-{% if s.scorecard %}
+{% if s.scorecard and not (in_card | default(false)) %}
 <h3>Scorecard</h3>
 <p><em>Rank in your watchlist, 1 (lowest) to 5 (highest). Risk 5 is the bumpiest ride.</em></p>
 <ul>
@@ -39,7 +39,7 @@
 {% endfor %}
 </ul>
 {% endif %}
-{% if s.thesis %}
+{% if s.thesis and not (in_card | default(false)) %}
 <h3>Your thesis</h3>
 {% if s.thesis.text %}
 <p><em>{{ s.thesis.text }}</em></p>
@@ -83,7 +83,7 @@
 <li>Free cash flow yield: {{ m.fcf_yield | percent }}</li>
 <li>Dividend cover (free cash flow): {{ m.dividend_cover | times }}</li>
 </ul>
-{% if explain %}
+{% if explain and not (in_card | default(false)) %}
 <div class="plain"><h3>What this means</h3>
 <ul>
 {% for line in explain %}

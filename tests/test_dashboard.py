@@ -55,7 +55,7 @@ class TestPage(unittest.TestCase):
         data = json.loads(page.split('<script type="application/json" id="dash-data">')[1].split("</script>")[0])
         self.assertEqual(data["stocks"]["A.ST"]["values"]["last_close"], [100.0, 110.0])
         self.assertIn("2 stored weeks, 2026-48 to 2026-49", page)
-        self.assertIn('href="dashboard/"', archive)
+        self.assertIn('href="dashboard/index.html"', archive)
 
     def test_empty_site_has_an_empty_dashboard(self):
         with tempfile.TemporaryDirectory() as tmp:

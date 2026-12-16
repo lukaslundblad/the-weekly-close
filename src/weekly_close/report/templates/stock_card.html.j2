@@ -19,9 +19,20 @@
 <h3>What changed</h3>
 <p>{{ headline }}</p>
 </section>
+{% set explain = explanations.get(s.ticker, []) if explanations is defined else [] %}
+{% if explain %}
+<section class="card-block plain" aria-label="What this means">
+<h3>What this means</h3>
+<ul class="signals-list">
+{% for line in explain %}
+<li>{{ line.text }}{{ tip(line.term) }}</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
 {% if s.scorecard %}
 <section class="card-block scorecard" aria-label="Scorecard">
-<h3>Scorecard <span class="hint">rank in your watchlist</span></h3>
+<h3>Scorecard{{ tip("scorecard") }} <span class="hint">rank in your watchlist</span></h3>
 <dl>
 {% for score in s.scorecard %}
 <dt>{{ score.name }}</dt>
@@ -31,8 +42,37 @@
 <p class="hint">1 is lowest, 5 highest; Risk 5 is the bumpiest ride.</p>
 </section>
 {% endif %}
+{% if s.thesis %}
+<section class="card-block" aria-label="Your thesis">
+<h3>Your thesis{{ tip("thesis") }}{% if s.thesis.checks %}: {{ s.thesis.holds | verdict }}{% endif %}</h3>
+{% if s.thesis.text %}
+<p><em>{{ s.thesis.text }}</em></p>
+{% endif %}
+{% if s.thesis.checks %}
+<ul class="signals-list">
+{% for c in s.thesis.checks %}
+<li><strong>{{ c.holds | verdict }}:</strong> {{ c.text }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if s.thesis.note %}
+<p class="hint">{{ s.thesis.note }}</p>
+{% endif %}
+</section>
+{% endif %}
+{% if s.sector_lens %}
+{% set lens = s.sector_lens %}
+<section class="card-block" aria-label="Sector lens">
+<h3>Sector lens{{ tip("net_asset_value_nav_per_share") if lens.kind == "investment" else "" }} <span class="hint">{{ lens.kind | lens_name }}, from the latest report</span></h3>
+<ul class="signals-list">
+{% for f in lens.figures %}
+<li>{{ f.label }}: <strong>{{ f | lens_value(s.currency) }}</strong>{% if f.key == "nav_per_share" and lens.price_to_nav is not none %} (the share trades at {{ lens.price_to_nav | nav_gap }}){% endif %}</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
 <section class="card-block" aria-label="Signals this week">
-<h3>Signals this week</h3>
+<h3>Signals this week{{ tip("signals_this_week") }}</h3>
 {% if s.signals %}
 <ul class="signals-list">
 {% for line in s.signals %}
@@ -44,7 +84,7 @@
 {% endif %}
 </section>
 <details class="card-more">
-<summary>Show metrics, news{% if s.outlook_requested %} and AI outlook{% endif %}</summary>
+<summary>Show all metrics, news{% if s.outlook_requested %} and the AI outlook{% endif %}</summary>
 {% include "stock.html.j2" %}
 </details>
 {% else %}

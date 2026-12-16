@@ -111,6 +111,7 @@ From Finansinspektionen (FI), the Swedish financial regulator, which publishes b
 |------|---------|--------------|
 | **Scorecard** | Five rows, each 1 to 5, saying where a stock ranks **within your watchlist**: Value (cheaper on EV/EBIT and P/E), Quality (gross profit to assets, ROIC, operating margin), Momentum (12-1 month momentum, 6-month change), Sentiment (insiders buying, low and falling short interest), Risk (volatility and the largest fall from a high; 5 is the bumpiest). "Up from 3" compares with the last stored week. | A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked. A high score is a description, not a reason to buy. |
 | **Signals this week** | Events only: an insider purchase, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days. | A quiet week has none, and that is normal. |
+| **Your thesis** | Your own reason for following the stock, written after `\| thesis:` on its line in `watchlist.txt`, with an optional rule after `watch:` (for example `operating_margin > 6% and pe < 15`) that the report checks every week: Holds, Broken or Not checked. | The report only checks the rule you wrote; it never turns it into a buy or sell call. |
 
 ## Sector lenses
 

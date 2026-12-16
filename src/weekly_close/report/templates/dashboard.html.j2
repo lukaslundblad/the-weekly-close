@@ -23,7 +23,7 @@
 </head>
 <body>
 <div class="page">
-<nav class="edition" aria-label="Editions"><a href="../">All editions</a></nav>
+<nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a></nav>
 <header><h1>Dashboard</h1><p><em>Every stock over the {{ data.weeks | length }} stored week{{ "" if data.weeks | length == 1 else "s" }}{% if data.weeks %}, {{ data.weeks[0] }} to {{ data.weeks[-1] }}{% endif %}. Pick a measure.</em></p></header>
 {% if data.stocks %}
 <div class="dash-controls" role="group" aria-label="Measure">

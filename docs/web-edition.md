@@ -22,7 +22,7 @@ uv run python -m weekly_close.web --no-add    # only rebuild, e.g. after a templ
 uv run python -m weekly_close.web --beginner  # week pages in beginner mode
 ```
 
-Open `output/site/index.html` in a browser. Each week folder keeps its `report.json` and charts, and every page is re-rendered from that data on each build, so template changes reach old weeks too. A second run in the same week replaces that week.
+`uv run weekly-close open` (or `weekly-close report --open`, or menu option 4 or 5) adds the newest report to the site and opens that week in your browser, so there is nothing to look for in folders. The pages link to each other's `index.html` files, so they also work opened straight from disk. Each week folder keeps its `report.json` and charts, and every page is re-rendered from that data on each build, so template changes reach old weeks too. A second run in the same week replaces that week.
 
 ## The Sunday workflow
 

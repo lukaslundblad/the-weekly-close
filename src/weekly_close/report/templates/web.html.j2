@@ -5,7 +5,7 @@
 <style>{{ web_style | safe }}</style>
 {% endblock %}
 {% block masthead_nav %}
-<nav class="edition" aria-label="Editions"><a href="../">All editions</a>{% if previous %} · <a href="../{{ previous.slug }}/" rel="prev">&larr; Week {{ previous.week }}</a>{% endif %}{% if following %} · <a href="../{{ following.slug }}/" rel="next">Week {{ following.week }} &rarr;</a>{% endif %}</nav>
+<nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a>{% if previous %} · <a href="../{{ previous.slug }}/index.html" rel="prev">&larr; Week {{ previous.week }}</a>{% endif %}{% if following %} · <a href="../{{ following.slug }}/index.html" rel="next">Week {{ following.week }} &rarr;</a>{% endif %}</nav>
 {% endblock %}
 {% block stock %}
 {% include "stock_card.html.j2" %}

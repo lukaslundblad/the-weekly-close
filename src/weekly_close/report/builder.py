@@ -708,6 +708,8 @@ def apply_theses(stocks: list[StockSnapshot]) -> None:
         entry = entries.get(stock.ticker)
         if entry is not None:
             stock.thesis = check_thesis(stock, entry.thesis, entry.watch)
+            if not stock.name and entry.name:
+                stock.name = entry.name  # Yahoo has no name: use the one in the watchlist
 
 
 def collect_registers() -> Registers:

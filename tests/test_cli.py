@@ -109,6 +109,24 @@ class CommandTests(unittest.TestCase):
             self.connection, ["SWEC-B.ST"], include_outlook=True, audience="beginner"
         )
 
+    def test_report_open_flag_opens_the_web_edition(self) -> None:
+        from unittest.mock import patch
+
+        with patch("weekly_close.cli.generate_weekly_report", return_value="out/r.md"), \
+                patch("weekly_close.cli.open_edition", return_value=Path("site/2026-49/index.html")) as opened:
+            code, out, _ = self.run_args("report", "--open", "--beginner", "--tickers", "SWEC-B.ST")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "out/r.md\n")
+        opened.assert_called_once_with(Path("out/r.json"), audience="beginner")
+
+    def test_open_without_reports_says_so(self) -> None:
+        from unittest.mock import patch
+
+        with patch("weekly_close.cli.find_latest_report", return_value=None):
+            code, _, err = self.run_args("open")
+        self.assertEqual(code, 1)
+        self.assertIn("No report yet", err)
+
     def test_report_with_explicit_tickers(self) -> None:
         from unittest.mock import patch
 

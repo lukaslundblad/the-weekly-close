@@ -127,11 +127,11 @@ _REDIRECT = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="refresh" content="0; url=../{slug}/">
-<link rel="canonical" href="../{slug}/">
+<meta http-equiv="refresh" content="0; url=../{slug}/index.html">
+<link rel="canonical" href="../{slug}/index.html">
 <title>The Weekly Close: latest edition</title>
 </head>
-<body><p><a href="../{slug}/">Go to the latest edition (week {week}, {week_year})</a>.</p></body>
+<body><p><a href="../{slug}/index.html">Go to the latest edition (week {week}, {week_year})</a>.</p></body>
 </html>
 """
 
@@ -168,3 +168,24 @@ def build_site(site_dir: Path = SITE_DIR, audience: str = "standard") -> list[Ed
     elif latest_dir.exists():
         shutil.rmtree(latest_dir)
     return editions
+
+
+def open_edition(report_json: Path | None, site_dir: Path = SITE_DIR, audience: str = "standard", opener=None) -> Path | None:
+    """Add a report to the site, rebuild it, and open the newest week in the browser.
+
+    The pages link to ``index.html`` files directly, so they work opened from
+    disk, without a web server. Returns the page opened, or None when the site
+    has no edition. ``opener`` takes a URL (default: ``webbrowser.open``).
+    """
+    if report_json is not None:
+        add_edition(Path(report_json), site_dir)
+    editions = build_site(site_dir, audience)
+    if not editions:
+        return None
+    page = (Path(site_dir) / editions[0].slug / "index.html").resolve()
+    if opener is None:
+        import webbrowser
+
+        opener = webbrowser.open
+    opener(page.as_uri())
+    return page

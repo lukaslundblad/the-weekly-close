@@ -37,6 +37,8 @@ uv run weekly-close list
 uv run weekly-close report --no-outlook             # prints the report's path
 uv run weekly-close report --tickers SWEC-B.ST      # report on other tickers than the watchlist
 uv run weekly-close report --beginner               # plain-language notes for someone new to stocks
+uv run weekly-close report --open                   # build the report and open it in your browser
+uv run weekly-close open                            # open the newest report in your browser
 ```
 
 To seed a sample Swedish watchlist (writes `watchlist.txt`):

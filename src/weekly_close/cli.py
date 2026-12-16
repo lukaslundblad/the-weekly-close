@@ -15,7 +15,9 @@ from weekly_close.report.builder import (
     REPORT_FILE_PREFIX,
     generate_weekly_report,
 )
+from weekly_close.report.render import report_audience
 from weekly_close.storage import initialize_database
+from weekly_close.web.site import open_edition
 from weekly_close.watchlist import add_to_watchlist, load_watchlist, remove_from_watchlist, search_stocks
 
 
@@ -36,9 +38,10 @@ def prompt_menu() -> str:
         "1) List watchlist\n"
         "2) Add a stock (ticker or company name)\n"
         "3) Remove a stock\n"
-        "4) Generate report\n"
-        "5) Ask a question about the current report\n"
-        "6) Quit\n"
+        "4) Generate report (opens it in your browser)\n"
+        "5) Open the latest report in your browser\n"
+        "6) Ask a question about the current report\n"
+        "7) Quit\n"
         "Choose an option: "
     )
 
@@ -101,7 +104,21 @@ def interactive_generate_report(connection: sqlite3.Connection) -> None:
     print("Generating report... this may take a moment.")
     report_path = generate_weekly_report(connection, tickers, include_outlook=include_outlook)
     print(f"\nReport written to: {report_path}")
-    print("Open the markdown file for the full formatted report.")
+    open_in_browser(Path(report_path))
+
+
+def open_in_browser(report_path: Path | None = None, audience: str | None = None) -> int:
+    """Put a report (default: the newest) into the web edition and open it in the browser."""
+    report_path = report_path or find_latest_report()
+    if report_path is None:
+        print("No report yet. Generate one first.", file=sys.stderr)
+        return 1
+    page = open_edition(Path(report_path).with_suffix(".json"), audience=report_audience(audience))
+    if page is None:
+        print("No report yet. Generate one first.", file=sys.stderr)
+        return 1
+    print(f"Opened {page} in your browser.", file=sys.stderr)
+    return 0
 
 
 def interactive_ask_question(connection: sqlite3.Connection) -> None:
@@ -167,12 +184,14 @@ def main() -> None:
         elif choice == "4":
             interactive_generate_report(connection)
         elif choice == "5":
-            interactive_ask_question(connection)
+            open_in_browser()
         elif choice == "6":
+            interactive_ask_question(connection)
+        elif choice == "7":
             print("Goodbye.")
             break
         else:
-            print("Invalid choice. Please select 1-6.")
+            print("Invalid choice. Please select 1-7.")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -198,12 +217,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="beginner mode: plain-language notes under each stock and a word list (or WEEKLY_CLOSE_AUDIENCE=beginner)",
     )
     report.add_argument(
+        "--open",
+        action="store_true",
+        help="add the report to the web edition and open it in your browser",
+    )
+    report.add_argument(
         "--tickers",
         nargs="+",
         metavar="TICKER",
         help="report on these tickers instead of the watchlist",
     )
 
+    commands.add_parser("open", help="open the newest report's web page in your browser")
     commands.add_parser("list", help="show the watchlist")
 
     add = commands.add_parser("add", help="add a ticker to the watchlist")
@@ -228,8 +253,13 @@ def run_command(args: argparse.Namespace, connection: sqlite3.Connection) -> int
         print(f"Generating report for {len(tickers)} stock(s)...", file=sys.stderr)
         # Only the report path goes to stdout, so scripts can capture it.
         options = {"audience": "beginner"} if args.beginner else {}
-        print(generate_weekly_report(connection, tickers, include_outlook=args.outlook, **options))
+        path = generate_weekly_report(connection, tickers, include_outlook=args.outlook, **options)
+        print(path)
+        if args.open:
+            return open_in_browser(Path(path), "beginner" if args.beginner else None)
         return 0
+    if args.command == "open":
+        return open_in_browser()
     if args.command == "list":
         for entry in load_watchlist(connection=connection):
             print(f"{entry.ticker}\t{entry.name}" if entry.name else entry.ticker)
