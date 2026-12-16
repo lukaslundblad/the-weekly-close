@@ -2,12 +2,28 @@
 
 *Prices as of {{ r.prices_as_of | long_date }} · generated {{ r.generated[:16] }}*
 
+{% if beginner %}
+> **Beginner edition.** Under each stock, *What this means* puts its numbers in plain words. The words are explained once, in *Words in this report* at the end.
+{% endif %}
 {% if r.week_summary %}
 
 ## The week in two minutes
 
 {% for line in r.week_summary %}
 - {{ line }}
+{% endfor %}
+{% endif %}
+{% set priced = r.stocks | selectattr("has_prices") | list %}
+{% if priced %}
+
+## Signals this week
+
+{% for s in priced if s.signals %}
+{% for line in s.signals %}
+- **{{ s.ticker }}:** {{ line }}
+{% endfor %}
+{% else %}
+Nothing stood out this week: no insider buying, large moves, new highs or lows, or financial reports.
 {% endfor %}
 {% endif %}
 
@@ -59,6 +75,24 @@ Index data is unavailable for this report.
 {% endfor %}
 
 {% endif %}
+{% if r.rates %}
+## Swedish rates
+
+{% if r.rates.failed %}
+Swedish rates are unavailable for this report.
+
+{% else %}
+| Rate | Level | 1 week |
+| --- | ---: | ---: |
+{% for row in r.rates.rows %}
+| {{ row.name }} | {{ row.value | percent }} | {{ row.week_change | bp }} |
+{% endfor %}
+
+*Source: Sveriges Riksbank, latest values up to {{ r.rates.rows | map(attribute="as_of") | max | short_date }}.*{% if r.rates.missing %} *No data: {{ r.rates.missing | join(", ") }}.*{% endif %}
+
+
+{% endif %}
+{% endif %}
 ## Watchlist
 
 {% if r.overview or r.overview_missing %}
@@ -84,3 +118,11 @@ No watched tickers found. Add a ticker to begin.
 {{ stock_markdown(s) }}
 
 {% endfor %}
+{% if words %}
+## Words in this report
+
+{% for term in words %}
+- **{{ term.name }}:** {{ term.plain }}
+{% endfor %}
+
+{% endif %}

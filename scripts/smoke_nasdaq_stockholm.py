@@ -21,7 +21,7 @@ for name, _ in targets[:1]:
 
 print("=== Testing Nasdaq Stockholm Announcements Fetch ===\n")
 results = []
-for name, ticker in targets:
+for name, _ticker in targets:
     print(f"Fetching announcements for: {name}")
     try:
         items = fetch_company_announcements(name, max_items=5, timeout=8)

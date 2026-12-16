@@ -19,7 +19,7 @@ from __future__ import annotations
 import urllib.request
 import urllib.parse
 import xml.etree.ElementTree as ET
-from typing import Any, Dict, List, Optional
+from typing import Any
 from email.utils import parsedate_to_datetime
 import re
 import unicodedata
@@ -29,7 +29,7 @@ _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _SCRIPT_STYLE_RE = re.compile(r"<(script|style)[\s\S]*?</\1>", re.IGNORECASE)
 
 
-def _parse_date(text: Optional[str]) -> Optional[str]:
+def _parse_date(text: str | None) -> str | None:
     if not text:
         return None
     try:
@@ -40,7 +40,7 @@ def _parse_date(text: Optional[str]) -> Optional[str]:
         return text.strip()
 
 
-def fetch_rss(url: str, timeout: int = 10) -> List[Dict[str, Any]]:
+def fetch_rss(url: str, timeout: int = 10) -> list[dict[str, Any]]:
     """Fetch and parse RSS/Atom from `url`. Returns list of items with keys:
     `title`, `link`, `pubDate`, `description`.
     """
@@ -57,7 +57,7 @@ def fetch_rss(url: str, timeout: int = 10) -> List[Dict[str, Any]]:
     except Exception:
         return []
 
-    items: List[Dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
 
     # RSS: <channel><item>...</item></channel>
     for item in root.findall('.//item'):
@@ -96,7 +96,7 @@ def fetch_rss(url: str, timeout: int = 10) -> List[Dict[str, Any]]:
 _CISION_SEARCH_URL = 'https://news.cision.com/rss/search/?q={query}'
 
 
-def _try_cision_search(query: str, timeout: int = 8) -> List[Dict[str, Any]]:
+def _try_cision_search(query: str, timeout: int = 8) -> list[dict[str, Any]]:
     """All items Cision's search returns for `query` (about 24, newest first)."""
     if not query or not query.strip():
         return []
@@ -114,7 +114,7 @@ _GENERIC_NAME_TOKENS = frozenset({
 _ISSUER_SLUG_RE = re.compile(r'^https?://news\.cision\.com/(?:[a-z]{2}/)?([^/]+)/r/', re.IGNORECASE)
 
 
-def _name_tokens(text: Optional[str]) -> set:
+def _name_tokens(text: str | None) -> set:
     """Distinctive lower-case ASCII words of a company name or slug."""
     if not text:
         return set()
@@ -122,7 +122,7 @@ def _name_tokens(text: Optional[str]) -> set:
     return {tok for tok in re.split(r'[^a-z0-9]+', folded) if tok and tok not in _GENERIC_NAME_TOKENS}
 
 
-def _issuer_slug(link: Optional[str]) -> Optional[str]:
+def _issuer_slug(link: str | None) -> str | None:
     """Issuer part of a Cision release URL: ``news.cision.com/<issuer>/r/...``."""
     if not link:
         return None
@@ -130,7 +130,7 @@ def _issuer_slug(link: Optional[str]) -> Optional[str]:
     return m.group(1).lower() if m else None
 
 
-def company_search_name(name: Optional[str]) -> Optional[str]:
+def company_search_name(name: str | None) -> str | None:
     """Search term for a yfinance company name: drops "(publ)" and share-class suffixes.
 
     "AB Volvo (publ)" -> "AB Volvo"; "Volvo Car AB ser. B" -> "Volvo Car AB".
@@ -143,7 +143,7 @@ def company_search_name(name: Optional[str]) -> Optional[str]:
     return cleaned or None
 
 
-def filter_by_issuer(items: List[Dict[str, Any]], company_name: str) -> List[Dict[str, Any]]:
+def filter_by_issuer(items: list[dict[str, Any]], company_name: str) -> list[dict[str, Any]]:
     """Keep only the releases published by the company itself.
 
     Cision's search matches any release that mentions the name, so results mix
@@ -157,7 +157,7 @@ def filter_by_issuer(items: List[Dict[str, Any]], company_name: str) -> List[Dic
     if not wanted:
         return []
 
-    by_slug: Dict[str, List[Dict[str, Any]]] = {}
+    by_slug: dict[str, list[dict[str, Any]]] = {}
     for it in items:
         slug = _issuer_slug(it.get('link'))
         if slug:
@@ -176,13 +176,13 @@ def filter_by_issuer(items: List[Dict[str, Any]], company_name: str) -> List[Dic
     return by_slug.get(best_slug, []) if best_slug else []
 
 
-def _dedupe_by_link_pubdate(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _dedupe_by_link_pubdate(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Remove duplicate items within a single run by `link` and `pubDate`.
 
     Preserves original order and prefers the first occurrence.
     """
     seen = set()
-    out: List[Dict[str, Any]] = []
+    out: list[dict[str, Any]] = []
     for it in items:
         link = (it.get('link') or '').strip()
         pub = it.get('pubDate') or ''
@@ -226,7 +226,7 @@ SWEDISH_REPORT_KEYWORDS = (
 _QUARTER_RE = re.compile(r'\bq[1-4]\b')
 
 
-def _is_financial_report(title: Optional[str]) -> bool:
+def _is_financial_report(title: str | None) -> bool:
     """True when a release title looks like a financial report (English or Swedish)."""
     if not title:
         return False
@@ -236,14 +236,14 @@ def _is_financial_report(title: Optional[str]) -> bool:
     return any(kw in title_lower for kw in ENGLISH_REPORT_KEYWORDS + SWEDISH_REPORT_KEYWORDS)
 
 
-def _classify_announcement(title: Optional[str]) -> str:
+def _classify_announcement(title: str | None) -> str:
     """Classify announcement type: 'FinancialReport', 'News', or 'Other'."""
     if _is_financial_report(title):
         return 'FinancialReport'
     return 'News'
 
 
-def _attach_content(item: Dict[str, Any], timeout: int) -> None:
+def _attach_content(item: dict[str, Any], timeout: int) -> None:
     """Add the release's extracted text as ``content`` when it can be fetched."""
     link = item.get('link')
     if not link:
@@ -261,11 +261,11 @@ def _attach_content(item: Dict[str, Any], timeout: int) -> None:
 
 def fetch_company_press_releases(
     company_name: str,
-    ticker: Optional[str] = None,
+    ticker: str | None = None,
     max_items: int = 10,
     timeout: int = 8,
     fetch_content: bool = True,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """The company's own recent press releases on Cision, newest first.
 
     Searches Cision for `company_name` and keeps only releases from the issuer
@@ -277,7 +277,7 @@ def fetch_company_press_releases(
     if not company_name:
         return []
 
-    items: List[Dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
     for query in (company_name, ticker):
         if not query:
             continue
@@ -296,7 +296,7 @@ def fetch_company_press_releases(
     return items
 
 
-def _is_pdf_url(url: Optional[str]) -> bool:
+def _is_pdf_url(url: str | None) -> bool:
     """Heuristic PDF detection.
 
     Strategy (fast -> robust):
@@ -347,7 +347,7 @@ def _is_pdf_url(url: Optional[str]) -> bool:
     return False
 
 
-def fetch_article_text(url: str, timeout: int = 8, max_chars: int = 3000) -> Optional[str]:
+def fetch_article_text(url: str, timeout: int = 8, max_chars: int = 3000) -> str | None:
     """Fetch a web page and try to extract the article/main text.
 
     This is a lightweight heuristic extractor that:
@@ -410,7 +410,7 @@ def fetch_article_text(url: str, timeout: int = 8, max_chars: int = 3000) -> Opt
     return text
 
 
-def fetch_pdf_text(url: str, timeout: int = 20, max_chars: int = 5000) -> Optional[str]:
+def fetch_pdf_text(url: str, timeout: int = 20, max_chars: int = 5000) -> str | None:
     """Download a PDF and extract its text using pdfminer.six if available.
 
     Returns None if extraction fails or pdfminer is not installed.

@@ -16,7 +16,7 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import Sequence
+from collections.abc import Sequence
 
 from weekly_close.paths import OUTPUT_DIR
 
@@ -40,6 +40,8 @@ h3 { margin:18px 0 6px; font-size:18px; }
 .lead { background:var(--card); border:1px solid var(--rule); border-left:4px solid var(--ink);
         border-radius:6px; padding:18px 24px; margin-bottom:20px; font-size:16px; }
 .lead ul { margin:0; display:flex; flex-direction:column; gap:4px; }
+.signals { margin-bottom:20px; }
+.signals ul { margin:0; }
 nav.jump { display:flex; flex-wrap:wrap; gap:6px 14px; margin:28px 0 0; font-size:13px; color:var(--muted); }
 nav.jump a { font-weight:600; }
 .overview { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:20px; }
@@ -102,6 +104,37 @@ nav.edition a { font-weight:600; }
 .pricechart .cursor circle { fill:var(--ink); }
 .pricechart figcaption { font-size:13px; color:var(--muted); min-height:1.5em; font-variant-numeric:tabular-nums; }
 .page.archive { max-width:880px; }
+/* Stock cards (web edition): headline first, details folded. */
+.stocks { grid-template-columns:repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items:start; }
+article.card { padding:0; overflow:hidden; }
+.card-head { padding:16px 20px 10px; border-bottom:1px solid var(--hair); }
+.card-head h2 { font-size:22px; margin:0; }
+.card-head .ticker { color:var(--muted); font:600 13px/1 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing:.02em; }
+.card-price { margin:4px 0 8px; font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.card-price strong { color:var(--ink); font-size:16px; }
+.card-trend { background:var(--paper); border-radius:4px; padding:6px 8px; }
+.card-trend .spark { width:100%; height:48px; }
+.card-trend .spark polyline { vector-effect:non-scaling-stroke; stroke-width:1.75; }
+.card-trend .spark circle { display:none; }
+.card-block { border:0; border-radius:0; padding:12px 20px; border-bottom:1px solid var(--hair); overflow:visible; }
+.card-block h3 { margin:0 0 4px; font:600 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
+.card-block p { margin:0; }
+.hint { color:var(--muted); font-size:12px; font-weight:400; }
+.scorecard dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 18px; margin:6px 0; align-items:center; }
+.scorecard dt { font-size:14px; }
+.scorecard dd { margin:0; display:flex; align-items:center; gap:8px; }
+.dots { display:inline-flex; gap:8px; }
+.dots i { width:10px; height:10px; border-radius:50%; border:1.25px solid var(--rule); display:inline-block; }
+.dots i.on { background:var(--up); border-color:var(--up); }
+.move { font-size:12px; font-weight:600; }
+.move.up { color:var(--up); }
+.move.down { color:var(--down); }
+.signals-list { margin:0; padding-left:18px; font-size:14px; }
+.card-more { padding:10px 20px 16px; }
+.card-more > summary { cursor:pointer; color:var(--up); font-weight:600; font-size:14px; }
+.card-more[open] > summary { margin-bottom:6px; }
+.card > p, .card > ul { padding:0 20px; }
+@media print { .card-more > summary { display:none; } .card-more > * { display:block; } }
 @media print { nav.edition, .pricechart .ranges { display:none; } }
 """
 
@@ -125,7 +158,28 @@ def color_changes(fragment: str) -> str:
     return "".join(parts)
 
 
-def write_html_report(report_path: Path) -> Path:
+# Beginner mode only: "i" buttons that open a definition (the popover
+# attribute, no script), the plain-language lines, and the switch that hides them.
+BEGINNER_STYLE = """
+.switch { display:flex; align-items:flex-start; gap:8px; margin:0 0 20px; font-size:14px; cursor:pointer; }
+.switch input { flex:none; width:18px; height:18px; margin:1px 0 0; accent-color:var(--up); }
+body:has(#plain-notes:not(:checked)) .plain { display:none; }
+.plain { background:var(--paper); border-radius:6px; padding:4px 14px 8px; margin:10px 0; }
+.plain h3 { margin-top:10px; }
+.tip { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;
+       font:600 11px/1 Georgia, serif; width:18px; height:18px; padding:0; margin-left:4px; border-radius:50%;
+       border:1px solid var(--muted); background:var(--card); color:var(--muted); cursor:pointer; vertical-align:1px; }
+.tip:hover, .tip:focus-visible { border-color:var(--up); color:var(--up); }
+[popover].term { max-width:min(340px, 90vw); padding:14px 16px; border:1px solid var(--rule); border-radius:8px;
+                 background:var(--card); color:var(--ink); box-shadow:0 6px 24px rgba(0,0,0,.18); font-size:14px; }
+[popover].term::backdrop { background:transparent; }
+dl.words dt { font-weight:600; margin-top:8px; }
+dl.words dd { margin:2px 0 0; }
+@media print { .switch, .tip { display:none; } }
+"""
+
+
+def write_html_report(report_path: Path, audience: str = "standard") -> Path:
     """Write ``<report>.html`` from the report's ``.json`` data; returns its path.
 
     ``report_path`` may be the ``.json`` or the ``.md`` file of a report.
@@ -138,7 +192,7 @@ def write_html_report(report_path: Path) -> Path:
     if not data_path.is_file():
         raise FileNotFoundError(f"No report data next to {report_path} (expected {data_path.name})")
     html_path = data_path.with_suffix(".html")
-    html_path.write_text(render_html(WeeklyReport.load(data_path)), encoding="utf-8")
+    html_path.write_text(render_html(WeeklyReport.load(data_path), audience), encoding="utf-8")
     return html_path
 
 
@@ -153,13 +207,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Write the HTML page for a report (default: the newest report in output/).",
     )
     parser.add_argument("report", nargs="?", type=Path, help="the report's .json or .md file")
+    parser.add_argument(
+        "--beginner",
+        action="store_true",
+        help="beginner mode: plain-language notes and definitions for every term",
+    )
     args = parser.parse_args(argv)
     report_path = args.report or latest_report_data()
     if report_path is None:
         print("No report found. Generate one first.", file=sys.stderr)
         return 1
     try:
-        print(write_html_report(Path(report_path)))
+        print(write_html_report(Path(report_path), "beginner" if args.beginner else "standard"))
     except FileNotFoundError as exc:
         print(exc, file=sys.stderr)
         return 1

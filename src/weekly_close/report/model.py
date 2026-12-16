@@ -59,6 +59,23 @@ class WorldMarkets:
 
 
 @dataclass
+class RateRow:
+    name: str  # "Riksbank policy rate"
+    value: float  # a fraction: 0.0175 = 1.75%
+    week_change: float | None  # a fraction; shown in basis points
+    as_of: str  # ISO date of the latest observation
+
+
+@dataclass
+class RatesPanel:
+    """Swedish rates from the Riksbank (``rates.py``)."""
+
+    rows: list[RateRow] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)  # series without data
+    failed: bool = False  # no series could be fetched
+
+
+@dataclass
 class Event:
     day: str  # ISO date
     ticker: str
@@ -98,6 +115,12 @@ class Metrics:
     roic: float | None = None  # return on invested capital, last year
     operating_margin: float | None = None  # last year
     operating_margin_change: float | None = None  # on the year before, as a fraction (0.012 = 1.2 pp)
+    f_score: int | None = None  # Piotroski F-score: checks passed
+    f_score_checks: int | None = None  # checks that could be made (9 when every line was there)
+    net_debt_to_ebitda: float | None = None  # negative: more cash than debt
+    interest_cover: float | None = None  # EBIT / interest expense
+    fcf_yield: float | None = None  # free cash flow / market cap
+    dividend_cover: float | None = None  # free cash flow / dividends paid
 
 
 @dataclass
@@ -187,8 +210,79 @@ class Outlook:
 
 
 @dataclass
+class Score:
+    """One scorecard row: where the stock ranks in the watchlist, 1 to 5 (``report/scorecard.py``)."""
+
+    name: str  # "Value", "Quality", "Momentum", "Sentiment", "Risk"
+    value: int | None = None  # None: too few stocks with data to rank
+    previous: int | None = None  # the score in the newest earlier stored week, if any
+
+
+@dataclass
+class ThesisCheck:
+    text: str  # "operating margin 9.1% (rule: > 6.0%)"
+    holds: bool | None  # None: the number is missing
+
+
+@dataclass
+class Thesis:
+    """The user's own thesis for a stock and this week's check of its rule (``thesis.py``)."""
+
+    text: str | None = None  # "margin recovery"
+    watch: str | None = None  # the rule as written: "operating_margin > 6%"
+    checks: list[ThesisCheck] = field(default_factory=list)
+    holds: bool | None = None  # None: no rule, or a number is missing
+    note: str | None = None  # set when the rule could not be read
+
+
+@dataclass
+class EarningsSurprise:
+    quarter: str  # ISO date of the quarter's report
+    actual: float  # EPS
+    estimate: float  # analysts' average EPS estimate
+    surprise: float | None  # (actual - estimate) / |estimate|, a fraction
+
+
+@dataclass
+class EstimateRevisions:
+    period: str  # "this year" or "next quarter"
+    up_30d: int = 0  # analysts who raised their EPS estimate in the last 30 days
+    down_30d: int = 0  # ... and who cut it
+    change_90d: float | None = None  # change in the average estimate over 90 days, a fraction
+
+
+@dataclass
+class Estimates:
+    """Earnings surprise and estimate revisions from Yahoo (``estimates.py``)."""
+
+    surprise: EarningsSurprise | None = None
+    revisions: EstimateRevisions | None = None
+
+
+@dataclass
+class LensFigure:
+    key: str  # "nav_per_share", "loan_to_value", ...
+    label: str
+    unit: str  # "currency", "percent" (value is a fraction) or "times"
+    value: float
+    quote: str  # the report's own sentence the value came from
+
+
+@dataclass
+class SectorLens:
+    """Sector headline numbers read from the latest financial report (``sectors.py``)."""
+
+    kind: str  # "investment", "property" or "bank"
+    source_title: str
+    source_day: str  # ISO date of the report's release
+    figures: list[LensFigure] = field(default_factory=list)
+    price_to_nav: float | None = None  # negative: discount to NAV
+
+
+@dataclass
 class StockSnapshot:
     ticker: str
+    name: str | None = None  # company name from Yahoo, e.g. "Sweco AB (publ)"
     # Set when the section could not be built: "no_prices", or the error's type name.
     error: str | None = None
     currency: str | None = None
@@ -208,8 +302,16 @@ class StockSnapshot:
     short_interest: ShortInterest | None = None
     analysts: AnalystRatings | None = None
     earnings: list[str] = field(default_factory=list)
+    estimates: Estimates | None = None  # None: Yahoo has no surprise or revision data
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable
+    # Sentences on the numbers that moved since an earlier stored week (``history.py``).
+    changes: list[str] = field(default_factory=list)
+    changes_since: str | None = None  # "week 48": the week compared with; None: no earlier week
+    scorecard: list[Score] = field(default_factory=list)  # empty: no prices, or reports before the scorecard
+    signals: list[str] = field(default_factory=list)  # this week's events, plain sentences
+    thesis: Thesis | None = None  # None: no thesis in the watchlist
+    sector_lens: SectorLens | None = None  # investment companies, property companies and banks only
 
     @property
     def has_prices(self) -> bool:
@@ -224,6 +326,7 @@ class WeeklyReport:
     prices_as_of: str  # ISO date of the last trading day
     week_summary: list[str] = field(default_factory=list)
     world: WorldMarkets = field(default_factory=WorldMarkets)
+    rates: RatesPanel | None = None  # None: reports from before the rates panel
     indexes: list[IndexSnapshot] = field(default_factory=list)
     indexes_failed: bool = False
     coming_up: list[Event] = field(default_factory=list)

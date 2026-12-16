@@ -5,7 +5,7 @@ stock has one ``yf.Ticker`` and its ``.info`` is fetched only once.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 from weekly_close import yahoo
 
@@ -24,7 +24,7 @@ def _clean_value(value: Any) -> Any:
     return value
 
 
-def _coerce_records(data: Any, max_items: int = 5) -> List[Dict[str, Any]]:
+def _coerce_records(data: Any, max_items: int = 5) -> list[dict[str, Any]]:
     if data is None:
         return []
 
@@ -63,7 +63,7 @@ def _is_service_down(error: Exception) -> bool:
     return "down" in str(error).lower()
 
 
-def fetch_ticker_news(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, str]]:
+def fetch_ticker_news(ticker_symbol: str, max_items: int = 5) -> list[dict[str, str]]:
     global _news_service_down
     if _news_service_down:
         return []
@@ -97,7 +97,7 @@ def fetch_ticker_news(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, 
     return news_items
 
 
-def fetch_basic_ownership_info(ticker_symbol: str) -> Dict[str, str]:
+def fetch_basic_ownership_info(ticker_symbol: str) -> dict[str, str]:
     info = yahoo.info(ticker_symbol)
 
     # yfinance info may contain majorHolders or majorHoldersBreakdown in different shapes.
@@ -144,7 +144,7 @@ def fetch_basic_ownership_info(ticker_symbol: str) -> Dict[str, str]:
     }
 
 
-def fetch_company_snapshot(ticker_symbol: str) -> Dict[str, Any]:
+def fetch_company_snapshot(ticker_symbol: str) -> dict[str, Any]:
     info = yahoo.info(ticker_symbol)
 
     return {
@@ -159,7 +159,7 @@ def fetch_company_snapshot(ticker_symbol: str) -> Dict[str, Any]:
     }
 
 
-def fetch_insider_transactions(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, Any]]:
+def fetch_insider_transactions(ticker_symbol: str, max_items: int = 5) -> list[dict[str, Any]]:
     ticker = yahoo.ticker(ticker_symbol)
     try:
         data = getattr(ticker, "insider_transactions", None)
@@ -170,7 +170,7 @@ def fetch_insider_transactions(ticker_symbol: str, max_items: int = 5) -> List[D
     return _coerce_records(data, max_items=max_items)
 
 
-def fetch_analyst_recommendations(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, Any]]:
+def fetch_analyst_recommendations(ticker_symbol: str, max_items: int = 5) -> list[dict[str, Any]]:
     ticker = yahoo.ticker(ticker_symbol)
     try:
         data = getattr(ticker, "recommendations", None)
@@ -191,7 +191,7 @@ def _format_calendar_value(value: Any) -> Any:
     return _clean_value(value)
 
 
-def fetch_earnings_calendar(ticker_symbol: str, max_items: int = 5) -> List[Dict[str, Any]]:
+def fetch_earnings_calendar(ticker_symbol: str, max_items: int = 5) -> list[dict[str, Any]]:
     ticker = yahoo.ticker(ticker_symbol)
     try:
         data = getattr(ticker, "calendar", None)

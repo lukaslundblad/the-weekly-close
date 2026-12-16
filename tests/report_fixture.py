@@ -67,10 +67,14 @@ FUNDAMENTALS = {
     "SWEC-B.ST": {
         "ev_to_ebit": 19.84, "gross_profit_to_assets": 0.4123, "roic": 0.1187,
         "operating_margin": 0.0912, "operating_margin_change": 0.0085,
+        "f_score": 7, "f_score_checks": 9, "net_debt_to_ebitda": 1.42, "interest_cover": 11.8,
+        "fcf_yield": 0.0461, "dividend_cover": 1.9,
     },
     "VOLV-B.ST": {
         "ev_to_ebit": 9.6, "gross_profit_to_assets": 0.2201, "roic": None,
         "operating_margin": 0.121, "operating_margin_change": -0.0143,
+        "f_score": 5, "f_score_checks": 8, "net_debt_to_ebitda": -0.3, "interest_cover": None,
+        "fcf_yield": None, "dividend_cover": None,
     },
 }
 
@@ -120,6 +124,49 @@ CALENDAR = {
                    "Earnings High": 2.0, "Ex-Dividend Date": "2026-04-23"}],
     "VOLV-B.ST": [{"Earnings Date": "2027-01-28"}],
 }
+
+def _watchlist():
+    from weekly_close.watchlist import Entry
+
+    return [
+        Entry("SWEC-B.ST", "Sweco AB", "steady margin gains", "operating_margin > 8% and ev_ebit < 18"),
+        Entry("VOLV-B.ST", "Volvo", "cheap cyclical", "pe < 12"),
+        Entry("NOPRICE.ST", None, None, "pe < 10"),
+    ]
+
+
+WATCHLIST = _watchlist()
+
+
+def _estimates():
+    from weekly_close.report.model import EarningsSurprise, Estimates, EstimateRevisions
+
+    return {
+        "SWEC-B.ST": Estimates(
+            surprise=EarningsSurprise(quarter="2026-10-23", actual=1.92, estimate=1.76, surprise=0.0909),
+            revisions=EstimateRevisions(period="this year", up_30d=3, down_30d=1, change_90d=0.042),
+        ),
+        "VOLV-B.ST": Estimates(revisions=EstimateRevisions(period="this year", up_30d=0, down_30d=4)),
+    }
+
+
+ESTIMATES = _estimates()
+
+
+RIKSBANK = {
+    "SECBREPOEFF": [("2026-11-20", 1.75), ("2026-11-27", 1.75), ("2026-12-04", 1.75)],
+    "SEDP3MSTIBORDELAYC": [("2026-11-26", 1.92), ("2026-11-27", 1.93), ("2026-12-04", 1.88)],
+    "SEGVB2YC": [("2026-11-27", 1.71), ("2026-12-03", 1.66), ("2026-12-04", 1.64)],
+}
+
+
+def _riksbank(url):
+    """The SWEA API's answer for one series (``.../Observations/<series>/<from>/<to>``); 10-year missing."""
+    series = url.split("/Observations/")[1].split("/")[0]
+    if series not in RIKSBANK:
+        raise OSError("HTTP Error 404")
+    return [{"date": day, "value": value} for day, value in RIKSBANK[series]]
+
 
 def _registers():
     """Finansinspektionen data: two Sweco insiders bought (a cluster), and last week's short interest."""
@@ -205,6 +252,9 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: ANALYSTS.get(t, [])))
         enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
         enter(_section_patch("prefetch_prices"))
+        enter(_section_patch("load_watchlist", side_effect=lambda: list(WATCHLIST)))
+        enter(_section_patch("fetch_estimates", side_effect=lambda t: ESTIMATES.get(t)))
+        enter(patch("weekly_close.rates._get_json", side_effect=_riksbank))
         enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))
         enter(_section_patch(
             "plot_recent_history",
@@ -224,6 +274,25 @@ def seed_seen_news(tmp_dir) -> None:
     (Path(tmp_dir) / "seen_news.json").write_text(json.dumps(state), encoding="utf-8")
 
 
+def seed_history(tmp_dir) -> None:
+    """Week 48's numbers, so Sweco's report says what changed since then."""
+    import json
+    from pathlib import Path
+
+    week = {
+        "version": 1, "week": 48, "week_year": 2026, "prices_as_of": "2026-11-27",
+        "stocks": {
+            "SWEC-B.ST": {"last_close": 150.0, "one_week": 0.01, "short_interest": 0.0087, "insider_buyers": 0,
+                          "metrics": {"pe_ratio": 21.0, "operating_margin": 0.085, "momentum_12_1": -0.02}},
+            "VOLV-B.ST": {"last_close": 280.0, "one_week": -0.01, "short_interest": None, "insider_buyers": 0,
+                          "metrics": {"pe_ratio": 11.5, "ev_to_ebit": 9.8}},
+        },
+    }
+    directory = Path(tmp_dir) / "history"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "2026-48.json").write_text(json.dumps(week), encoding="utf-8")
+
+
 if __name__ == "__main__":
     # Regenerate tests/data/golden_report.md after an intended report change.
     import shutil
@@ -236,6 +305,7 @@ if __name__ == "__main__":
     target = Path(__file__).parent / "data" / "golden_report.md"
     with tempfile.TemporaryDirectory() as tmp:
         seed_seen_news(tmp)
+        seed_history(tmp)
         with offline_report(tmp):
             shutil.copy(generate_weekly_report(MagicMock(), list(TICKERS), include_outlook=True), target)
     print(target)

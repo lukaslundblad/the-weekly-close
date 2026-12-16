@@ -1,0 +1,53 @@
+{# The web edition's stock card: the headline, what changed, the scorecard and
+   the week's signals first; everything else folded below. Layout from the
+   stock-card mock-up in the backlog research. #}
+{% set in_card = true %}
+<article id="stock-{{ s.ticker | anchor }}" class="card">
+<header class="card-head">
+<h2>{% if s.name %}{{ s.name }} <span class="ticker">· {{ s.ticker }}</span>{% else %}{{ s.ticker }}{% endif %}</h2>
+{% if s.has_prices %}
+<p class="card-price"><strong>{{ s.last_close | currency(s.currency) }}</strong> · {{ change(s.performance.one_week) }} this week · {{ change(s.performance.six_months) }} in 6 months</p>
+{% set closes = trend_closes.get(s.ticker, []) %}
+{% if closes | length > 1 %}
+<div class="card-trend">{{ closes | sparkline(s.ticker ~ ", daily closes over 6 months", 320, 48) }}</div>
+{% endif %}
+{% endif %}
+</header>
+{% if s.has_prices %}
+{% set headline = s | headline %}
+<section class="card-block" aria-label="What changed">
+<h3>What changed</h3>
+<p>{{ headline }}</p>
+</section>
+{% if s.scorecard %}
+<section class="card-block scorecard" aria-label="Scorecard">
+<h3>Scorecard <span class="hint">rank in your watchlist</span></h3>
+<dl>
+{% for score in s.scorecard %}
+<dt>{{ score.name }}</dt>
+<dd>{{ score | score_dots }}</dd>
+{% endfor %}
+</dl>
+<p class="hint">1 is lowest, 5 highest; Risk 5 is the bumpiest ride.</p>
+</section>
+{% endif %}
+<section class="card-block" aria-label="Signals this week">
+<h3>Signals this week</h3>
+{% if s.signals %}
+<ul class="signals-list">
+{% for line in s.signals %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="hint">Nothing stood out this week.</p>
+{% endif %}
+</section>
+<details class="card-more">
+<summary>Show metrics, news{% if s.outlook_requested %} and AI outlook{% endif %}</summary>
+{% include "stock.html.j2" %}
+</details>
+{% else %}
+{% include "stock.html.j2" %}
+{% endif %}
+</article>

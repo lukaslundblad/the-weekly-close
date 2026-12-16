@@ -12,13 +12,13 @@ Public functions:
 
 import urllib.request
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any
 from datetime import datetime
 
 _USER_AGENT = "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-close)"
 
 
-def _parse_iso_date(text: Optional[str]) -> Optional[str]:
+def _parse_iso_date(text: str | None) -> str | None:
     """Parse an ISO 8601 date string or a common Swedish date format to ISO.
 
     Tries strict ISO parsing first, then a simple YYYY-MM-DD fallback. Returns
@@ -43,7 +43,7 @@ def _parse_iso_date(text: Optional[str]) -> Optional[str]:
     return text
 
 
-def search_isins_by_name(company_name: str, timeout: int = 8) -> List[Dict[str, str]]:
+def search_isins_by_name(company_name: str, timeout: int = 8) -> list[dict[str, str]]:
     """Search for ISIN codes by company name on Nasdaq Stockholm.
     
     Returns list of dicts with keys: 'isin', 'name', 'symbol'
@@ -51,7 +51,7 @@ def search_isins_by_name(company_name: str, timeout: int = 8) -> List[Dict[str, 
     if not company_name:
         return []
     
-    results: List[Dict[str, str]] = []
+    results: list[dict[str, str]] = []
     
     # Try common Swedish ticker candidates
     candidates = [
@@ -85,10 +85,10 @@ def search_isins_by_name(company_name: str, timeout: int = 8) -> List[Dict[str, 
 
 def fetch_company_announcements(
     company_name: str,
-    isin: Optional[str] = None,
+    isin: str | None = None,
     max_items: int = 10,
     timeout: int = 8
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Fetch recent announcements for a company from Nasdaq's public endpoints.
 
     The function attempts to retrieve press releases, earnings, insider
@@ -98,7 +98,7 @@ def fetch_company_announcements(
     if not company_name and not isin:
         return []
     
-    results: List[Dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
     
     # Strategy 1: Try Nasdaq API for company news
     items = _fetch_nasdaq_news(company_name, max_items=max_items, timeout=timeout)
@@ -109,7 +109,7 @@ def fetch_company_announcements(
     return results
 
 
-def _fetch_by_isin(isin: str, max_items: int = 10, timeout: int = 8) -> List[Dict[str, Any]]:
+def _fetch_by_isin(isin: str, max_items: int = 10, timeout: int = 8) -> list[dict[str, Any]]:
     """Fetch announcements using an ISIN code (placeholder).
 
     This is a stub kept for future improvement. Currently Nasdaq endpoints for
@@ -118,9 +118,9 @@ def _fetch_by_isin(isin: str, max_items: int = 10, timeout: int = 8) -> List[Dic
     return []  # Placeholder
 
 
-def _fetch_nasdaq_news(company_name: str, max_items: int = 10, timeout: int = 8) -> List[Dict[str, Any]]:
+def _fetch_nasdaq_news(company_name: str, max_items: int = 10, timeout: int = 8) -> list[dict[str, Any]]:
     """Fetch news/announcements for a company from Nasdaq."""
-    results: List[Dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
     
     candidates = [company_name, company_name.upper(), f"{company_name.upper()}.ST"]
     
@@ -164,7 +164,7 @@ def _fetch_nasdaq_news(company_name: str, max_items: int = 10, timeout: int = 8)
     return results
 
 
-def _parse_announcements_html(content: str, max_items: int = 10) -> List[Dict[str, Any]]:
+def _parse_announcements_html(content: str, max_items: int = 10) -> list[dict[str, Any]]:
     """Parse announcements from HTML (placeholder)."""
     return []
 
@@ -192,10 +192,10 @@ def _classify_announcement(title: str) -> str:
     return 'News'
 
 
-def _dedupe_announcements(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _dedupe_announcements(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Remove duplicates by link/pubDate."""
     seen = set()
-    out: List[Dict[str, Any]] = []
+    out: list[dict[str, Any]] = []
     for it in items:
         link = (it.get('link') or '').strip()
         pub = it.get('pubDate') or ''

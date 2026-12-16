@@ -36,6 +36,27 @@ class WatchlistFileTests(unittest.TestCase):
         self.assertTrue(text.startswith("# The Weekly Close watchlist"))
         self.assertEqual(parse_watchlist(text), [Entry("BRAV.ST", None), Entry("SWEC-B.ST", "Sweco AB")])
 
+    def test_thesis_after_a_bar_round_trips(self) -> None:
+        text = (
+            "BRAV.ST  Bravida Holding AB | thesis: margin recovery; watch: operating_margin > 6%\n"
+            "SWEC-B.ST | watch: pe < 20\n"
+            "INVE-B.ST Investor | no keys here\n"
+        )
+        entries = parse_watchlist(text)
+        self.assertEqual(entries, [
+            Entry("BRAV.ST", "Bravida Holding AB", "margin recovery", "operating_margin > 6%"),
+            Entry("SWEC-B.ST", None, None, "pe < 20"),
+            Entry("INVE-B.ST", "Investor"),
+        ])
+        self.assertEqual(parse_watchlist(format_watchlist(entries)), sorted(entries, key=lambda e: e.ticker))
+        self.assertIn("SWEC-B.ST | watch: pe < 20\n", format_watchlist(entries))
+
+    def test_renaming_keeps_the_thesis(self) -> None:
+        self.path.write_text("BRAV.ST Bravida | thesis: margin recovery; watch: margin > 6%\n", encoding="utf-8")
+        add_to_watchlist("BRAV.ST", "Bravida Holding AB", path=self.path)
+        self.assertEqual(load_watchlist(self.path),
+                         [Entry("BRAV.ST", "Bravida Holding AB", "margin recovery", "margin > 6%")])
+
     def test_add_rename_and_remove(self) -> None:
         add_to_watchlist("swec-b.st", path=self.path)
         add_to_watchlist("SWEC-B.ST", "Sweco AB", path=self.path)  # same stock: renamed, not duplicated

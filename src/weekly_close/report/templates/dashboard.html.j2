@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>The Weekly Close: dashboard</title>
+<style>{{ style | safe }}</style>
+<style>{{ web_style | safe }}
+.dash-controls { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 16px; }
+.dash-controls button { font:inherit; font-size:13px; padding:4px 10px; border:1px solid var(--rule); border-radius:4px;
+                        background:var(--card); color:var(--muted); cursor:pointer; }
+.dash-controls button[aria-pressed=true] { background:var(--ink); color:var(--card); border-color:var(--ink); }
+.dash-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:14px; }
+.dash-card { padding:12px 14px; }
+.dash-card h3 { margin:0; font:600 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
+.dash-card .latest { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+.dash-card .since { font-size:12px; color:var(--muted); }
+.dash-card svg { display:block; width:100%; height:60px; margin-top:6px; }
+.dash-card polyline { fill:none; stroke:var(--up); stroke-width:1.75; vector-effect:non-scaling-stroke; }
+.dash-card circle { fill:var(--up); }
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="edition" aria-label="Editions"><a href="../">All editions</a></nav>
+<header><h1>Dashboard</h1><p><em>Every stock over the {{ data.weeks | length }} stored week{{ "" if data.weeks | length == 1 else "s" }}{% if data.weeks %}, {{ data.weeks[0] }} to {{ data.weeks[-1] }}{% endif %}. Pick a measure.</em></p></header>
+{% if data.stocks %}
+<div class="dash-controls" role="group" aria-label="Measure">
+{% for m in data.measures %}
+<button type="button" data-key="{{ m.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ m.label }}</button>
+{% endfor %}
+</div>
+<div class="dash-grid" id="dash-grid"></div>
+<noscript><p>The dashboard needs JavaScript. Every week's numbers are also on the week pages.</p></noscript>
+{% else %}
+<p>No weeks stored yet.</p>
+{% endif %}
+<footer>Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
+</div>
+<script type="application/json" id="dash-data">{{ data | tojson }}</script>
+<script>
+(function () {
+  "use strict";
+  var data = JSON.parse(document.getElementById("dash-data").textContent);
+  var grid = document.getElementById("dash-grid");
+  if (!grid) return;
+  var NS = "http://www.w3.org/2000/svg", W = 240, H = 60, P = 4;
+  function show(value, kind, currency) {
+    if (value === null || value === undefined) return "N/A";
+    if (kind === "percent") return (value * 100).toFixed(1) + "%";
+    var text = value.toLocaleString("en-GB", kind === "price" ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 1 });
+    return kind === "price" && currency ? text + " " + currency : text;
+  }
+  function render(key) {
+    var measure = data.measures.filter(function (m) { return m.key === key; })[0];
+    grid.textContent = "";
+    Object.keys(data.stocks).forEach(function (ticker) {
+      var stock = data.stocks[ticker], values = stock.values[key];
+      var known = [];
+      values.forEach(function (v, i) { if (v !== null) known.push([i, v]); });
+      var card = document.createElement("section");
+      card.className = "dash-card";
+      var title = document.createElement("h3");
+      title.textContent = ticker;
+      card.appendChild(title);
+      var latest = document.createElement("div");
+      latest.className = "latest";
+      latest.textContent = known.length ? show(known[known.length - 1][1], measure.kind, stock.currency) : "N/A";
+      card.appendChild(latest);
+      var since = document.createElement("div");
+      since.className = "since";
+      since.textContent = known.length > 1 ? "from " + show(known[0][1], measure.kind, stock.currency) +
+        " in " + data.weeks[known[0][0]] : "one week of data";
+      card.appendChild(since);
+      if (known.length > 1) {
+        var low = Math.min.apply(null, known.map(function (p) { return p[1]; }));
+        var high = Math.max.apply(null, known.map(function (p) { return p[1]; }));
+        var spread = high - low || 1, n = Math.max(values.length - 1, 1);
+        var svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+        svg.setAttribute("preserveAspectRatio", "none");
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", ticker + ", " + measure.label + " by week");
+        var line = document.createElementNS(NS, "polyline");
+        line.setAttribute("points", known.map(function (p) {
+          return (P + p[0] * (W - 2 * P) / n).toFixed(1) + "," + (H - P - (p[1] - low) * (H - 2 * P) / spread).toFixed(1);
+        }).join(" "));
+        svg.appendChild(line);
+        card.appendChild(svg);
+      }
+      grid.appendChild(card);
+    });
+  }
+  var buttons = document.querySelectorAll(".dash-controls button");
+  buttons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+      button.setAttribute("aria-pressed", "true");
+      render(button.getAttribute("data-key"));
+    });
+  });
+  if (data.measures.length) render(data.measures[0].key);
+})();
+</script>
+</body>
+</html>

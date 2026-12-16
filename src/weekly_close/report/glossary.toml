@@ -1,0 +1,373 @@
+# The metrics glossary, as data.
+#
+# One entry per term the report shows. It feeds three things:
+#   - docs/metrics-glossary.md, generated from this file
+#     (uv run python -m weekly_close.report.glossary), so edit here, not there;
+#   - beginner mode's "Words in this report" list and the "i" buttons on the
+#     web page, which use `plain`;
+#   - the test that fails when a template explains a term with no entry.
+#
+# Fields per term:
+#   key           stable id, used by templates and explain.py
+#   name          the term as the report prints it
+#   meaning       the full definition (docs)
+#   keep_in_mind  what the number doesn't tell you (docs), optional
+#   plain         for someone who has never invested: one idea, two or three
+#                 short sentences, no advice, optional
+#
+# English only. Descriptions of the numbers, never signals to buy or sell.
+
+title = "Metrics glossary"
+intro = "What each number in the report means, in plain words, and what it does not tell you. The data comes from Yahoo Finance via yfinance; when a value is missing there, the report shows `N/A`."
+note = "These are descriptions of the numbers, not signals to buy or sell."
+
+[[section]]
+name = "Market overview"
+
+[[section.term]]
+key = "omxs30"
+name = "OMXS30"
+meaning = "Index of the 30 most traded shares on Nasdaq Stockholm. A quick read on the Swedish market as a whole."
+plain = "An index is a basket of shares tracked as one number. OMXS30 holds the 30 most traded Swedish shares, so it shows how the Swedish market did."
+
+[[section.term]]
+key = "sp500"
+name = "S&P 500"
+meaning = "Index of 500 large US companies. Used as the \"rest of the world\" reference."
+plain = "A basket of 500 large US companies. It shows how the biggest stock market in the world did."
+
+[[section.term]]
+key = "change"
+name = "Today / 1 week / 6 months"
+meaning = "Price change from the close at the start of the period to the latest close, as a percentage. Uses Yahoo's adjusted prices, so splits and dividend payouts do not show up as drops."
+plain = "How much the price moved over that period. +2% means a share worth 100 kr is now worth 102 kr."
+
+[[section]]
+name = "Swedish rates"
+
+[[section.term]]
+key = "riksbank_policy_rate"
+name = "Riksbank policy rate"
+meaning = "The rate the central bank sets; it steers what banks charge each other and, through them, loan and mortgage rates."
+keep_in_mind = "Changes only at the Riksbank's meetings, so \"0 bp\" most weeks is normal."
+
+[[section.term]]
+key = "stibor_3_months"
+name = "STIBOR 3 months"
+meaning = "The rate at which Swedish banks lend to each other for three months; many company loans and floating mortgages follow it."
+keep_in_mind = "Moves ahead of the policy rate when markets expect a change."
+
+[[section.term]]
+key = "government_bond_2_and_10_years"
+name = "Government bond, 2 and 10 years"
+meaning = "What the Swedish state pays to borrow for two and ten years. Higher yields make future profits worth less today, which weighs most on property and growth stocks."
+keep_in_mind = "1 bp (basis point) is 0.01 percentage points."
+
+[[section]]
+name = "Performance and price"
+
+[[section.term]]
+key = "last_close"
+name = "Last close"
+meaning = "The price when the exchange last closed, in the stock's own currency."
+keep_in_mind = "On a weekend or holiday this is the last trading day's price."
+plain = "The price of one share when the stock exchange last closed for the day."
+
+[[section.term]]
+key = "range_52w"
+name = "52-week range"
+meaning = "Lowest and highest price over the past year."
+keep_in_mind = "Shows where today's price sits in the year, not where it is going."
+plain = "The lowest and highest price of the past year. It shows whether today's price is near the year's top or bottom."
+
+[[section.term]]
+key = "average_volume"
+name = "Average volume"
+meaning = "Shares traded per day, on average."
+keep_in_mind = "Low volume means bigger price jumps on small trades."
+plain = "How many shares change hands on a normal day. When few shares trade, a single large order can move the price a lot."
+
+[[section]]
+name = "Valuation"
+
+[[section.term]]
+key = "pe_ratio"
+name = "P/E ratio"
+meaning = "Price divided by the last 12 months' earnings per share: what you pay for one unit of yearly profit."
+keep_in_mind = "Not meaningful when earnings are negative or unusually low for one year. Compare within the same industry."
+plain = "How many kronor you pay for each krona of yearly profit. A higher number means buyers expect profits to grow, or that the share is expensive."
+
+[[section.term]]
+key = "forward_pe"
+name = "Forward P/E"
+meaning = "The same, but using analysts' estimate of next year's earnings."
+keep_in_mind = "Only as good as the estimate."
+plain = "Like P/E, but using what analysts guess the company will earn next year instead of what it earned last year."
+
+[[section.term]]
+key = "peg_ratio"
+name = "PEG ratio"
+meaning = "P/E divided by the expected yearly earnings growth (in percent). Around 1 means the P/E roughly matches the growth."
+keep_in_mind = "Depends on a growth forecast; often missing for Swedish stocks."
+plain = "P/E adjusted for how fast profits are expected to grow. Around 1 means the price is in line with the expected growth."
+
+[[section.term]]
+key = "eps"
+name = "EPS"
+meaning = "Earnings per share over the last 12 months."
+keep_in_mind = "One-off items can make it jump."
+plain = "The company's profit over the last year, divided by the number of shares. It is the slice of profit that belongs to one share."
+
+[[section.term]]
+key = "dividend_yield"
+name = "Dividend yield"
+meaning = "Yearly dividend divided by the share price."
+keep_in_mind = "Based on past dividends; a falling price raises the yield."
+plain = "A dividend is cash the company pays its owners. The yield says how much, per year, compared with the share price: 3% means 3 kr for every 100 kr of shares."
+
+[[section.term]]
+key = "ev_to_ebit"
+name = "EV/EBIT"
+meaning = "Enterprise value (market cap plus debt minus cash) divided by operating profit (EBIT) over the last 12 months, or the last year when Yahoo has no 12-month figure. The price of the whole business, debt included, per unit of operating profit."
+keep_in_mind = "Harder to flatter than P/E, and comparable between companies with different debt. Not shown for a loss, for banks (no EBIT), or when the accounts are in another currency than the share price."
+plain = "The price of the whole company, including its debts, compared with the profit its business makes in a year. Like P/E, but fairer between companies with and without debt."
+
+[[section.term]]
+key = "market_cap"
+name = "Market cap"
+meaning = "Share price times the number of shares: the market's price tag on the whole company."
+keep_in_mind = "`B` = billion, `T` = trillion, in the stock's currency."
+plain = "What it would cost to buy every share of the company at today's price."
+
+[[section]]
+name = "Profitability"
+intro = "From the last full year's annual report as Yahoo has it, so these change once a year."
+
+[[section.term]]
+key = "gross_profit_to_assets"
+name = "Gross profit to assets"
+meaning = "Gross profit (sales minus the direct cost of what was sold) divided by total assets. How much basic profit the company makes from everything it owns."
+keep_in_mind = "Research finds it predicts returns about as well as cheapness measures do. Compare within an industry: software needs few assets, steel many."
+plain = "How much profit the company makes from its sales, compared with everything it owns. Higher means it gets more out of each krona tied up in the business."
+
+[[section.term]]
+key = "roic"
+name = "ROIC"
+meaning = "Return on invested capital: operating profit after tax divided by the money invested in the business (debt plus equity, minus cash). Above the cost of capital, often around 8 to 10%, means growth creates value."
+keep_in_mind = "Uses the year's effective tax rate (20.6%, the Swedish rate, when it can't be worked out). Not meaningful for banks and investment companies."
+plain = "How much profit the business earns on the money put into it. 12% means 12 kr a year for every 100 kr invested."
+
+[[section.term]]
+key = "operating_margin"
+name = "Operating margin"
+meaning = "Operating profit divided by sales, with the change on the year before in percentage points (pp)."
+keep_in_mind = "The trend matters more than the level: margins differ a lot between industries."
+plain = "How much of each krona of sales is left as profit after running the business. 10% means 10 kr of profit for every 100 kr sold."
+
+[[section]]
+name = "Balance sheet and cash"
+intro = "Also from the last full year's annual report (and the year before, for the F-score)."
+
+[[section.term]]
+key = "piotroski_f_score"
+name = "Piotroski F-score"
+meaning = "Nine yes/no checks, latest year against the one before: profit on assets above zero and rising, operating cash flow above zero and above profit, less long-term debt to assets, a better current ratio, no new shares, a higher gross margin and higher sales per unit of assets. 8 to 9 is strong, 0 to 2 weak. \"6/8\" means only eight checks could be made."
+keep_in_mind = "Designed to tell winners from losers among cheap stocks. Shown only when at least seven checks can be made."
+
+[[section.term]]
+key = "net_debt_ebitda"
+name = "Net debt / EBITDA"
+meaning = "Debt minus cash, divided by a year's operating profit before depreciation: roughly how many years of profit would pay off the debt. \"Net cash\" means more cash than debt."
+keep_in_mind = "Above about 3 is a lot for most industries; property companies and utilities run higher on purpose."
+
+[[section.term]]
+key = "interest_cover"
+name = "Interest cover"
+meaning = "Operating profit (EBIT) divided by interest paid. 4.0x means profit covers the interest four times."
+keep_in_mind = "Below about 2x leaves little room if profit falls or rates rise."
+
+[[section.term]]
+key = "free_cash_flow_yield"
+name = "Free cash flow yield"
+meaning = "Free cash flow (cash from operations minus investments in the business) divided by the market value."
+keep_in_mind = "One year's cash flow can swing with large investments; look at it next to the operating margin."
+
+[[section.term]]
+key = "dividend_cover_free_cash_flow"
+name = "Dividend cover (free cash flow)"
+meaning = "Free cash flow divided by dividends paid. Above 1x means the dividend was paid from the year's cash."
+keep_in_mind = "Below 1x for several years means the dividend is funded by debt or savings."
+
+[[section]]
+name = "Momentum"
+
+[[section.term]]
+key = "momentum_12_1"
+name = "Momentum (12 months, skipping the last month)"
+meaning = "Price change from 12 months ago to 1 month ago. Stocks that rose over the past year have tended to keep doing better than others for a while."
+keep_in_mind = "The latest month is left out on purpose: very recent winners tend to give some of it back. Momentum can turn sharply when the market does."
+plain = "How much the price rose or fell over the past year, leaving out the latest month. Shares that rose for a year have tended to keep rising for a while, but not always."
+
+[[section]]
+name = "Risk"
+
+[[section.term]]
+key = "beta"
+name = "Beta"
+meaning = "How much the stock tends to move when the market moves. 1 = like the market, above 1 = more, below 1 = less."
+keep_in_mind = "Measured against a US index by Yahoo, and on past data."
+plain = "How much the share tends to move when the whole market moves. Above 1 means bigger swings than the market, below 1 smaller."
+
+[[section.term]]
+key = "volatility"
+name = "Volatility"
+meaning = "How much the price swings from day to day over the last 6 months, scaled to a yearly rate (the standard deviation of daily returns times the square root of 252)."
+keep_in_mind = "Below about 20% is calm for a single stock, above about 35% is bumpy. It counts rises and falls alike, and says nothing about direction."
+plain = "How much the price jumps around. A higher number means bigger ups and downs, so the value of your shares can change more in a short time."
+
+[[section.term]]
+key = "max_drawdown"
+name = "Largest fall from a high"
+meaning = "The biggest drop from a peak to a later low over the last 6 months, as a percentage of the peak."
+keep_in_mind = "What someone who bought at the worst moment would have been down at most. A past fall does not predict the next one."
+plain = "The biggest drop from a high point over the last six months. It shows how far the price can fall before it recovers."
+
+[[section]]
+name = "Earnings and estimates"
+
+[[section.term]]
+key = "earnings_surprise"
+name = "Earnings surprise"
+meaning = "How far the latest quarter's earnings per share beat or missed the analysts' average estimate, as a percentage of the estimate."
+keep_in_mind = "Surprises against analysts' forecasts have been followed by a drift in the same direction for weeks. A beat on a low estimate says less than it seems."
+
+[[section.term]]
+key = "estimate_revisions"
+name = "Estimate revisions"
+meaning = "How many analysts raised or cut this year's EPS estimate in the last 30 days, and how much the average estimate moved in 90 days."
+keep_in_mind = "Many smaller Swedish companies have few or no analysts, so the section is often missing."
+
+[[section]]
+name = "Ownership and analysts"
+
+[[section.term]]
+key = "institutional_ownership"
+name = "Institutional ownership"
+meaning = "Share of the company held by funds, pension funds and other institutions."
+
+[[section.term]]
+key = "insider_ownership"
+name = "Insider ownership"
+meaning = "Share held by board members, managers and large owners close to the company."
+
+[[section.term]]
+key = "insider_transactions"
+name = "Insider transactions"
+meaning = "Recent purchases and sales by insiders, as reported to Yahoo."
+
+[[section.term]]
+key = "analyst_ratings"
+name = "Analyst ratings"
+meaning = "How many analysts currently say buy, hold or sell, from the latest month Yahoo has."
+plain = "Analysts are people at banks who study companies for a living. This counts how many of them currently say buy, hold or sell. They are often wrong."
+
+[[section.term]]
+key = "earnings_calendar"
+name = "Earnings calendar"
+meaning = "Upcoming dates when the company is scheduled to publish results."
+
+[[section]]
+name = "Insider purchases and short interest"
+intro = "From Finansinspektionen (FI), the Swedish financial regulator, which publishes both registers free of charge. Matched to each stock by company name; a stock FI lists under a different name shows nothing."
+
+[[section.term]]
+key = "insider_purchases"
+name = "Insider purchases"
+meaning = "Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published by FI in the last 14 days. Trades tied to share programmes are left out."
+keep_in_mind = "Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. Insiders only have to report once their trades pass EUR 20,000 in a year."
+plain = "People who run the company buying its shares with their own money. They know the company best, so a purchase can be a sign they think the price is too low."
+
+[[section.term]]
+key = "cluster_buy"
+name = "Cluster buy"
+meaning = "Two or more different insiders bought shares in the same 14 days."
+keep_in_mind = "The strongest form of the signal, and also highlighted in \"The week in two minutes\"."
+plain = "Several different people who run the company bought shares at about the same time. That says more than one person buying."
+
+[[section.term]]
+key = "short_interest"
+name = "Short interest"
+meaning = "The share of the company's stock that investors have borrowed and sold, betting the price will fall: the sum of all positions of 0.1% or more reported to FI. The change is on the previous week's report."
+keep_in_mind = "Heavily shorted stocks have tended to do worse than lightly shorted ones. Positions below 0.1% need not be reported, so \"below 0.1%\" can still mean some short selling."
+plain = "Some investors borrow shares and sell them, hoping to buy them back cheaper later. Short interest is how much of the company is sold this way: a bet that the price will fall."
+
+[[section]]
+name = "Scorecard and signals"
+
+[[section.term]]
+key = "scorecard"
+name = "Scorecard"
+meaning = "Five rows, each 1 to 5, saying where a stock ranks **within your watchlist**: Value (cheaper on EV/EBIT and P/E), Quality (gross profit to assets, ROIC, operating margin), Momentum (12-1 month momentum, 6-month change), Sentiment (insiders buying, low and falling short interest), Risk (volatility and the largest fall from a high; 5 is the bumpiest). \"Up from 3\" compares with the last stored week."
+keep_in_mind = "A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked. A high score is a description, not a reason to buy."
+
+[[section.term]]
+key = "signals_this_week"
+name = "Signals this week"
+meaning = "Events only: an insider purchase, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days."
+keep_in_mind = "A quiet week has none, and that is normal."
+
+[[section]]
+name = "Sector lenses"
+intro = "Shown only for investment companies, property companies and banks, when the AI outlook runs and the company's latest financial report text is available. The AI reads the figures from the report and must quote the sentence each one comes from; a figure whose quote is not in the report is dropped."
+
+[[section.term]]
+key = "net_asset_value_nav_per_share"
+name = "Net asset value (NAV) per share"
+meaning = "For an investment company: the value of its holdings minus debt, per share. The share often trades at a discount to it (*substansrabatt*)."
+keep_in_mind = "The discount is the valuation question for these companies; P/E says little. NAV is from the last report, the price is today's."
+
+[[section.term]]
+key = "loan_to_value"
+name = "Loan-to-value"
+meaning = "A property company's debt as a share of its properties' value."
+keep_in_mind = "Above about 50% leaves little room if property values fall."
+
+[[section.term]]
+key = "interest_coverage"
+name = "Interest coverage"
+meaning = "Operating profit divided by interest costs, as the company reports it."
+keep_in_mind = "Below about 2x is tight; banks' loan terms often require more."
+
+[[section.term]]
+key = "long_term_nav_per_share_epra_nrv"
+name = "Long-term NAV per share (EPRA NRV)"
+meaning = "A property company's net asset value per share by the industry standard, before deferred tax."
+keep_in_mind = "Compare the price with it, as for investment companies."
+
+[[section.term]]
+key = "cet1_capital_ratio"
+name = "CET1 capital ratio"
+meaning = "A bank's core capital as a share of its risk-weighted assets."
+keep_in_mind = "Swedish banks run well above the regulatory minimum; a falling ratio matters more than the level."
+
+[[section.term]]
+key = "cost_income_ratio"
+name = "Cost/income ratio"
+meaning = "A bank's costs as a share of its income. Lower is more efficient."
+keep_in_mind = "Swedish banks are typically around 35 to 50%."
+
+[[section.term]]
+key = "credit_loss_level"
+name = "Credit loss level"
+meaning = "Loan losses as a share of lending, per year."
+keep_in_mind = "Near zero in good times; watch for it rising."
+
+[[section.term]]
+key = "return_on_equity"
+name = "Return on equity"
+meaning = "Profit as a share of the shareholders' equity."
+keep_in_mind = "The main profitability measure for banks."
+
+[[section]]
+name = "AI outlook"
+text = "The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead."

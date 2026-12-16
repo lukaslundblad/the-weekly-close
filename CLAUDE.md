@@ -11,7 +11,7 @@ The Weekly Close produces a **weekly market briefing for a personal watchlist** 
 1. **Free to run.** Nothing may cost money: no paid APIs, paid LLM calls, hosting or services. Use free tiers only (Gemini free tier, yfinance, public RSS, GitHub Actions/Pages, Gmail SMTP). Flag any proposal that could incur cost before building it.
 2. **English only.** Code, identifiers, comments, docstrings, docs, reports, LLM prompts and output, commit messages and branch names. The one exception: keyword lists that match Swedish source text (e.g. `delårsrapport` in `src/weekly_close/news/cision.py`), kept in clearly named constants with an English comment.
 3. **Commits use the configured git identity.** No `Co-Authored-By` or "Generated with" trailers.
-4. **`main` is protected.** Changes reach `main` only through a pull request with green CI, and only after the maintainer has approved the merge. Ask briefly: *"`<branch>`: <one-line summary>, CI green. OK to merge into main?"* Never force-push without explicit approval.
+4. **`main` is protected.** Changes reach `main` only through a pull request with green CI, and only after the maintainer has approved the merge (usually one integration branch at a time, see Workflow). Ask briefly: *"`<branch>`: <one-line summary>, CI green. OK to merge into main?"* Never force-push without explicit approval.
 5. **No secrets in the repo.** API keys come from environment variables or GitHub Actions secrets.
 
 ## Workflow
@@ -19,8 +19,9 @@ The Weekly Close produces a **weekly market briefing for a personal watchlist** 
 - **Green vs. red changes:**
   - *Green* (inside the roadmap, low risk: bug fixes, tests, refactors, docs, planned features): branch, push, open a PR, get CI green, then ask to merge.
   - *Red* (changes scope, adds a data source or service, could cost money, changes what is public, deletes data, rewrites history): propose with a recommendation first and wait for an answer.
-- **One branch = one scoped change.** Prefixes: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/`, `chore/`, `test/`. Branch from `main`; avoid stacked PRs (see Gotchas). Parallel work can use git worktrees under `.claude/worktrees/` (gitignored).
-- **Integrate early:** small PRs, merged as soon as CI is green and approved; delete the branch afterwards.
+- **High tempo, fast CI/CD.** This project aims to deliver as much as possible, as fast as possible. CI is the safety net, not the maintainer's review of each small change. The maintainer does not test single small changes one at a time.
+- **One branch = one scoped change** while building. Prefixes: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/`, `chore/`, `test/`. Branch from `main`; avoid stacked PRs (see Gotchas). Parallel work can use git worktrees under `.claude/worktrees/` (gitignored).
+- **Batch for testing:** when several PRs are open, squash them all into one integration branch (`integration/<topic>`) with one PR to `main`, conflicts resolved and CI green. The maintainer tests that one branch, and it is merged to `main` in one go when it works; the individual PRs are then closed. Don't ask for approval PR by PR.
 - **Commit messages:** [Conventional Commits](https://www.conventionalcommits.org/), `type(scope): summary`; the body explains why.
 - **Keep docs current in the same PR:** `docs/roadmap.md` when work starts, finishes or is re-prioritised; `docs/decisions.md` when a product or technical decision is made; `CHANGELOG.md` (under *Unreleased*) for user-visible changes.
 
@@ -34,7 +35,8 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `market_data.py` | Prices, metrics (incl. currency), performance via yfinance. Performance values are **fractions** (0.02 = 2%) |
 | `yahoo.py` | One `yf.Ticker` and `.info` per symbol inside `run_cache()` (the report run); every yfinance call goes through it. Tests patch `weekly_close.yahoo.yf.Ticker` |
 | `fi_registers.py` | Finansinspektionen's insider register (CSV export) and net short positions (the table on FI's register page, the aggregate file as fallback), fetched once per run for all issuers and matched to stocks by company name (`issuer_key`); insider purchases with cluster buys, short interest with the weekly change (state in `short_interest.json` next to the seen-news file). Network functions return `None` instead of raising |
-| `fundamentals.py` | EV/EBIT, gross profit to assets, ROIC and operating margin trend from yfinance's yearly statements, and 12-1 month momentum from a 13-month price history. Pure `*_from` functions plus `fetch_fundamentals` / `fetch_momentum`, which never raise |
+| `fundamentals.py` | EV/EBIT, gross profit to assets, ROIC, operating margin trend and the balance sheet measures (Piotroski F-score, net debt / EBITDA, interest cover, FCF yield, dividend cover) from yfinance's yearly statements, and 12-1 month momentum from a 13-month price history. Pure `*_from` functions plus `fetch_fundamentals` / `fetch_momentum`, which never raise |
+| `estimates.py` | Latest earnings surprise and analyst estimate revisions from yfinance (pure `*_from` functions plus `fetch_estimates`, which never raises and returns None without data) |
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
@@ -43,16 +45,25 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/model.py` | The report as data: `WeeklyReport`, `StockSnapshot` and friends (dataclasses, JSON round trip). Changes are fractions, dates ISO strings, missing values `None` |
 | `report/render.py`, `report/templates/` | Jinja2 templates turning a `WeeklyReport` into Markdown (`report.md.j2`, `stock.md.j2`) and HTML (`report.html.j2`, `stock.html.j2`); number formats come from `report/formatting.py` as filters. A new output is a new template |
 | `report/sparkline.py` | Inline SVG sparklines for table rows (the `sparkline` template filter) |
-| `web/site.py`, `web/__main__.py` | Web edition: copies a report's `.json` and charts into `output/site/YYYY-WW/`, renders every week (`web.html.j2`, `web_chart.js`) and the archive (`archive.html.j2`); `python -m weekly_close.web` ([docs](docs/web-edition.md)) |
+| `web/site.py`, `web/__main__.py` | Web edition: copies a report's `.json` and charts into `output/site/YYYY-WW/`, renders every week (`web.html.j2` with one `stock_card.html.j2` per stock, `web_chart.js`), the archive (`archive.html.j2`), the Atom feed (`web/feed.py`, `feed.xml`) and the dashboard over all weeks (`web/dashboard.py`, `dashboard.html.j2`); `python -m weekly_close.web` ([docs](docs/web-edition.md)) |
 | `run_summary.py` | Records what worked and failed during a run and logs one summary line at the end; recording outside a run is a no-op |
+| `rates.py` | Swedish rates panel (policy rate, STIBOR 3M, 2- and 10-year government bonds) from the Riksbank SWEA API; four calls per run, never raises |
+| `sectors.py` | Sector lenses (investment companies, property companies, banks): LLM extraction from the latest financial report with a schema, keeping only figures whose quote is in the text; runs with the AI outlook |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
+| `report/scorecard.py` | Scorecard (Value, Quality, Momentum, Sentiment, Risk: 1 to 5 by rank within the watchlist) and "Signals this week" (pure functions; filled in `collect_report`) |
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
+| `report/explain.py` | Beginner mode's "what this means" lines: one pure function per metric with fixed bands, risk first, watchlist middle once 3 stocks have the number. No advice, no LLM |
+| `report/glossary.py`, `report/glossary.toml` | The glossary as data (term, meaning, keep in mind, plain definition); generates `docs/metrics-glossary.md` |
 | `report/html.py` | Page style (`STYLE`) and the command that rebuilds a report's HTML page from its `.json` |
+| `history.py` | Each week's numbers per stock (`history/YYYY-WW.json` next to the seen-news file) and the "What changed since week N" lines from the newest earlier week; `apply_history` runs in `save_report_files` and never raises |
 | `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
-| `email_delivery.py` | Emails a report over SMTP with SSL; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
-| `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search` |
+| `email_delivery.py` | Emails a report over SMTP with SSL: the HTML teaser (`email.html.j2` / `email.txt.j2`) from the report's `.json`, linking to `WEEKLY_CLOSE_WEB_URL/YYYY-WW/`; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
+| `push.py` | Optional ntfy phone push of the week's flagged moves (`WEEKLY_CLOSE_NTFY_TOPIC`); one message per report, none in a quiet week; `--dry-run` |
+| `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search`. A line may end with `| thesis: ...; watch: ...` |
+| `thesis.py` | Thesis tracker: parses the watch rule (`operating_margin > 6% and pe < 15`) and checks it against a stock each week (pure functions) |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): saved reports; its watchlist table is only read once, to move it to `watchlist.txt` |
+| `holdings.py` | Private holdings page: `holdings.txt` (gitignored, `WEEKLY_CLOSE_HOLDINGS_PATH`) valued at a report's prices into `holdings.html`; never part of the report data or web edition |
 | `paths.py` | `DB_PATH`, `WATCHLIST_PATH`, `OUTPUT_DIR` (`output/`, gitignored), chart and log locations |
 
 Outside the package: `tests/` (`unittest`, file names mirror modules; must pass with no API key and without live network assertions), `scripts/` (`import_watchlist.py`; `smoke_*.py` are manual live-network checks, **not** tests), `docs/`.
@@ -64,7 +75,8 @@ uv sync                                         # install (add --extra pdf for P
 uv run weekly-close                             # run the CLI (or: uv run python -m weekly_close)
 uv run weekly-close report --no-outlook          # one-off report, prints its path (see --help)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
-uvx ruff check .                                # lint (CI runs the same; config in pyproject.toml)
+uvx ruff check .                                # lint (CI runs the same; config in pyproject.toml: E4/E7/E9/F, B, UP, SIM)
+uv run --with mypy mypy                         # type check of src/ (CI runs it non-blocking for now)
 uv run --with coverage coverage run --source=src -m unittest discover -s tests; uv run --with coverage coverage report   # coverage (CI shows it on each run's summary page)
 ```
 
@@ -74,8 +86,10 @@ Env vars:
 - `LLM_PROVIDER=gemini|none` (default `gemini`; `none` always uses the rule-based fallback).
 - `LLM_MOCK=1`: fixed sample outlook for development.
 - `WEEKLY_CLOSE_NO_LLM_CACHE=1`: skip the 24-hour outlook cache in `output/llm_cache.json`, e.g. while changing the prompt.
-- `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`). Last week's short interest (`short_interest.json`) is kept in the same folder.
-- `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
+- `WEEKLY_CLOSE_AUDIENCE=standard|beginner` (default `standard`; `report --beginner` does the same): beginner mode for the Markdown and HTML.
+- `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`). Last week's short interest (`short_interest.json`) and the weekly history (`history/`) are kept in the same folder.
+- `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. `WEEKLY_CLOSE_WEB_URL`: the web edition's root, which the email links to. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
+- `WEEKLY_CLOSE_NTFY_TOPIC` (and optional `WEEKLY_CLOSE_NTFY_SERVER`, `WEEKLY_CLOSE_EDITION_URL`): phone push. Never post from tests: `send` takes a `post` function to mock.
 
 Logging: warnings and a one-line run summary go to stderr through the `logging` module (configured in `cli.run`); stdout is kept for results such as the report path. Use `log = logging.getLogger(__name__)`, not `print`, for warnings in library code.
 
@@ -87,6 +101,7 @@ CI: one workflow, `.github/workflows/ci.yml` (`uv sync --locked`, entry point ch
 
 - The Gemini key and `LLM_PROVIDER` are read at call time: tests set them with `patch.dict(os.environ, {"GOOGLE_API_KEY": ..., "GEMINI_API_KEY": ""})` (an empty value counts as unset). Patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`, and `weekly_close.llm.client.time.sleep` to skip the busy-retry pause. Run tests with the key unset too: CI has no key.
 - The Markdown report is checked byte for byte against `tests/data/golden_report.md`, built from fixed offline data (`tests/report_fixture.py`). After an intended change to the report text, regenerate it with `uv run python tests/report_fixture.py` and review the diff.
+- `docs/metrics-glossary.md` is generated: edit `report/glossary.toml`, then run `uv run python -m weekly_close.report.glossary`; a test fails while they differ. A new metric needs a glossary entry and a `tip("key")` in `stock.html.j2`; a test fails when a `tip` key has no plain definition.
 - Templates use `trim_blocks`/`lstrip_blocks`: a line ending in a `{% ... %}` tag loses its newline, so blank lines in `.md.j2` templates are deliberate.
 - Stock sections are built in parallel threads: anything they share (caches, files, charts) needs a lock, and the SQLite connection must only be used on the calling thread.
 - Windows / PowerShell 5.1: `Set-Content -Encoding utf8` writes a BOM, which breaks `pyproject.toml` parsing. Write files with editor tools or .NET `UTF8Encoding($false)`. Passing strings with embedded double quotes to native commands (e.g. `git commit -m`) can break; use `-F <file>`.
