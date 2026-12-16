@@ -19,7 +19,7 @@ What each number in the report means, in plain words, and what it does not tell 
 | Term | Meaning | Keep in mind |
 |------|---------|--------------|
 | **Riksbank policy rate** | The rate the central bank sets; it steers what banks charge each other and, through them, loan and mortgage rates. | Changes only at the Riksbank's meetings, so "0 bp" most weeks is normal. |
-| **STIBOR 3 months** | The rate at which Swedish banks lend to each other for three months; many company loans and floating mortgages follow it. | Moves ahead of the policy rate when markets expect a change. |
+| **Treasury bill, 3 months** | What the Swedish state pays to borrow for three months: the short market rate, which follows where investors expect the policy rate to go. | Moves ahead of the policy rate when markets expect a change. (STIBOR, the banks' own rate, is no longer published in the Riksbank's free data.) |
 | **Government bond, 2 and 10 years** | What the Swedish state pays to borrow for two and ten years. Higher yields make future profits worth less today, which weighs most on property and growth stocks. | 1 bp (basis point) is 0.01 percentage points. |
 
 ## Performance and price

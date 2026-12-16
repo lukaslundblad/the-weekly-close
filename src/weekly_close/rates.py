@@ -1,6 +1,6 @@
 """Swedish rates panel from the Riksbank's free SWEA API.
 
-The policy rate, 3-month STIBOR and the 2- and 10-year government bond
+The policy rate, the 3-month treasury bill and the 2- and 10-year government bond
 yields, each with its change over the week in basis points. Rates drive
 property, bank and exporter stocks, which are large on the Stockholm
 exchange; the currencies are already in the world-markets table.
@@ -34,7 +34,9 @@ LOOKBACK_DAYS = 21
 # (series id, name), in the order shown. Ids from the Riksbank's "Series for the API" page.
 SERIES = (
     ("SECBREPOEFF", "Riksbank policy rate"),
-    ("SEDP3MSTIBORDELAYC", "STIBOR 3 months"),
+    # STIBOR left the API in July 2020 (its series stop there); the 3-month
+    # treasury bill is the short market rate the Riksbank still publishes daily.
+    ("SETB3MBENCH", "Treasury bill, 3 months"),
     ("SEGVB2YC", "Government bond, 2 years"),
     ("SEGVB10YC", "Government bond, 10 years"),
 )
@@ -43,7 +45,9 @@ SERIES = (
 def _get_json(url: str):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        return json.loads(response.read().decode("utf-8"))
+        body = response.read().decode("utf-8")
+    # 204 No Content: no observations in the range.
+    return json.loads(body) if body.strip() else []
 
 
 def observations_from(payload) -> list[tuple[str, float]]:

@@ -48,7 +48,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/sparkline.py` | Inline SVG sparklines for table rows (the `sparkline` template filter) |
 | `web/site.py`, `web/__main__.py` | Web edition: copies a report's `.json` and charts into `output/site/YYYY-WW/`, renders every week (`web.html.j2` with one `stock_card.html.j2` per stock, `web_chart.js`), the archive (`archive.html.j2`), the Atom feed (`web/feed.py`, `feed.xml`) and the dashboard over all weeks (`web/dashboard.py`, `dashboard.html.j2`); `python -m weekly_close.web` ([docs](docs/web-edition.md)) |
 | `run_summary.py` | Records what worked and failed during a run and logs one summary line at the end; recording outside a run is a no-op |
-| `rates.py` | Swedish rates panel (policy rate, STIBOR 3M, 2- and 10-year government bonds) from the Riksbank SWEA API; four calls per run, never raises |
+| `rates.py` | Swedish rates panel (policy rate, 3-month treasury bill, 2- and 10-year government bonds) from the Riksbank SWEA API; four calls per run, never raises |
 | `sectors.py` | Sector lenses (investment companies, property companies, banks): LLM extraction from the latest financial report with a schema, keeping only figures whose quote is in the text; runs with the AI outlook |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |

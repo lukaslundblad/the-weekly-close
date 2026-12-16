@@ -52,10 +52,10 @@ meaning = "The rate the central bank sets; it steers what banks charge each othe
 keep_in_mind = "Changes only at the Riksbank's meetings, so \"0 bp\" most weeks is normal."
 
 [[section.term]]
-key = "stibor_3_months"
-name = "STIBOR 3 months"
-meaning = "The rate at which Swedish banks lend to each other for three months; many company loans and floating mortgages follow it."
-keep_in_mind = "Moves ahead of the policy rate when markets expect a change."
+key = "treasury_bill_3_months"
+name = "Treasury bill, 3 months"
+meaning = "What the Swedish state pays to borrow for three months: the short market rate, which follows where investors expect the policy rate to go."
+keep_in_mind = "Moves ahead of the policy rate when markets expect a change. (STIBOR, the banks' own rate, is no longer published in the Riksbank's free data.)"
 
 [[section.term]]
 key = "government_bond_2_and_10_years"
