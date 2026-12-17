@@ -14,13 +14,13 @@ Each item is one branch and one pull request. Released changes are listed in the
 - Merged from the backlog research: new metrics (B5: EV/EBIT, gross profit to assets, ROIC, operating margin trend, 12-1 month momentum), insider purchases (B6) and short interest (B7) from Finansinspektionen's registers.
 - Merged: the web edition for item 7 (site with weekly archive, sparklines, interactive charts, Sunday workflow with failure alert). It stays off until a publish target is chosen.
 
-- In testing on one integration branch (`integration/all-open-work`): the teaser email (B9), beginner mode (B10), weekly metric history with "What changed" (B11), scorecard and "Signals this week" (B12), web stock cards, thesis tracker (B16), balance sheet and cash measures (B19), earnings surprise and estimate revisions (B13), phone push through ntfy (B14), Riksbank rates panel (B21), Atom feed (B24, feed part), private holdings page (B22, local part), history dashboard (B23), sector lenses (B20), press release coverage check (B18) and stricter lint.
+- Merged on 2026-12-17 as one batch (PR #61): the teaser email (B9), beginner mode (B10), weekly metric history with "What changed" (B11), scorecard and "Signals this week" (B12), web stock cards, thesis tracker (B16), balance sheet and cash measures (B19), earnings surprise and estimate revisions (B13), phone push through ntfy (B14), Riksbank rates panel (B21), Atom feed (B24, feed part), private holdings page (B22, local part), history dashboard (B23), sector lenses (B20), press release coverage check (B18) and stricter lint.
 
 ## Next
 
 | # | Branch | What it delivers |
 |---|--------|------------------|
-| 7 | `feat/web-edition` | Scheduled run every Sunday ~07:30 (Stockholm): web edition with a weekly archive; publish target (Cloudflare Pages or GitHub Pages) still to choose |
+| 7 | (settings) | Turn on the Sunday run: choose the publish target (Cloudflare Pages or GitHub Pages), then the teaser email and phone push can follow it. The code is merged |
 | 6b | `feat/seen-press-releases` | Use the news memory for press releases too, so they are also marked **New** |
 
 Target for **v0.2.0**: item 7, i.e. the weekly briefing delivered by web page and email.
@@ -35,5 +35,5 @@ Target for **v0.2.0**: item 7, i.e. the weekly briefing delivered by web page an
 
 ## Open questions
 
-- **Public watchlist:** the scheduled run needs the watchlist in the repository, which makes it public. Acceptable for now; could move to a private GitHub variable.
+- **Public watchlist:** the scheduled run reads the watchlist from the private `WEEKLY_CLOSE_WATCHLIST` variable, but a public web edition still shows every stock on it; see the publish target choice.
 - **Scheduled workflow inactivity:** GitHub can pause scheduled workflows in repositories without recent activity; decide how the weekly job keeps itself alive.
