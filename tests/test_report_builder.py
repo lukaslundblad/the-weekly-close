@@ -514,3 +514,50 @@ class GoldenReportTests(unittest.TestCase):
         self.assertEqual(html.count("<article "), len(fx.TICKERS))
         self.assertIn("Sweco wins &lt;big&gt; contract", html)
         self.assertIn("<h2>Signals this week</h2>", html)
+
+
+class TestRunTimeLimits(unittest.TestCase):
+    """A stuck source or stock is skipped after its time limit instead of stalling the run."""
+
+    @patch("weekly_close.report.builder.STAGE_SECONDS", 0.2)
+    @patch("weekly_close.report.builder.STOCK_SECONDS", 0.2)
+    @patch("weekly_close.report.builder.fetch_rates", return_value=None)
+    @patch("weekly_close.report.builder.load_seen")
+    @patch("weekly_close.report.builder._save_seen_safely")
+    @patch("weekly_close.report.builder.prefetch_prices")
+    @patch("weekly_close.report.builder.collect_watchlist_overview", return_value=([], []))
+    @patch("weekly_close.report.builder.collect_registers", side_effect=lambda: Registers(today=date(2026, 12, 6)))
+    @patch("weekly_close.report.builder.collect_coming_up", return_value=[])
+    @patch("weekly_close.report.builder.fetch_world_markets", side_effect=WorldMarkets)
+    @patch("weekly_close.report.builder.collect_week_summary", return_value=[])
+    @patch("weekly_close.report.builder.collect_indexes")
+    @patch("weekly_close.report.builder.collect_stock")
+    def test_stuck_index_charts_and_stock_are_skipped(self, stock_mock, index_mock, *_unused):
+        import threading
+        import time
+        from weekly_close import run_summary
+        from weekly_close.report.builder import collect_report
+
+        release = threading.Event()
+        self.addCleanup(release.set)
+        index_mock.side_effect = lambda: release.wait(10)
+
+        def build(ticker, **_options):
+            if ticker == "STUCK.ST":
+                release.wait(10)
+            return StockSnapshot(ticker=ticker, error="no_prices")
+
+        stock_mock.side_effect = build
+        started = time.monotonic()
+        with self.assertLogs("weekly_close", level="INFO") as logs, run_summary.tracking():
+            report = collect_report(["OK.ST", "STUCK.ST"], include_outlook=False)
+        output = "\n".join(logs.output)
+
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertTrue(report.indexes_failed)
+        self.assertEqual(report.indexes, [])
+        self.assertEqual([stock.ticker for stock in report.stocks], ["OK.ST", "STUCK.ST"])
+        self.assertEqual(report.stocks[1].error, "TimeoutError")
+        self.assertIn("Stockholm indexes and charts...", output)  # progress line before each stage
+        self.assertIn("overview sections failed: Stockholm indexes and charts", output)
+        self.assertIn("1 built, 1 failed (STUCK.ST)", output)

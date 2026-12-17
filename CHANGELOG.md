@@ -80,6 +80,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Fixed
 
+- Reports no longer stall without a sign of life: each stage prints a progress line ("World markets...", "Stock sections..."), each stock logs when it is done, and every stage and stock has a time limit (3 minutes per stage, 5 per stock). One that runs over is skipped and named in the run summary, and the rest of the report is built.
+- Swedish rates and the FI registers failed on some Windows machines with `CERTIFICATE_VERIFY_FAILED`: HTTPS certificates are now checked with the operating system's trust store (the `truststore` package), as a browser does.
 - The AI forecast prompt stated performance, yields and ownership as raw fractions ("0.0035") and amounts without units, which the model could misread by a factor of 100. Every number now carries its unit: "+0.35%", "52.2 billion SEK", "unavailable" for missing values.
 - Dividend yield was shown 100 times too high (e.g. 31.00% instead of 0.31%): yfinance reports it as a percent number, unlike the other ratios. It is now converted to a fraction when fetched.
 - A stock that fails to load no longer stops the whole report: it gets a short note and the other stocks are still reported. The same applies to the index summary.
