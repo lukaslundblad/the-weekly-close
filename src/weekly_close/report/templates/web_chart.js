@@ -107,8 +107,12 @@
     figure.appendChild(document.createElement("figcaption"));
 
     var image = article.querySelector("img");
+    var more = article.querySelector(".card-more > summary");
     if (image && image.parentElement.tagName === "P") {
       image.parentElement.replaceWith(figure);
+    } else if (more) {
+      // A stock card: the chart goes with the details, not over the headline.
+      more.insertAdjacentElement("afterend", figure);
     } else {
       var heading = article.querySelector("h2");
       heading.insertAdjacentElement("afterend", figure);

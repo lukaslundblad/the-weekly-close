@@ -1,10 +1,11 @@
 """The watchlist as a plain-text file, and finding tickers by company name.
 
 `watchlist.txt` holds one stock per line: the Yahoo Finance ticker, then an
-optional display name. Lines starting with ``#`` are comments::
+optional display name, then optionally a ``|`` and a thesis with a rule to
+check each week (see ``thesis.py``). Lines starting with ``#`` are comments::
 
     # The Weekly Close watchlist
-    BRAV.ST      Bravida Holding AB
+    BRAV.ST      Bravida Holding AB | thesis: margin recovery; watch: operating_margin > 6%
     SWEC-B.ST    Sweco AB
 
 A file (rather than the local database) can be edited by hand, reviewed in a
@@ -17,10 +18,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from weekly_close.paths import WATCHLIST_PATH
+from weekly_close.thesis import parse_annotation
 
 _HEADER = (
     "# The Weekly Close watchlist: one stock per line.\n"
     "# Yahoo Finance ticker, then an optional name. Lines starting with # are ignored.\n"
+    "# Optional thesis after a |, e.g.: | thesis: margin recovery; watch: operating_margin > 6%\n"
 )
 
 # Exchanges listed first in search results: the report has a Swedish focus.
@@ -32,6 +35,8 @@ NORDIC_EXCHANGES = ("STO", "CPH", "HEL", "OSL")
 class Entry:
     ticker: str
     name: str | None = None
+    thesis: str | None = None  # "margin recovery"
+    watch: str | None = None  # "operating_margin > 6%"
 
 
 def normalize_ticker(ticker: str) -> str:
@@ -44,17 +49,25 @@ def parse_watchlist(text: str) -> list[Entry]:
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        ticker, _, name = line.partition(" ")
+        line, _, annotation = line.partition("|")
+        ticker, _, name = line.strip().partition(" ")
         ticker = normalize_ticker(ticker)
+        thesis, watch = parse_annotation(annotation)
         # A later duplicate replaces an earlier one, keeping its position.
-        entries[ticker] = Entry(ticker, name.strip() or None)
+        entries[ticker] = Entry(ticker, name.strip() or None, thesis, watch)
     return list(entries.values())
+
+
+def _annotation(entry: Entry) -> str:
+    parts = [f"thesis: {entry.thesis}"] if entry.thesis else []
+    parts += [f"watch: {entry.watch}"] if entry.watch else []
+    return f" | {'; '.join(parts)}" if parts else ""
 
 
 def format_watchlist(entries: list[Entry]) -> str:
     width = max((len(entry.ticker) for entry in entries), default=0) + 4
     lines = [
-        f"{entry.ticker:<{width}}{entry.name}".rstrip() if entry.name else entry.ticker
+        (f"{entry.ticker:<{width}}{entry.name or ''}".rstrip() + _annotation(entry))
         for entry in sorted(entries, key=lambda entry: entry.ticker)
     ]
     return _HEADER + "".join(line + "\n" for line in lines)
@@ -96,8 +109,16 @@ def add_to_watchlist(ticker: str, name: str | None = None, path: Path | None = N
     ticker = normalize_ticker(ticker)
     if not ticker:
         return None
-    entries = [entry for entry in load_watchlist(path) if entry.ticker != ticker]
-    entry = Entry(ticker, name.strip() if name and name.strip() else None)
+    existing = {entry.ticker: entry for entry in load_watchlist(path)}
+    entries = [entry for entry in existing.values() if entry.ticker != ticker]
+    # Renaming a stock keeps its thesis.
+    earlier = existing.get(ticker)
+    entry = Entry(
+        ticker,
+        name.strip() if name and name.strip() else None,
+        earlier.thesis if earlier else None,
+        earlier.watch if earlier else None,
+    )
     save_watchlist(entries + [entry], path)
     return entry
 

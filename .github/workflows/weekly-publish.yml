@@ -10,7 +10,12 @@ name: Weekly publish
 #   WEEKLY_CLOSE_WATCHLIST   the watchlist, one ticker per line (watchlist.txt is gitignored)
 #   WEB_EDITION_TARGET       where to deploy: "cloudflare", "github-pages", or unset (build only)
 #   CLOUDFLARE_PAGES_PROJECT the Cloudflare Pages project name (target "cloudflare")
-# Secrets: GEMINI_API_KEY (optional), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (target "cloudflare").
+#   WEEKLY_CLOSE_EMAIL_ENABLED "true" sends the teaser email after a deploy
+#   WEEKLY_CLOSE_WEB_URL     the deployed site's root address, which the email links to
+#   WEEKLY_CLOSE_EDITION_URL the site's public address, for absolute links in feed.xml and opened when a push is tapped (optional)
+# Secrets: GEMINI_API_KEY (optional), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (target "cloudflare"),
+#   WEEKLY_CLOSE_SMTP_USER, WEEKLY_CLOSE_SMTP_PASSWORD and WEEKLY_CLOSE_EMAIL_TO (email),
+#   WEEKLY_CLOSE_NTFY_TOPIC (optional: phone push for flagged moves through ntfy.sh; a long random name).
 
 on:
   schedule:
@@ -44,6 +49,9 @@ jobs:
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       TZ: Europe/Stockholm
+      # Seen news, last week's short interest and the weekly metric history,
+      # carried from run to run as the "weekly-state" artifact (never published).
+      WEEKLY_CLOSE_STATE_PATH: output/state/seen_news.json
     steps:
       - uses: actions/checkout@v7
 
@@ -81,7 +89,7 @@ jobs:
           fi
           printf '%s\n' "$WATCHLIST" > watchlist.txt
 
-      - name: Restore the archive from the last successful run
+      - name: Restore the archive and state from the last successful run
         # The site of the last good run holds every earlier week. Artifacts are
         # kept 90 days, so the chain survives up to 12 failed or skipped weeks.
         env:
@@ -95,6 +103,12 @@ jobs:
           else
             echo "::warning::No earlier web edition found; starting a new archive."
           fi
+          mkdir -p output/state
+          if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name weekly-state --dir output/state; then
+            echo "Restored the state (seen news, short interest, history) from run $run_id" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::No earlier state found; this week has nothing to compare with."
+          fi
 
       - name: Generate the report
         id: report
@@ -103,6 +117,10 @@ jobs:
           echo "path=$report" >> "$GITHUB_OUTPUT"
 
       - name: Build the web edition
+        env:
+          # Optional repository variable: "beginner" adds plain-language notes and definitions.
+          WEEKLY_CLOSE_AUDIENCE: ${{ vars.WEEKLY_CLOSE_AUDIENCE }}
+          WEEKLY_CLOSE_EDITION_URL: ${{ vars.WEEKLY_CLOSE_EDITION_URL }}
         run: uv run python -m weekly_close.web "${{ steps.report.outputs.path }}" --site output/site
 
       - name: Keep the site (archive for next week)
@@ -113,6 +131,14 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
+      - name: Keep the state for next week
+        uses: actions/upload-artifact@v7
+        with:
+          name: weekly-state
+          path: output/state
+          retention-days: 90
+          if-no-files-found: warn
+
       - name: Deploy to Cloudflare Pages
         if: steps.target.outputs.deploy == 'cloudflare'
         env:
@@ -120,6 +146,20 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
         run: npx --yes wrangler@4 pages deploy output/site --project-name "$PROJECT" --branch main
+
+      - name: Push flagged moves to the phone
+        # Only on deploying runs with a topic set; a failed push never fails the run.
+        if: steps.target.outputs.deploy != 'none'
+        continue-on-error: true
+        env:
+          WEEKLY_CLOSE_NTFY_TOPIC: ${{ secrets.WEEKLY_CLOSE_NTFY_TOPIC }}
+          WEEKLY_CLOSE_EDITION_URL: ${{ vars.WEEKLY_CLOSE_EDITION_URL }}
+        run: |
+          if [ -z "$WEEKLY_CLOSE_NTFY_TOPIC" ]; then
+            echo "No ntfy topic set; skipping the push."
+          else
+            uv run python -m weekly_close.push "${{ steps.report.outputs.path }}"
+          fi
 
       - name: Package for GitHub Pages
         if: steps.target.outputs.deploy == 'github-pages'
@@ -141,12 +181,55 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+
+  email:
+    # The teaser email, sent last so its link points at a page that exists.
+    # Only after a deploy, and only with WEEKLY_CLOSE_EMAIL_ENABLED=true.
+    needs: [build, github-pages]
+    if: >-
+      always() && needs.build.result == 'success'
+      && (needs.github-pages.result == 'success' || needs.github-pages.result == 'skipped')
+      && needs.build.outputs.deploy != 'none' && vars.WEEKLY_CLOSE_EMAIL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read  # download this run's site artifact
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Get this week's report data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name web-edition --dir output/site
+
+      - name: Send the teaser
+        env:
+          WEEKLY_CLOSE_SMTP_USER: ${{ secrets.WEEKLY_CLOSE_SMTP_USER }}
+          WEEKLY_CLOSE_SMTP_PASSWORD: ${{ secrets.WEEKLY_CLOSE_SMTP_PASSWORD }}
+          WEEKLY_CLOSE_EMAIL_TO: ${{ secrets.WEEKLY_CLOSE_EMAIL_TO }}
+          WEEKLY_CLOSE_WEB_URL: ${{ vars.WEEKLY_CLOSE_WEB_URL }}
+        run: |
+          if [ -z "$WEEKLY_CLOSE_WEB_URL" ]; then
+            echo "::error::Set the repository variable WEEKLY_CLOSE_WEB_URL to the site's address."
+            exit 1
+          fi
+          week=$(ls -d output/site/[0-9][0-9][0-9][0-9]-[0-9][0-9] | sort | tail -n 1)
+          uv run python -m weekly_close.email_delivery "$week/report.json"
 
   alert:
     # A failed Sunday run opens an issue (or comments on the open one), which
     # GitHub emails to the repository owner. Free, and needs no extra secrets.
-    needs: [build, github-pages]
+    needs: [build, github-pages, email]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5

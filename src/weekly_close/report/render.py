@@ -6,8 +6,10 @@ output (HTML email, beginner mode) is a new template over the same data.
 """
 from __future__ import annotations
 
+import os
+import re
 from datetime import date
-from functools import lru_cache
+from functools import cache
 
 import jinja2
 import markdown as markdown_lib
@@ -17,13 +19,19 @@ from weekly_close.report.formatting import (
     direction,
     format_compact,
     format_count,
+    format_basis_points,
     format_currency,
+    format_f_score,
+    format_net_debt,
+    format_times,
     format_fraction,
     format_points,
     format_ratio,
     heading_anchor,
 )
-from weekly_close.report.html import STYLE, WEB_STYLE, color_changes
+from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
+from weekly_close.report.glossary import load_glossary
+from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
 from weekly_close.report.model import StockSnapshot, WeeklyReport
 from weekly_close.report.sparkline import sparkline_svg
 from weekly_close.world import format_world_change, format_world_last, world_flag
@@ -34,6 +42,70 @@ MONTH_NAMES = (
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 )
+
+
+def score_text(score) -> str:
+    """"4/5 (up from 3)", or "N/A" when the row could not be ranked."""
+    if score.value is None:
+        return "N/A"
+    text = f"{score.value}/5"
+    if score.previous is not None and score.previous != score.value:
+        text += f" ({'up' if score.value > score.previous else 'down'} from {score.previous})"
+    return text
+
+
+def score_dots(score) -> Markup:
+    """A scorecard row as five dots with the score's one filled, and an arrow when it moved."""
+    if score.value is None:
+        return Markup('<span class="hint">not ranked</span>')
+    label = f"{score.value} of 5"
+    arrow = ""
+    if score.previous is not None and score.previous != score.value:
+        direction_word = "up" if score.value > score.previous else "down"
+        label += f", {direction_word} from {score.previous}"
+        arrow = f'<span class="move {direction_word}" aria-hidden="true">{"↑" if direction_word == "up" else "↓"}</span>'
+    dots = "".join('<i class="on"></i>' if n == score.value else "<i></i>" for n in range(1, 6))
+    return Markup(f'<span class="dots" role="img" aria-label="{escape(label)}">{dots}</span>{arrow}')
+
+
+QUIET_WEEK = "A quiet week: no signals, and no big moves in the numbers."
+
+
+def headline(stock: StockSnapshot) -> str:
+    """The card's one "What changed" line: this week's first signal, else the
+    biggest change since the stored week, else the price context."""
+    for lines in (stock.signals, stock.changes, stock.context):
+        if lines:
+            return lines[0]
+    return QUIET_WEEK
+
+
+def verdict(holds: bool | None) -> str:
+    """A thesis check's result in one word."""
+    return {True: "Holds", False: "Broken"}.get(holds, "Not checked")
+
+
+def surprise_text(value: float | None) -> str:
+    """An earnings surprise in words: "a 9.0% beat", "a 3.1% miss", "in line"."""
+    if value is None:
+        return "N/A"
+    if abs(value) < 0.005:
+        return "in line"
+    return f"a {abs(value) * 100:.1f}% {'beat' if value > 0 else 'miss'}"
+
+
+def lens_value(figure, currency: str | None = None) -> str:
+    """A sector-lens figure in its unit: "13.2%", "3.1x", "312.00 SEK"."""
+    if figure.unit == "percent":
+        return f"{figure.value * 100:.1f}%"
+    if figure.unit == "times":
+        return f"{figure.value:.1f}x"
+    return format_currency(figure.value, currency)
+
+
+def nav_gap(value: float) -> str:
+    """Price against NAV: "a 12.5% discount to NAV" or "a 3.0% premium to NAV"."""
+    return f"a {abs(value) * 100:.1f}% {'discount' if value < 0 else 'premium'} to NAV"
 
 
 def long_date(value: str | date) -> str:
@@ -56,6 +128,36 @@ def inline_markdown(text: str) -> str:
     return html
 
 
+_MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+# Inline styles for up/down in email, where <style> classes may be dropped.
+_EMAIL_CHANGE_STYLES = {
+    "up": 'class="wc-up" style="color:#1F5FA8;font-weight:600"',
+    "down": 'class="wc-down" style="color:#B4530A;font-weight:600"',
+}
+
+
+def plain_text(text: str) -> str:
+    """Short Markdown as plain text: emphasis dropped, links as "text (url)"."""
+    text = _MD_LINK_RE.sub(r"\1 (\2)", str(text))
+    return text.replace("**", "").replace("__", "")
+
+
+def email_changes(html: str) -> str:
+    """Like `color_changes`, with the colours inline for mail apps."""
+    html = color_changes(html)
+    for css, attributes in _EMAIL_CHANGE_STYLES.items():
+        html = html.replace(f'<span class="{css}">', f"<span {attributes}>")
+    return html
+
+
+def _signed_amount(value: float | None, currency: str | None = None) -> str:
+    """"+1,234.50 SEK"; "N/A" when missing."""
+    if value is None:
+        return "N/A"
+    sign = "+" if value > 0 else "-" if value < 0 else ""
+    return sign + format_currency(abs(value), currency)
+
+
 def _environment(autoescape: bool) -> jinja2.Environment:
     env = jinja2.Environment(
         loader=jinja2.PackageLoader("weekly_close.report", "templates"),
@@ -73,6 +175,11 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         ratio=format_ratio,
         points=format_points,
         count=format_count,
+        times=format_times,
+        net_debt=format_net_debt,
+        f_score=format_f_score,
+        bp=format_basis_points,
+        signed_amount=_signed_amount,
         anchor=heading_anchor,
         direction=direction,
         long_date=long_date,
@@ -82,13 +189,23 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         world_flag=world_flag,
         inline_md=lambda text: Markup(inline_markdown(text)),
         sparkline=sparkline_svg,
+        score_text=score_text,
+        score_dots=score_dots,
+        headline=headline,
+        verdict=verdict,
+        surprise=surprise_text,
+        lens_value=lens_value,
+        nav_gap=nav_gap,
+        lens_name=lambda kind: {"investment": "investment company", "property": "property company"}.get(kind, kind),
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
+        email_changes=lambda html: Markup(email_changes(str(escape(html)))),
+        plain=plain_text,
     )
     return env
 
 
-@lru_cache(maxsize=None)
+@cache
 def _env(kind: str) -> jinja2.Environment:
     return _environment(autoescape=kind == "html")
 
@@ -101,24 +218,69 @@ def _standouts(report: WeeklyReport) -> list[str]:
     ]
 
 
-def render_stock_markdown(stock: StockSnapshot) -> str:
+# Terms beginner mode always explains, because every report uses them.
+ALWAYS_EXPLAINED = ("omxs30", "change")
+
+
+def report_audience(audience: str | None = None) -> str:
+    """``standard`` or ``beginner``: the argument, else ``WEEKLY_CLOSE_AUDIENCE``."""
+    value = (audience or os.environ.get("WEEKLY_CLOSE_AUDIENCE") or "standard").strip().lower()
+    return check_audience(value)
+
+
+def check_audience(audience: str) -> str:
+    if audience not in AUDIENCES:
+        raise ValueError(f"unknown audience {audience!r}; use one of {', '.join(AUDIENCES)}")
+    return audience
+
+
+def _beginner_context(report: WeeklyReport, audience: str) -> dict:
+    """What the templates need for beginner mode; empty lines and words otherwise."""
+    if check_audience(audience) != "beginner":
+        return {"beginner": False, "explanations": {}, "words": [], "glossary": {}}
+    glossary = load_glossary()
+    explanations = explain_report(report)
+    words = [glossary[key] for key in terms_used(explanations, ALWAYS_EXPLAINED) if key in glossary]
+    return {
+        "beginner": True,
+        "explanations": explanations,
+        "words": [term for term in words if term.plain],
+        "glossary": {key: term for key, term in glossary.terms.items() if term.plain},
+    }
+
+
+def render_stock_markdown(stock: StockSnapshot, explain: list[Explanation] | None = None) -> str:
     """One stock's section, as saved per stock in the database."""
-    text = _env("md").get_template("stock.md.j2").render(s=stock, m=stock.metrics).rstrip("\n")
+    text = _env("md").get_template("stock.md.j2").render(
+        s=stock, m=stock.metrics, explain=explain or []
+    ).rstrip("\n")
     return text if stock.error else text + "\n"
 
 
-def render_markdown(report: WeeklyReport) -> str:
+def render_markdown(report: WeeklyReport, audience: str = "standard") -> str:
+    """The Markdown report; ``audience="beginner"`` adds plain lines and a word list."""
+    context = _beginner_context(report, audience)
+    explanations = context["explanations"]
     text = _env("md").get_template("report.md.j2").render(
-        r=report, standouts=_standouts(report), stock_markdown=render_stock_markdown
+        r=report,
+        standouts=_standouts(report),
+        stock_markdown=lambda stock: render_stock_markdown(stock, explanations.get(stock.ticker)),
+        **context,
     )
     # The template ends every stock with a blank line; the file ends after one newline.
     return text[:-1] if text.endswith("\n") else text
 
 
-def render_html(report: WeeklyReport) -> str:
-    """The desktop page: overview in two columns, one card per stock."""
+def render_html(report: WeeklyReport, audience: str = "standard") -> str:
+    """The desktop page: overview in two columns, one card per stock.
+
+    For beginners, each card gets "What this means" lines, terms get an "i"
+    button that opens their definition, and a switch hides the plain lines.
+    """
+    context = _beginner_context(report, audience)
+    style = STYLE + BEGINNER_STYLE if context["beginner"] else STYLE
     return _env("html").get_template("report.html.j2").render(
-        r=report, standouts=_standouts(report), style=STYLE
+        r=report, standouts=_standouts(report), style=style, **context
     )
 
 
@@ -137,21 +299,37 @@ def price_series(report: WeeklyReport) -> list[dict]:
     ]
 
 
-def render_web_edition(report: WeeklyReport, previous=None, following=None) -> str:
+def render_web_edition(
+    report: WeeklyReport, previous=None, following=None, audience: str = "standard"
+) -> str:
     """The week's page on the web: the desktop page plus archive links and live charts.
 
     ``previous`` and ``following`` are the neighbouring editions (objects with
-    ``slug`` and ``week``), or None.
+    ``slug`` and ``week``), or None. ``audience="beginner"`` adds the
+    plain-language notes and definitions, as on the desktop page.
     """
+    context = _beginner_context(report, audience)
     return _env("html").get_template("web.html.j2").render(
         r=report,
         standouts=_standouts(report),
-        style=STYLE,
+        style=STYLE + BEGINNER_STYLE if context["beginner"] else STYLE,
         web_style=WEB_STYLE,
         previous=previous,
         following=following,
         series=price_series(report),
+        trend_closes={row.ticker: row.closes for row in report.overview},
+        **context,
     )
+
+
+def render_holdings(report: WeeklyReport, book) -> str:
+    """The private holdings page (``holdings.py``); never part of the web edition."""
+    return _env("html").get_template("holdings.html.j2").render(r=report, book=book, style=STYLE)
+
+
+def render_dashboard(data: dict) -> str:
+    """The web edition's dashboard page over every stored week (``web/dashboard.py``)."""
+    return _env("html").get_template("dashboard.html.j2").render(data=data, style=STYLE, web_style=WEB_STYLE)
 
 
 def render_archive(editions) -> str:
@@ -159,3 +337,29 @@ def render_archive(editions) -> str:
     return _env("html").get_template("archive.html.j2").render(
         editions=list(editions), style=STYLE, web_style=WEB_STYLE
     )
+
+
+# The teaser lists at most this many "Coming up" events; the edition has them all.
+EMAIL_COMING_UP_LIMIT = 5
+
+
+def _email_context(report: WeeklyReport, edition_url: str | None) -> dict:
+    currencies = sorted({row.currency for row in report.overview if row.currency})
+    preheader = plain_text(report.week_summary[0]) if report.week_summary else ""
+    return {
+        "r": report,
+        "edition_url": edition_url,
+        "coming_up": report.coming_up[:EMAIL_COMING_UP_LIMIT],
+        "currencies": currencies,
+        "preheader": preheader,
+    }
+
+
+def render_email_html(report: WeeklyReport, edition_url: str | None = None) -> str:
+    """The teaser email: two-minute summary, at-a-glance table, link to the edition."""
+    return _env("html").get_template("email.html.j2").render(**_email_context(report, edition_url))
+
+
+def render_email_text(report: WeeklyReport, edition_url: str | None = None) -> str:
+    """The teaser as plain text, for mail apps that don't show HTML."""
+    return _env("md").get_template("email.txt.j2").render(**_email_context(report, edition_url))

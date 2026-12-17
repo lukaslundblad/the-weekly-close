@@ -1,0 +1,41 @@
+The Weekly Close: week {{ r.week }}
+Prices as of {{ r.prices_as_of | long_date }}
+{% if edition_url %}
+
+Read the full edition: {{ edition_url }}
+{% endif %}
+{% if r.week_summary %}
+
+THE WEEK IN TWO MINUTES
+
+{% for line in r.week_summary %}
+- {{ line | plain }}
+{% endfor %}
+{% endif %}
+{% if r.overview %}
+
+AT A GLANCE (1 week, 6 months, last close)
+
+{% for row in r.overview %}
+- {{ row.ticker }}: {{ row.one_week | signed }}, {{ row.six_months | signed }}, {{ row.last | currency(row.currency) }}
+{% endfor %}
+{% if r.overview_missing %}
+No price data: {{ r.overview_missing | join(", ") }}.
+{% endif %}
+{% endif %}
+{% if coming_up %}
+
+COMING UP
+
+{% for event in coming_up %}
+- {{ event.day | short_date }}: {{ event.ticker }} {{ event.what }}
+{% endfor %}
+{% endif %}
+
+{% if edition_url %}
+Every stock in full: {{ edition_url }}
+{% else %}
+The full report is attached.
+{% endif %}
+
+Takeaways and things to watch, never buy or sell calls. Not investment advice.

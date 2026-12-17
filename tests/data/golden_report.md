@@ -12,6 +12,14 @@
 - **Over six months:** SWEC-B.ST leads at +15.62%; VOLV-B.ST trails at -7.84%.
 - **No price data this week:** NOPRICE.ST.
 - **Insider cluster buys:** SWEC-B.ST (2 insiders) in the last 14 days.
+- **Thesis check:** your rule does not hold this week for SWEC-B.ST.
+
+## Signals this week
+
+- **SWEC-B.ST:** Insider purchase: CEO Åsa Bergman bought 762.0K SEK of shares on 2 Dec.
+- **SWEC-B.ST:** Cluster buy: 2 insiders bought in the last 14 days.
+- **SWEC-B.ST:** Short interest rose from 0.9% to 1.2%.
+- **VOLV-B.ST:** Fell 2.3% this week, 2.2 times its usual weekly move.
 
 ## World markets
 
@@ -44,6 +52,16 @@ Biggest moves this week, relative to each market's usual swings: Gold +5.23%, OM
 
 - **Thu 10 Dec:** SWEC-B.ST reports results
 
+## Swedish rates
+
+| Rate | Level | 1 week |
+| --- | ---: | ---: |
+| Riksbank policy rate | 1.75% | 0 bp |
+| Treasury bill, 3 months | 1.88% | -5 bp |
+| Government bond, 2 years | 1.64% | -7 bp |
+
+*Source: Sveriges Riksbank, latest values up to Fri 4 Dec.* *No data: Government bond, 10 years.*
+
 ## Watchlist
 
 ### At a glance
@@ -67,6 +85,20 @@ No price data: NOPRICE.ST, BROKEN.ST.
 
 - The price is 6% below its 52-week high.
 
+### What changed since week 48
+
+- P/E rose from 21.0 to 24.3.
+- Operating margin rose from 8.5% to 9.1%.
+- 12-1 month momentum turned positive (+18.3%).
+- Insider buying started: 2 insiders bought shares.
+
+### Your thesis
+
+*steady margin gains*
+
+- Holds: operating margin 9.1% (rule: > 8.0%)
+- Broken: EV/EBIT 19.84 (rule: < 18)
+
 ### Recent price chart
 
 ![SWEC-B.ST last 30 days](graphs/SWEC-B.ST_last_30d.png)
@@ -89,6 +121,11 @@ No price data: NOPRICE.ST, BROKEN.ST.
 - Volatility (6 months, yearly rate): 7.47%
 - Largest fall from a high (6 months): -3.04%
 - Momentum (12 months, skipping the last month): +18.34%
+- Piotroski F-score: 7/9
+- Net debt / EBITDA: 1.4
+- Interest cover: 11.8x
+- Free cash flow yield: 4.61%
+- Dividend cover (free cash flow): 1.9x
 
 ### Recent news
 
@@ -131,6 +168,11 @@ Sweco AB provides architecture and engineering consultancy services.
 
 - 4 buy · 2 hold · 0 sell (6 analysts)
 
+### Earnings and estimates
+
+- Latest results (2026-10-23): EPS 1.92 against an estimate of 1.76, a 9.1% beat
+- Estimates for this year: 3 raised and 1 cut in the last 30 days; the average moved +4.20% in 90 days
+
 ### Earnings calendar
 
 - Next report: 2026-12-10 (EPS estimate 1.85, range 1.70–2.00)
@@ -161,6 +203,12 @@ Neutral-to-moderate upside if market conditions stabilize.
 
 - The price is 24% below its 52-week high.
 
+### Your thesis
+
+*cheap cyclical*
+
+- Holds: P/E 11.2 (rule: < 12)
+
 ### Recent price chart
 
 ![VOLV-B.ST last 30 days](graphs/VOLV-B.ST_last_30d.png)
@@ -183,10 +231,19 @@ Neutral-to-moderate upside if market conditions stabilize.
 - Volatility (6 months, yearly rate): 7.46%
 - Largest fall from a high (6 months): -15.49%
 - Momentum (12 months, skipping the last month): -7.21%
+- Piotroski F-score: 5/8
+- Net debt / EBITDA: net cash
+- Interest cover: N/A
+- Free cash flow yield: N/A
+- Dividend cover (free cash flow): N/A
 
 ### Insider activity
 
 - Jane Doe: Purchase (1000 shares, 280000)
+
+### Earnings and estimates
+
+- Estimates for this year: 0 raised and 4 cut in the last 30 days
 
 ### Earnings calendar
 

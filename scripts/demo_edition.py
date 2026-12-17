@@ -1,0 +1,134 @@
+"""Build two demo weeks from fixed offline data, for checking how the output looks.
+
+    uv run python scripts/demo_edition.py output/demo
+    uv run python -m weekly_close.web --site output/demo/site output/demo/weekly_close_*.json
+
+Uses the test fixture (tests/report_fixture.py) plus two more stocks, so the
+scorecard ranks and an investment company gets a sector lens (the AI answer
+is faked). Week 48's numbers differ, so "What changed" and the dashboard show
+movement. Needs no network and no API key.
+"""
+import copy
+import datetime as dt
+import json
+import shutil
+import sys
+from contextlib import ExitStack
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "tests"))
+import report_fixture as fx  # noqa: E402
+
+OUT = Path(sys.argv[1])
+
+# Two more stocks so the scorecard can rank, and an investment company for the sector lens.
+fx.HISTORIES["INVE-B.ST"] = fx._history(290.0, 0.0012)
+fx.HISTORIES["ATCO-A.ST"] = fx._history(180.0, 0.0002)
+fx.METRICS["INVE-B.ST"] = {"pe_ratio": 8.1, "forward_pe": None, "peg_ratio": None, "eps": 38.2, "dividend_yield": 0.0152,
+    "market_cap": 900_000_000_000, "beta": 1.05, "fifty_two_week_low": 230.0, "fifty_two_week_high": 312.0,
+    "average_volume": 2_100_000, "currency": "SEK"}
+fx.METRICS["ATCO-A.ST"] = {"pe_ratio": 29.4, "forward_pe": 27.0, "peg_ratio": 2.3, "eps": 6.2, "dividend_yield": 0.016,
+    "market_cap": 870_000_000_000, "beta": 1.1, "fifty_two_week_low": 150.0, "fifty_two_week_high": 200.0,
+    "average_volume": 5_000_000, "currency": "SEK"}
+fx.FUNDAMENTALS["INVE-B.ST"] = {"ev_to_ebit": 7.5, "gross_profit_to_assets": 0.05, "roic": 0.06, "operating_margin": 0.55,
+    "operating_margin_change": 0.02, "f_score": 6, "f_score_checks": 9, "net_debt_to_ebitda": 1.1, "interest_cover": 9.0,
+    "fcf_yield": 0.02, "dividend_cover": 1.3}
+fx.FUNDAMENTALS["ATCO-A.ST"] = {"ev_to_ebit": 22.0, "gross_profit_to_assets": 0.38, "roic": 0.27, "operating_margin": 0.21,
+    "operating_margin_change": 0.004, "f_score": 8, "f_score_checks": 9, "net_debt_to_ebitda": 0.4, "interest_cover": 40.0,
+    "fcf_yield": 0.031, "dividend_cover": 1.6}
+fx.MOMENTUM.update({"INVE-B.ST": 0.22, "ATCO-A.ST": 0.05})
+fx.SNAPSHOTS["INVE-B.ST"] = {"name": "Investor AB", "sector": "Financial Services", "industry": "Asset Management",
+    "country": "Sweden", "website": "https://www.investorab.com", "long_business_summary": "Investor is an investment company."}
+fx.SNAPSHOTS["ATCO-A.ST"] = {"name": "Atlas Copco AB", "sector": "Industrials", "industry": "Specialty Industrial Machinery",
+    "country": "Sweden", "website": "https://www.atlascopcogroup.com", "long_business_summary": "Compressors and tools."}
+REPORT_TEXT = ("Interim report January-September 2026. Adjusted net asset value amounted to SEK 1,020 bn "
+               "(SEK 333 per share) on September 30, 2026. Total shareholder return was 12 percent.")
+fx.PRESS["Investor AB"] = [{"title": "Investor interim report January-September 2026",
+    "link": "https://news.cision.com/investor/r/q3", "pubDate": "2026-10-17T07:00:00+00:00",
+    "type": "FinancialReport", "content": REPORT_TEXT}]
+from weekly_close.watchlist import Entry  # noqa: E402
+fx.WATCHLIST.extend([Entry("INVE-B.ST", "Investor AB", None, None), Entry("ATCO-A.ST", "Atlas Copco AB", None, None)])
+TICKERS = ["SWEC-B.ST", "VOLV-B.ST", "INVE-B.ST", "ATCO-A.ST", "NOPRICE.ST", "BROKEN.ST"]
+LENS_ANSWER = json.dumps({"nav_per_share": {"value": 333, "quote": "Adjusted net asset value amounted to SEK 1,020 bn (SEK 333 per share) on September 30, 2026."}})
+
+
+def run(now: dt.datetime) -> str:
+    """One offline report run with "now" fixed; returns the Markdown path."""
+    work = OUT / "work"
+    work.mkdir(parents=True, exist_ok=True)
+
+    class FixedDatetime(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.replace(tzinfo=tz) if tz else now
+
+    class FixedDate(dt.date):
+        @classmethod
+        def today(cls):
+            return now.date()
+
+    sp = fx._section_patch
+    patches = [
+        patch.dict("os.environ", {
+            "WEEKLY_CLOSE_STATE_PATH": str(work / "seen_news.json"),
+            "LLM_MOCK": "1", "GOOGLE_API_KEY": "", "GEMINI_API_KEY": "",
+        }),
+        sp("datetime", FixedDatetime),
+        sp("date", FixedDate),
+        sp("fetch_stock_data", side_effect=fx._stock_data),
+        sp("fetch_index_data", side_effect=lambda s, days: fx.HISTORIES.get(s)),
+        sp("fetch_stock_metrics", side_effect=fx._metrics),
+        sp("collect_registers", side_effect=fx._registers),
+        sp("fetch_fundamentals", side_effect=lambda t: dict(fx.FUNDAMENTALS.get(t, {}))),
+        sp("fetch_momentum", side_effect=lambda t: fx.MOMENTUM.get(t)),
+        sp("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in fx.NEWS.get(t, [])]),
+        sp("fetch_company_snapshot", side_effect=lambda t: dict(fx.SNAPSHOTS.get(t, {}))),
+        sp("fetch_company_press_releases", side_effect=fx._press),
+        sp("fetch_basic_ownership_info", side_effect=lambda t: dict(fx.OWNERSHIP.get(t, {}))),
+        sp("fetch_insider_transactions", side_effect=lambda t, max_items=5: fx.INSIDERS.get(t, [])),
+        sp("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: fx.ANALYSTS.get(t, [])),
+        sp("fetch_earnings_calendar", side_effect=lambda t, max_items=5: fx.CALENDAR.get(t, [])),
+        sp("prefetch_prices"),
+        sp("load_watchlist", side_effect=lambda: list(fx.WATCHLIST)),
+        sp("fetch_estimates", side_effect=lambda t: fx.ESTIMATES.get(t)),
+        patch("weekly_close.rates._get_json", side_effect=fx._riksbank),
+        patch("weekly_close.world.fetch_world_closes", side_effect=fx._world_closes),
+        patch("weekly_close.sectors.is_llm_enabled", return_value=True),
+        patch("weekly_close.sectors._complete", return_value=LENS_ANSWER),
+        sp("OUTPUT_DIR", OUT),
+        sp("save_report_file"),
+    ]
+    with ExitStack() as stack:
+        for item in patches:
+            stack.enter_context(item)
+        from weekly_close.report.builder import generate_weekly_report
+
+        return generate_weekly_report(MagicMock(), list(TICKERS), include_outlook=True)
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    saved = copy.deepcopy((fx.METRICS, fx.FUNDAMENTALS, fx.MOMENTUM, fx.HISTORIES))
+    # Week 48: other prices and numbers, so week 49 has something to compare with.
+    fx.METRICS["SWEC-B.ST"]["pe_ratio"] = 21.0
+    fx.METRICS["VOLV-B.ST"]["pe_ratio"] = 13.0
+    fx.FUNDAMENTALS["SWEC-B.ST"]["operating_margin"] = 0.080
+    fx.FUNDAMENTALS["ATCO-A.ST"]["roic"] = 0.25
+    fx.MOMENTUM["SWEC-B.ST"] = -0.02
+    fx.MOMENTUM["INVE-B.ST"] = 0.15
+    for ticker, factor in {"SWEC-B.ST": 0.95, "VOLV-B.ST": 1.04, "INVE-B.ST": 0.97, "ATCO-A.ST": 1.01}.items():
+        history = fx.HISTORIES[ticker].copy()
+        history["Close"] = history["Close"] * factor
+        fx.HISTORIES[ticker] = history
+    print(run(dt.datetime(2026, 11, 29, 7, 30)))
+    for current, original in zip((fx.METRICS, fx.FUNDAMENTALS, fx.MOMENTUM, fx.HISTORIES), saved, strict=True):
+        current.clear()
+        current.update(original)
+    print(run(fx.NOW))
+    shutil.copytree(REPO / "output" / "graphs", OUT / "graphs", dirs_exist_ok=True)
+
+
+if __name__ == "__main__":
+    main()

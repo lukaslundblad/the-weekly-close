@@ -10,9 +10,9 @@ import logging
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, UTC
 from pathlib import Path
-from typing import Iterable
+from collections.abc import Iterable
 
 from weekly_close.company_data import (
     fetch_analyst_recommendations,
@@ -23,7 +23,9 @@ from weekly_close.company_data import (
     fetch_ticker_news,
 )
 from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
+from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
+from weekly_close.history import apply_history
 from weekly_close.llm.client import LLMUnavailableError, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
@@ -33,6 +35,7 @@ from weekly_close.market_data import (
     summarize_performance,
 )
 from weekly_close import run_summary, yahoo
+from weekly_close.rates import fetch_rates
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
@@ -63,13 +66,17 @@ from weekly_close.report.model import (
     StockSnapshot,
     WeeklyReport,
 )
-from weekly_close.report.render import render_html, render_markdown, render_stock_markdown
+from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
+from weekly_close.report.scorecard import apply_scorecards, apply_signals
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
+from weekly_close.sectors import classify as classify_sector, extract_lens
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
+from weekly_close.thesis import check as check_thesis
+from weekly_close.watchlist import load_watchlist
 from weekly_close.world import fetch_world_markets
 
 log = logging.getLogger(__name__)
@@ -115,7 +122,7 @@ PRESS_RELEASE_STALE_DAYS = 180
 
 def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRelease], str | None]:
     """The releases to show, newest first, and a note when only an older one is shown."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
 
     dated = []
     for release in releases:
@@ -124,7 +131,7 @@ def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRel
         except ValueError:
             continue
         if published.tzinfo is None:
-            published = published.replace(tzinfo=timezone.utc)
+            published = published.replace(tzinfo=UTC)
         dated.append((published, release))
     dated.sort(key=lambda pair: pair[0], reverse=True)
 
@@ -492,6 +499,7 @@ def collect_stock(
     )
     stock.press_releases, stock.press_note = select_press_releases(press_releases)
     stock.company = _company(snapshot)
+    stock.name = company_search_name(snapshot.get("name"))
     if registers is not None:
         stock.insider_buying = _insider_buying(registers.insiders(snapshot.get("name")))
         stock.short_interest = _short_interest(registers.short_interest(ticker, snapshot.get("name")))
@@ -504,11 +512,34 @@ def collect_stock(
     stock.earnings = [
         line for item in fetch_earnings_calendar(ticker, max_items=3) for line in _earnings_lines(item)
     ]
+    stock.estimates = fetch_estimates(ticker)
 
     if include_outlook:
+        stock.sector_lens = _sector_lens(ticker, snapshot, press_releases, stock.last_close)
         stock.outlook_requested = True
         stock.outlook = _outlook(ticker, metrics, performance, news, ownership, press_releases)
     return stock
+
+
+def _sector_lens(ticker, snapshot, press_releases, price):
+    """Sector numbers from the newest financial report's text; None for other sectors or without it."""
+    kind = classify_sector(ticker, snapshot.get("sector"), snapshot.get("industry"))
+    if kind is None:
+        return None
+    report = next(
+        (pr for pr in press_releases if pr.get("type") == "FinancialReport" and pr.get("content")), None
+    )
+    if report is None:
+        return None
+    return extract_lens(
+        kind,
+        snapshot.get("name") or ticker,
+        report.get("title") or "financial report",
+        (report.get("pubDate") or "")[:10],
+        report["content"],
+        price,
+        cache_path=LLM_CACHE_PATH,
+    )
 
 
 def _outlook(ticker, metrics, performance, news, ownership, press_releases) -> Outlook | None:
@@ -586,11 +617,16 @@ def prefetch_prices(tickers: Iterable[str]) -> None:
         list(pool.map(fetch, tickers))
 
 
-def generate_weekly_report(connection, tickers: Iterable[str], include_outlook: bool = True) -> str:
+def generate_weekly_report(
+    connection, tickers: Iterable[str], include_outlook: bool = True, audience: str | None = None
+) -> str:
     """Collect, render and save the report; returns the Markdown file's path.
 
     The same report is written as ``.json`` (the data), ``.md`` and ``.html``.
+    ``audience="beginner"`` (or ``WEEKLY_CLOSE_AUDIENCE=beginner``) renders the
+    Markdown and HTML with plain-language notes; the data is the same.
     """
+    audience = report_audience(audience)
     tickers = list(tickers)
     with yahoo.run_cache(), run_summary.tracking():
         log.info("Generating the report for %d stock(s)", len(tickers))
@@ -599,7 +635,7 @@ def generate_weekly_report(connection, tickers: Iterable[str], include_outlook: 
         for ticker, section in stock_sections:
             # SQLite connections belong to one thread, so sections are saved here.
             save_report(connection, ticker, section)
-        return save_report_files(connection, report)
+        return save_report_files(connection, report, audience)
 
 
 def new_report(generated: datetime) -> WeeklyReport:
@@ -620,6 +656,7 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     report = new_report(datetime.now())
     report.week_summary = collect_week_summary(tickers)
     report.world = fetch_world_markets()
+    report.rates = fetch_rates(date.fromisoformat(report.prices_as_of))
     try:
         report.indexes = collect_indexes()
     except Exception as exc:
@@ -645,7 +682,34 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     _save_seen_safely(seen)
     save_registers_state(registers)
     report.week_summary.extend(_cluster_lines(report.stocks))
+    apply_scorecards(report.stocks)
+    apply_signals(report.stocks, report.prices_as_of)
+    apply_theses(report.stocks)
+    report.week_summary.extend(thesis_lines(report.stocks))
     return report
+
+
+def thesis_lines(stocks: list[StockSnapshot]) -> list[str]:
+    """The summary line naming stocks whose thesis rule is broken this week."""
+    broken = [stock.ticker for stock in stocks if stock.has_prices and stock.thesis and stock.thesis.holds is False]
+    if not broken:
+        return []
+    return [f"**Thesis check:** your rule does not hold this week for {', '.join(broken)}."]
+
+
+def apply_theses(stocks: list[StockSnapshot]) -> None:
+    """Check each stock's thesis from the watchlist file; a missing or unreadable file means none."""
+    try:
+        entries = {entry.ticker: entry for entry in load_watchlist()}
+    except (OSError, ValueError) as exc:
+        log.warning("could not read theses from the watchlist: %r", exc)
+        return
+    for stock in stocks:
+        entry = entries.get(stock.ticker)
+        if entry is not None:
+            stock.thesis = check_thesis(stock, entry.thesis, entry.watch)
+            if not stock.name and entry.name:
+                stock.name = entry.name  # Yahoo has no name: use the one in the watchlist
 
 
 def collect_registers() -> Registers:
@@ -687,15 +751,20 @@ def report_path_for(generated: str, suffix: str = ".md") -> Path:
     return OUTPUT_DIR / f"{REPORT_FILE_PREFIX}{safe_name}{suffix}"
 
 
-def save_report_files(connection, report: WeeklyReport) -> str:
-    """Write the JSON data, the Markdown and the HTML; returns the Markdown path."""
+def save_report_files(connection, report: WeeklyReport, audience: str = "standard") -> str:
+    """Store the week's numbers, then write the JSON data, the Markdown and the HTML.
+
+    Returns the Markdown path. Storing the week first fills each stock's
+    "What changed" lines from the newest earlier week.
+    """
+    apply_history(report)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     markdown_path = report_path_for(report.generated)
     report.save(markdown_path.with_suffix(".json"))
-    text = render_markdown(report)
+    text = render_markdown(report, audience)
     markdown_path.write_text(text, encoding="utf-8")
     try:
-        markdown_path.with_suffix(".html").write_text(render_html(report), encoding="utf-8")
+        markdown_path.with_suffix(".html").write_text(render_html(report, audience), encoding="utf-8")
     except Exception as exc:  # The HTML page is a convenience; the report is saved.
         log.warning("could not write the HTML page: %r", exc)
     save_report_file(

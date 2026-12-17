@@ -1,6 +1,6 @@
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, UTC
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pandas as pd
@@ -92,9 +92,9 @@ class TestAnalystRatings(unittest.TestCase):
 
 class TestPressReleaseLines(unittest.TestCase):
     def setUp(self):
-        from datetime import datetime, timezone
+        from datetime import datetime
 
-        self.now = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        self.now = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
 
     def test_recent_releases_newest_first(self):
         releases = [
@@ -143,7 +143,7 @@ class TestPressReleasesInSection(unittest.TestCase):
     @patch("weekly_close.report.builder.fetch_stock_metrics", return_value={})
     @patch("weekly_close.report.builder.fetch_stock_data")
     def test_searches_by_company_name(self, stock_data_mock, _metrics, _plot, _news, snapshot_mock, press_mock, *_):
-        from datetime import datetime, timezone
+        from datetime import datetime
         from weekly_close.report.builder import build_markdown_section
 
         stock_data_mock.return_value = pd.DataFrame(
@@ -154,7 +154,7 @@ class TestPressReleasesInSection(unittest.TestCase):
             {
                 "title": "Repurchase of shares",
                 "link": "https://news.cision.com/bravida-holding-ab/r/x,c1",
-                "pubDate": datetime.now(timezone.utc).isoformat(),
+                "pubDate": datetime.now(UTC).isoformat(),
                 "type": "News",
             }
         ]
@@ -246,8 +246,11 @@ class TestReportGenerator(unittest.TestCase):
             output = Path(tmpdir) / "output"
             connection = MagicMock()
             with patch("weekly_close.report.builder.OUTPUT_DIR", output), \
+                    patch.dict("os.environ", {"WEEKLY_CLOSE_STATE_PATH": str(output / "seen_news.json")}), \
                     patch("weekly_close.report.builder.save_report_file") as save_mock:
                 report_path = save_report_files(connection, report)
+            # The week's numbers are stored next to the state, for next week's "What changed".
+            self.assertTrue((output / "history" / "2026-01.json").is_file())
 
             expected_path = output / "weekly_close_2026-01-01_00-00-00.md"
             # resolve(): Windows temp folders can be given as short 8.3 paths.
@@ -319,6 +322,7 @@ class TestReportGenerator(unittest.TestCase):
 class TestReportResilience(unittest.TestCase):
     """One failing stock or data source must not cost the whole report."""
 
+    @patch("weekly_close.report.builder.fetch_rates", return_value=None)
     @patch("weekly_close.report.builder.load_seen")
     @patch("weekly_close.report.builder._save_seen_safely")
     @patch("weekly_close.report.builder.prefetch_prices")
@@ -343,13 +347,14 @@ class TestReportResilience(unittest.TestCase):
             return StockSnapshot(ticker=ticker, error="no_prices")
 
         section_mock.side_effect = build
-        save_files_mock.side_effect = lambda connection, report: report
+        save_files_mock.side_effect = lambda connection, report, audience: report
         tickers = ["A.ST", "B.ST", "C.ST", "D.ST", "E.ST"]
         report = generate_weekly_report(MagicMock(), tickers, include_outlook=False)
 
         self.assertEqual([stock.ticker for stock in report.stocks], tickers)
         self.assertEqual([c.args[1] for c in save_report_mock.call_args_list], tickers)
 
+    @patch("weekly_close.report.builder.fetch_rates", return_value=None)
     @patch("weekly_close.report.builder.collect_registers", side_effect=lambda: Registers(today=date(2026, 12, 6)))
     @patch("weekly_close.report.builder.prefetch_prices")
     @patch("weekly_close.report.builder.save_report")
@@ -357,7 +362,7 @@ class TestReportResilience(unittest.TestCase):
     @patch("weekly_close.report.builder.collect_indexes")
     @patch("weekly_close.report.builder.collect_stock")
     def test_failing_stock_does_not_abort_the_report(
-        self, section_mock, index_mock, save_files_mock, save_report_mock, _prefetch, _registers
+        self, section_mock, index_mock, save_files_mock, save_report_mock, _prefetch, _registers, _rates
     ):
         from weekly_close.report.builder import generate_weekly_report
 
@@ -370,7 +375,7 @@ class TestReportResilience(unittest.TestCase):
 
         section_mock.side_effect = build
         index_mock.side_effect = RuntimeError("index source down")
-        save_files_mock.side_effect = lambda connection, report: render_markdown(report)
+        save_files_mock.side_effect = lambda connection, report, audience: render_markdown(report, audience)
 
         with self.assertLogs("weekly_close", level="INFO") as logs:
             report = generate_weekly_report(MagicMock(), ["BAD.ST", "GOOD.ST"], include_outlook=False)
@@ -494,6 +499,7 @@ class GoldenReportTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             fx.seed_seen_news(tmp)
+            fx.seed_history(tmp)
             with fx.offline_report(tmp), self.assertLogs("weekly_close", level="INFO"):
                 path = Path(generate_weekly_report(MagicMock(), list(fx.TICKERS), include_outlook=True))
             markdown = path.read_text(encoding="utf-8")
@@ -507,3 +513,4 @@ class GoldenReportTests(unittest.TestCase):
         self.assertEqual(render_markdown(data), markdown)
         self.assertEqual(html.count("<article "), len(fx.TICKERS))
         self.assertIn("Sweco wins &lt;big&gt; contract", html)
+        self.assertIn("<h2>Signals this week</h2>", html)

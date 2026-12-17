@@ -12,6 +12,9 @@ wheels/
 # Local data (watchlist + saved reports)
 bot_data.db
 
+# Your positions (private; see src/weekly_close/holdings.py)
+holdings.txt
+
 # Generated reports, charts and logs
 output/
 

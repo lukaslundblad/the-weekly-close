@@ -7,6 +7,8 @@ Layout of the site folder (``output/site/`` by default)::
     2026-49/report.json     the week's data (a copy of the run's .json)
     2026-49/graphs/*.png    the week's static charts
     2026-49/index.html      the week's page, rendered from report.json
+    feed.xml                an Atom feed of the latest weeks
+    dashboard/index.html    every stock's numbers over all stored weeks
 
 Every page is rebuilt from the stored ``report.json`` on each build, so a
 template change reaches old weeks too. Adding a week whose folder already
@@ -23,7 +25,9 @@ from pathlib import Path
 
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.model import WeeklyReport
-from weekly_close.report.render import render_archive, render_web_edition
+from weekly_close.report.render import render_archive, render_dashboard, render_web_edition
+from weekly_close.web.dashboard import dashboard_data
+from weekly_close.web.feed import FEED_NAME, render_feed, site_url
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +46,7 @@ class Edition:
     prices_as_of: str
     stocks: int
     summary: list[str] = field(default_factory=list)
+    generated: str = ""  # "YYYY-MM-DD HH:MM:SS", local time
 
 
 def week_slug(report: WeeklyReport) -> str:
@@ -109,6 +114,7 @@ def load_editions(site_dir: Path = SITE_DIR) -> list[tuple[Edition, WeeklyReport
                 prices_as_of=report.prices_as_of,
                 stocks=len(report.stocks),
                 summary=list(report.week_summary),
+                generated=report.generated,
             ),
             report,
         ))
@@ -121,17 +127,19 @@ _REDIRECT = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="refresh" content="0; url=../{slug}/">
-<link rel="canonical" href="../{slug}/">
+<meta http-equiv="refresh" content="0; url=../{slug}/index.html">
+<link rel="canonical" href="../{slug}/index.html">
 <title>The Weekly Close: latest edition</title>
 </head>
-<body><p><a href="../{slug}/">Go to the latest edition (week {week}, {week_year})</a>.</p></body>
+<body><p><a href="../{slug}/index.html">Go to the latest edition (week {week}, {week_year})</a>.</p></body>
 </html>
 """
 
 
-def build_site(site_dir: Path = SITE_DIR) -> list[Edition]:
+def build_site(site_dir: Path = SITE_DIR, audience: str = "standard") -> list[Edition]:
     """Render every week's page, the archive and the ``latest/`` redirect.
+
+    ``audience="beginner"`` renders the week pages in beginner mode.
 
     Returns the editions, newest first.
     """
@@ -142,9 +150,14 @@ def build_site(site_dir: Path = SITE_DIR) -> list[Edition]:
     for position, (edition, report) in enumerate(loaded):
         following = editions[position - 1] if position > 0 else None
         previous = editions[position + 1] if position + 1 < len(editions) else None
-        page = render_web_edition(report, previous=previous, following=following)
+        page = render_web_edition(report, previous=previous, following=following, audience=audience)
         (site_dir / edition.slug / "index.html").write_text(page, encoding="utf-8")
     (site_dir / "index.html").write_text(render_archive(editions), encoding="utf-8")
+    (site_dir / FEED_NAME).write_text(render_feed(editions, site_url()), encoding="utf-8")
+    dashboard_dir = site_dir / "dashboard"
+    dashboard_dir.mkdir(exist_ok=True)
+    data = dashboard_data([(edition.slug, report) for edition, report in loaded])
+    (dashboard_dir / "index.html").write_text(render_dashboard(data), encoding="utf-8")
     latest_dir = site_dir / "latest"
     if editions:
         latest = editions[0]
@@ -155,3 +168,24 @@ def build_site(site_dir: Path = SITE_DIR) -> list[Edition]:
     elif latest_dir.exists():
         shutil.rmtree(latest_dir)
     return editions
+
+
+def open_edition(report_json: Path | None, site_dir: Path = SITE_DIR, audience: str = "standard", opener=None) -> Path | None:
+    """Add a report to the site, rebuild it, and open the newest week in the browser.
+
+    The pages link to ``index.html`` files directly, so they work opened from
+    disk, without a web server. Returns the page opened, or None when the site
+    has no edition. ``opener`` takes a URL (default: ``webbrowser.open``).
+    """
+    if report_json is not None:
+        add_edition(Path(report_json), site_dir)
+    editions = build_site(site_dir, audience)
+    if not editions:
+        return None
+    page = (Path(site_dir) / editions[0].slug / "index.html").resolve()
+    if opener is None:
+        import webbrowser
+
+        opener = webbrowser.open
+    opener(page.as_uri())
+    return page

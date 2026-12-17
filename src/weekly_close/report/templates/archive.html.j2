@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>The Weekly Close: all editions</title>
+<link rel="alternate" type="application/atom+xml" title="The Weekly Close" href="feed.xml">
 <style>{{ style | safe }}</style>
 <style>{{ web_style | safe }}</style>
 </head>
@@ -13,7 +14,7 @@
 <header><h1>The Weekly Close</h1><p><em>A weekly market briefing for a personal watchlist. {{ editions | length }} edition{{ "" if editions | length == 1 else "s" }}.</em></p></header>
 {% if editions %}
 {% set latest = editions[0] %}
-<section class="lead"><h2><a href="{{ latest.slug }}/">Latest: week {{ latest.week }}, {{ latest.week_year }}</a></h2>
+<section class="lead"><h2><a href="{{ latest.slug }}/index.html">Latest: week {{ latest.week }}, {{ latest.week_year }}</a></h2>
 <p><em>Prices as of {{ latest.prices_as_of | long_date }}</em></p>
 {% if latest.summary %}
 <ul>
@@ -23,12 +24,13 @@
 </ul>
 {% endif %}
 </section>
+<p><a href="dashboard/index.html">Dashboard: every stock's numbers over all {{ editions | length }} week{{ "" if editions | length == 1 else "s" }}</a></p>
 <section><h2>Archive</h2>
 <table>
 <thead><tr><th>Edition</th><th>Prices as of</th><th>Stocks</th></tr></thead>
 <tbody>
 {% for edition in editions %}
-<tr><td><a href="{{ edition.slug }}/">Week {{ edition.week }}, {{ edition.week_year }}</a></td><td>{{ edition.prices_as_of | long_date }}</td><td>{{ edition.stocks }}</td></tr>
+<tr><td><a href="{{ edition.slug }}/index.html">Week {{ edition.week }}, {{ edition.week_year }}</a></td><td>{{ edition.prices_as_of | long_date }}</td><td>{{ edition.stocks }}</td></tr>
 {% endfor %}
 </tbody>
 </table>

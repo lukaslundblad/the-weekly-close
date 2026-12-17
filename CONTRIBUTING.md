@@ -19,7 +19,9 @@ English only: code, identifiers, comments, docs, reports and commit messages. Th
 
 - `main` is protected and only changes through pull requests with passing CI.
 - One branch per scoped change, named with a prefix: `feat/`, `fix/`, `refactor/`, `docs/`, `ci/`, `chore/`, `test/`.
-- Keep pull requests small and merge them early; delete the branch after merging.
+- This is a high-tempo project with fast CI/CD: the goal is to deliver as much as possible. CI (tests, lint, build) is what keeps it safe.
+- Claude tests everything itself before handing over: tests and lint, then every output rendered and screenshotted (`scripts/demo_edition.py` gives offline demo weeks). The maintainer only looks at the finished result, with screenshots, and is never handed a manual test checklist.
+- Open pull requests are batched: they are squashed together into one integration branch with one pull request to `main`. The maintainer tests that branch, and it is merged in one go when it works, instead of reviewing and testing each small change on its own. Delete the branches after merging.
 
 ## Commit messages
 

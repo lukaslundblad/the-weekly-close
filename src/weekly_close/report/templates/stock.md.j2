@@ -19,6 +19,39 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% if s.context %}
 
 {% endif %}
+{% if s.changes %}
+### What changed since {{ s.changes_since }}
+
+{% for line in s.changes %}
+- {{ line }}
+{% endfor %}
+
+{% endif %}
+{% if s.scorecard %}
+### Scorecard
+
+*Rank in your watchlist, 1 (lowest) to 5 (highest). Risk 5 is the bumpiest ride.*
+
+{% for score in s.scorecard %}
+- {{ score.name }}: {{ score | score_text }}
+{% endfor %}
+
+{% endif %}
+{% if s.thesis %}
+### Your thesis
+
+{% if s.thesis.text %}
+*{{ s.thesis.text }}*
+
+{% endif %}
+{% for c in s.thesis.checks %}
+- {{ c.holds | verdict }}: {{ c.text }}
+{% endfor %}
+{% if s.thesis.note %}
+{{ s.thesis.note }}
+{% endif %}
+
+{% endif %}
 {% if s.chart %}
 ### Recent price chart
 
@@ -44,7 +77,31 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 - Volatility (6 months, yearly rate): {{ m.volatility | percent }}
 - Largest fall from a high (6 months): {{ m.max_drawdown | signed }}
 - Momentum (12 months, skipping the last month): {{ m.momentum_12_1 | signed }}
+- Piotroski F-score: {{ m | f_score }}
+- Net debt / EBITDA: {{ m.net_debt_to_ebitda | net_debt }}
+- Interest cover: {{ m.interest_cover | times }}
+- Free cash flow yield: {{ m.fcf_yield | percent }}
+- Dividend cover (free cash flow): {{ m.dividend_cover | times }}
 
+{% if explain %}
+#### What this means
+
+{% for line in explain %}
+- {{ line.text }}
+{% endfor %}
+
+{% endif %}
+{% if s.sector_lens %}
+{% set lens = s.sector_lens %}
+### Sector lens: {{ lens.kind | lens_name }}
+
+{% for f in lens.figures %}
+- {{ f.label }}: {{ f | lens_value(s.currency) }}{% if f.key == "nav_per_share" and lens.price_to_nav is not none %} (the share trades at {{ lens.price_to_nav | nav_gap }}){% endif %} · *"{{ f.quote }}"*
+{% endfor %}
+
+*From {{ lens.source_title }} ({{ lens.source_day }}), read by the AI and checked against the quoted text.*
+
+{% endif %}
 {% if s.news %}
 ### Recent news
 
@@ -121,6 +178,20 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 ### Analyst ratings
 
 - {{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analysts)
+
+{% endif %}
+{% if s.estimates %}
+{% set e = s.estimates %}
+### Earnings and estimates
+
+{% if e.surprise %}
+- Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ e.surprise.surprise | surprise }}{% endif %}
+
+{% endif %}
+{% if e.revisions %}
+- Estimates for {{ e.revisions.period }}: {{ e.revisions.up_30d }} raised and {{ e.revisions.down_30d }} cut in the last 30 days{% if e.revisions.change_90d is not none %}; the average moved {{ e.revisions.change_90d | signed }} in 90 days{% endif %}
+
+{% endif %}
 
 {% endif %}
 {% if s.earnings %}
