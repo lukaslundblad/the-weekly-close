@@ -9,11 +9,12 @@ from __future__ import annotations
 import logging
 import re
 import threading
-from concurrent.futures import ThreadPoolExecutor
+import time
 from datetime import date, datetime, timedelta, UTC
 from pathlib import Path
 from collections.abc import Iterable
 
+from weekly_close.deadline import call_with_deadline, map_with_deadline
 from weekly_close.company_data import (
     fetch_analyst_recommendations,
     fetch_basic_ownership_info,
@@ -584,9 +585,11 @@ def _collect_stock_safely(
     Data sources (yfinance, Cision, the LLM) fail in many small ways. One bad
     ticker or a changed response shape should not cost the whole report.
     """
+    started = time.monotonic()
     try:
         stock = collect_stock(ticker, include_outlook=include_outlook, seen=seen, registers=registers)
         run_summary.stock_done(ticker, ok=True)
+        log.info("%s done in %.0f s", ticker, time.monotonic() - started)
         return stock
     except Exception as exc:
         log.warning("%s section failed: %r", ticker, exc)
@@ -597,6 +600,33 @@ def _collect_stock_safely(
 # Stocks fetched at the same time. Each makes about ten network calls; a few
 # in parallel cut the run time without looking like a burst to Yahoo.
 STOCK_WORKERS = 4
+
+# Time limits in seconds. Every request already has its own timeout; these cap
+# the sum, so a source that answers slowly over and over can't stall the run.
+# A stock gets room for two LLM calls (outlook and sector lens) with a retry.
+PREFETCH_SECONDS_PER_STOCK = 90
+STOCK_SECONDS = 300
+STAGE_SECONDS = 180
+
+
+def _stage(label: str, fn, fallback):
+    """Run one overview stage with a progress line and a time limit.
+
+    A stage that runs out of time is counted as failed in the run summary and
+    gives ``fallback()``; the report goes on without it.
+    """
+    log.info("%s...", label)
+
+    def timed_out():
+        run_summary.section_failed(label)
+        return fallback()
+
+    return call_with_deadline(fn, timeout=STAGE_SECONDS, on_timeout=timed_out, name=label)
+
+
+def _stock_timed_out(ticker: str) -> StockSnapshot:
+    run_summary.stock_done(ticker, ok=False)
+    return StockSnapshot(ticker=ticker, error="TimeoutError")
 
 
 def prefetch_prices(tickers: Iterable[str]) -> None:
@@ -613,8 +643,9 @@ def prefetch_prices(tickers: Iterable[str]) -> None:
         except Exception:
             pass
 
-    with ThreadPoolExecutor(max_workers=STOCK_WORKERS) as pool:
-        list(pool.map(fetch, tickers))
+    map_with_deadline(
+        fetch, tickers, workers=STOCK_WORKERS, timeout=PREFETCH_SECONDS_PER_STOCK, on_timeout=lambda ticker: None
+    )
 
 
 def generate_weekly_report(
@@ -652,33 +683,41 @@ def new_report(generated: datetime) -> WeeklyReport:
 
 def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyReport:
     """Everything the report shows, as data. Never raises for a failing source."""
+    log.info("Prices for %d stock(s)...", len(tickers))
     prefetch_prices(tickers)
     report = new_report(datetime.now())
-    report.week_summary = collect_week_summary(tickers)
-    report.world = fetch_world_markets()
-    report.rates = fetch_rates(date.fromisoformat(report.prices_as_of))
+    report.week_summary = _stage("The week in two minutes", lambda: collect_week_summary(tickers), list)
+    report.world = _stage("World markets", fetch_world_markets, lambda: None)
+    rates_day = date.fromisoformat(report.prices_as_of)
+    report.rates = _stage("Swedish rates", lambda: fetch_rates(rates_day), lambda: None)
     try:
-        report.indexes = collect_indexes()
+        # The first chart also loads matplotlib, which can be slow just after an install.
+        report.indexes = _stage("Stockholm indexes and charts", collect_indexes, lambda: None)
     except Exception as exc:
         log.warning("index summary failed: %r", exc)
         run_summary.section_failed("index summary")
+        report.indexes = None
+    if report.indexes is None:
+        report.indexes = []
         report.indexes_failed = True
-    report.coming_up = collect_coming_up(tickers)
-    report.overview, report.overview_missing = collect_watchlist_overview(tickers)
+    report.coming_up = _stage("Coming up", lambda: collect_coming_up(tickers), list)
+    report.overview, report.overview_missing = _stage(
+        "Watchlist table", lambda: collect_watchlist_overview(tickers), lambda: ([], list(tickers))
+    )
     if not tickers:
         return report
 
     seen = load_seen()
-    registers = collect_registers()
-    with ThreadPoolExecutor(max_workers=STOCK_WORKERS) as pool:
-        report.stocks = list(
-            pool.map(
-                lambda ticker: _collect_stock_safely(
-                    ticker, include_outlook=include_outlook, seen=seen, registers=registers
-                ),
-                tickers,
-            )
-        )
+    today = date.today()
+    registers = _stage("Finansinspektionen registers", collect_registers, lambda: Registers(today=today))
+    log.info("Stock sections (%d at a time)...", STOCK_WORKERS)
+    report.stocks = map_with_deadline(
+        lambda ticker: _collect_stock_safely(ticker, include_outlook=include_outlook, seen=seen, registers=registers),
+        tickers,
+        workers=STOCK_WORKERS,
+        timeout=STOCK_SECONDS,
+        on_timeout=_stock_timed_out,
+    )
     _save_seen_safely(seen)
     save_registers_state(registers)
     report.week_summary.extend(_cluster_lines(report.stocks))

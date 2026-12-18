@@ -8,6 +8,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from weekly_close.certificates import use_system_certificates
 from weekly_close.llm.client import LLMUnavailableError, answer_question, is_llm_enabled
 from weekly_close.paths import DB_PATH, OUTPUT_DIR
 from weekly_close.report.builder import (
@@ -291,6 +292,7 @@ def run(argv: list[str] | None = None) -> None:
     """Entry point for the `weekly-close` command."""
     args = build_parser().parse_args(argv)
     configure_logging()
+    use_system_certificates()
     if args.command:
         connection = initialize_database(DB_PATH)
         try:
