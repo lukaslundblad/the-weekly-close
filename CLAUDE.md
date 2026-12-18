@@ -10,7 +10,7 @@ The Weekly Close produces a **weekly market briefing for a personal watchlist** 
 
 1. **Free to run.** Nothing may cost money: no paid APIs, paid LLM calls, hosting or services. Use free tiers only (Gemini free tier, yfinance, public RSS, GitHub Actions/Pages, Gmail SMTP). Flag any proposal that could incur cost before building it.
 2. **English only.** Code, identifiers, comments, docstrings, docs, reports, LLM prompts and output, commit messages and branch names. The one exception: keyword lists that match Swedish source text (e.g. `delårsrapport` in `src/weekly_close/news/cision.py`), kept in clearly named constants with an English comment.
-3. **Commits use the configured git identity.** No `Co-Authored-By` or "Generated with" trailers.
+3. **Commits use the configured git identity and credit the AI openly.** Every commit Claude writes ends with a `Co-Authored-By: Claude <noreply@anthropic.com>` trailer, so GitHub shows it as co-authored. No "Generated with" lines in commit messages.
 4. **`main` is protected.** Changes reach `main` only through a pull request with green CI, and only after the maintainer has approved the merge (usually one integration branch at a time, see Workflow). Ask briefly: *"`<branch>`: <one-line summary>, CI green. OK to merge into main?"* Never force-push without explicit approval.
 5. **No secrets in the repo.** API keys come from environment variables or GitHub Actions secrets.
 

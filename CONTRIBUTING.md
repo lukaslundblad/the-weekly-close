@@ -25,7 +25,7 @@ English only: code, identifiers, comments, docs, reports and commit messages. Th
 
 ## Commit messages
 
-[Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, e.g. `feat(report): add world status section`. Use the body to explain why.
+[Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, e.g. `feat(report): add world status section`. Use the body to explain why. Commits written with an AI assistant end with a `Co-Authored-By:` trailer naming it (for Claude: `Co-Authored-By: Claude <noreply@anthropic.com>`), so the history shows honestly who wrote what.
 
 ## Change levels
 
