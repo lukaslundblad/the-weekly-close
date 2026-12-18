@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Development
 
+- The README shows an example report: two screenshots of the web edition built from the offline demo data.
 - Dependencies: yfinance 1.8.0 (with curl_cffi 0.17), matplotlib 3.11.2, and `actions/deploy-pages` v5 in the Sunday workflow.
 - Stricter lint: ruff now also checks bugbear (B), pyupgrade (UP) and simplify (SIM) rules; the code was updated to match (modern type hints, `datetime.UTC`, fewer nested `with` blocks). CI runs mypy on `src/` as a non-blocking check.
 
