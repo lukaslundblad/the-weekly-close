@@ -208,6 +208,18 @@ class SiteTests(unittest.TestCase):
         self.assertIsNone(open_edition(None, self.site, opener=opened.append))
         self.assertEqual(opened, [])
 
+    def test_site_notice_is_a_banner_on_every_page_only_when_set(self):
+        add_edition(_save_run(self.run_dir, _report(49)), self.site)
+        pages = [self.site / "index.html", self.site / "2026-49" / "index.html", self.site / "dashboard" / "index.html"]
+        with patch.dict("os.environ", {"WEEKLY_CLOSE_SITE_NOTICE": "Demo <sample> data"}):
+            build_site(self.site)
+        for page in pages:
+            self.assertIn('<p class="site-notice" role="note">Demo &lt;sample&gt; data</p>', page.read_text(encoding="utf-8"))
+        with patch.dict("os.environ", {"WEEKLY_CLOSE_SITE_NOTICE": ""}):
+            build_site(self.site)
+        for page in pages:
+            self.assertNotIn('class="site-notice"', page.read_text(encoding="utf-8"))
+
     def test_empty_site_builds_an_empty_archive(self):
         self.assertEqual(build_site(self.site), [])
         self.assertIn("No editions yet.", (self.site / "index.html").read_text(encoding="utf-8"))

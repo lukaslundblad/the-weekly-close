@@ -202,7 +202,16 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         email_changes=lambda html: Markup(email_changes(str(escape(html)))),
         plain=plain_text,
     )
+    env.globals["site_notice"] = site_notice
     return env
+
+
+def site_notice() -> str:
+    """A banner line for every web page, from ``WEEKLY_CLOSE_SITE_NOTICE`` (read at render time).
+
+    The public demo uses it to say that its prices are sample data; unset, no banner.
+    """
+    return os.environ.get("WEEKLY_CLOSE_SITE_NOTICE", "").strip()
 
 
 @cache
