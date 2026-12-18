@@ -11,6 +11,7 @@
 </head>
 <body>
 <div class="page archive">
+{% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
 <header><h1>The Weekly Close</h1><p><em>A weekly market briefing for a personal watchlist. {{ editions | length }} edition{{ "" if editions | length == 1 else "s" }}.</em></p></header>
 {% if editions %}
 {% set latest = editions[0] %}
