@@ -11,6 +11,8 @@ A static site with one page per week and an archive. It is the desktop report pa
 
 - **Dashboard:** `/dashboard/` shows every stock's numbers over all stored weeks: pick a measure (last close, P/E, EV/EBIT, ROIC, operating margin, momentum, volatility, dividend yield, short interest) and get one small chart per stock with its first and latest value. Built from the weeks' `report.json`, so it needs no extra state. Plain SVG and JavaScript, like the price charts.
 
+**Public demo:** the `Demo site` workflow (`.github/workflows/demo-pages.yml`) builds two weeks from the offline demo data and publishes them to GitHub Pages on pushes to `main`, with a banner on every page set by `WEEKLY_CLOSE_SITE_NOTICE` (any text; unset means no banner). Pages hosts one site per repository, so the workflow does nothing while `WEB_EDITION_TARGET` is `github-pages`.
+
 Pages carry `noindex, nofollow`, so search engines are asked not to list them. That is a request, not access control.
 
 ## Build it locally

@@ -14,6 +14,7 @@
 </head>
 <body>
 <div class="page">
+{% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
 {% block masthead_nav %}{% endblock %}
 <header><h1>{{ title }}</h1><p><em>Prices as of {{ r.prices_as_of | long_date }} · generated {{ r.generated[:16] }}</em></p></header>
 {% if beginner is defined and beginner %}

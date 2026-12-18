@@ -6,6 +6,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Development
 
+- A public demo site: the new `Demo site` workflow builds the offline demo edition and publishes it to GitHub Pages on pushes to `main`, with a banner on every page saying the numbers are sample data (`WEEKLY_CLOSE_SITE_NOTICE`). It stands down if the real edition is published to GitHub Pages.
+- The README leads with what the project is for, a link to the demo, badges and a small architecture diagram, and has an **Engineering highlights** section; install and configuration details moved to [docs/setup.md](docs/setup.md).
 - The README shows an example report: two screenshots of the web edition built from the offline demo data.
 - Dependencies: yfinance 1.8.0 (with curl_cffi 0.17), matplotlib 3.11.2, and `actions/deploy-pages` v5 in the Sunday workflow.
 - Stricter lint: ruff now also checks bugbear (B), pyupgrade (UP) and simplify (SIM) rules; the code was updated to match (modern type hints, `datetime.UTC`, fewer nested `with` blocks). CI runs mypy on `src/` as a non-blocking check.

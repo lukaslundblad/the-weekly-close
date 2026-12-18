@@ -10,7 +10,7 @@ The Weekly Close produces a **weekly market briefing for a personal watchlist** 
 
 1. **Free to run.** Nothing may cost money: no paid APIs, paid LLM calls, hosting or services. Use free tiers only (Gemini free tier, yfinance, public RSS, GitHub Actions/Pages, Gmail SMTP). Flag any proposal that could incur cost before building it.
 2. **English only.** Code, identifiers, comments, docstrings, docs, reports, LLM prompts and output, commit messages and branch names. The one exception: keyword lists that match Swedish source text (e.g. `delårsrapport` in `src/weekly_close/news/cision.py`), kept in clearly named constants with an English comment.
-3. **Commits use the configured git identity.** No `Co-Authored-By` or "Generated with" trailers.
+3. **Commits use the configured git identity and credit the AI openly.** Every commit Claude writes ends with a `Co-Authored-By: Claude <noreply@anthropic.com>` trailer, so GitHub shows it as co-authored. No "Generated with" lines in commit messages.
 4. **`main` is protected.** Changes reach `main` only through a pull request with green CI, and only after the maintainer has approved the merge (usually one integration branch at a time, see Workflow). Ask briefly: *"`<branch>`: <one-line summary>, CI green. OK to merge into main?"* Never force-push without explicit approval.
 5. **No secrets in the repo.** API keys come from environment variables or GitHub Actions secrets.
 
@@ -92,11 +92,14 @@ Env vars:
 - `WEEKLY_CLOSE_AUDIENCE=standard|beginner` (default `standard`; `report --beginner` does the same): beginner mode for the Markdown and HTML.
 - `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`). Last week's short interest (`short_interest.json`) and the weekly history (`history/`) are kept in the same folder.
 - `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. `WEEKLY_CLOSE_WEB_URL`: the web edition's root, which the email links to. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
+- `WEEKLY_CLOSE_SITE_NOTICE`: a banner line on every web edition page (the public demo says its prices are sample data); unset, no banner.
 - `WEEKLY_CLOSE_NTFY_TOPIC` (and optional `WEEKLY_CLOSE_NTFY_SERVER`, `WEEKLY_CLOSE_EDITION_URL`): phone push. Never post from tests: `send` takes a `post` function to mock.
 
 Logging: warnings and a one-line run summary go to stderr through the `logging` module (configured in `cli.run`); stdout is kept for results such as the report path. Use `log = logging.getLogger(__name__)`, not `print`, for warnings in library code.
 
 Weekly publish: `.github/workflows/weekly-publish.yml` builds the web edition on Sundays; off unless the `WEEKLY_PUBLISH_ENABLED` variable is `true`, and deploys only when `WEB_EDITION_TARGET` is set (see [docs/web-edition.md](docs/web-edition.md)). Changing the target changes what is public: a red change.
+
+Demo site: `.github/workflows/demo-pages.yml` publishes the offline demo edition (`scripts/demo_edition.py`) to GitHub Pages on pushes to `main` that touch `src/` or the demo data; it stands down while `WEB_EDITION_TARGET` is `github-pages`.
 
 CI: one workflow, `.github/workflows/ci.yml` (`uv sync --locked`, entry point check, tests, package build) on Ubuntu and Windows, on every PR and push to `main`. `uv sync --locked` fails when `uv.lock` is out of date: run `uv lock` and commit it with the `pyproject.toml` change; can be started by hand (`gh workflow run ci.yml --ref <branch>`). GitHub sometimes starts PR runs several minutes late.
 

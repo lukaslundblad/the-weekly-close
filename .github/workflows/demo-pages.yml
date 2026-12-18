@@ -1,0 +1,72 @@
+name: Demo site
+
+# Publishes the demo edition (two weeks built from fixed sample data by
+# scripts/demo_edition.py, no network or API key) to GitHub Pages, so the
+# project can be seen without installing it. Every page carries a banner saying
+# the numbers are sample data. Runs on pushes to main that touch the code or
+# the demo data, and by hand from the Actions tab.
+#
+# GitHub Pages hosts one site per repository: if the real edition is ever
+# published there (WEB_EDITION_TARGET=github-pages), this workflow stands down
+# so the two don't overwrite each other.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/demo_edition.py"
+      - "tests/report_fixture.py"
+      - ".github/workflows/demo-pages.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: demo-pages
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: vars.WEB_EDITION_TARGET != 'github-pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Build the demo edition
+        env:
+          WEEKLY_CLOSE_SITE_NOTICE: >-
+            Demo edition built from fixed sample data: the prices and numbers are made up,
+            not real market data. Not investment advice.
+        run: |
+          uv run python scripts/demo_edition.py output/demo
+          uv run python -m weekly_close.web --site output/demo/site output/demo/weekly_close_*.json
+
+      - name: Package for GitHub Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: output/demo/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

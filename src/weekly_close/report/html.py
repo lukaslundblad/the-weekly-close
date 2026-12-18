@@ -31,6 +31,8 @@ STYLE = """
 body { margin:0; background:var(--paper); color:var(--ink);
        font:15px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
 .page { max-width:1240px; margin:0 auto; padding:40px 32px 64px; }
+.site-notice { margin:0 0 20px; padding:10px 16px; border:1px dashed var(--muted); border-radius:6px;
+               background:var(--card); color:var(--muted); font-size:13px; }
 header { border-bottom:3px double var(--ink); padding-bottom:14px; margin-bottom:24px; }
 header h1 { margin:0; font:700 52px/1.05 Newsreader, Georgia, serif; }
 header p { margin:6px 0 0; color:var(--muted); font-size:13px; }
