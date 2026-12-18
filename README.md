@@ -6,6 +6,18 @@ The Weekly Close collects price data, key metrics, news, ownership information, 
 
 > Personal project. Not investment advice.
 
+## Example report
+
+This is what a weekly edition looks like (week 49, 2026). The top of the page has the two-minute summary, the week's signals, world markets and Swedish rates:
+
+![The top of a weekly report: the week in two minutes, signals this week, world markets and Swedish rates](docs/images/example-report-top.png)
+
+Further down, every stock gets a card with its price trend, what changed since last week, its scorecard rank within the watchlist, your thesis check and its signals. "Show all metrics, news and the AI outlook" opens the full section:
+
+![Two stock cards, Sweco and Volvo, with price sparkline, what changed, scorecard, thesis check and signals](docs/images/example-stock-cards.png)
+
+*The screenshots are built from fixed sample data with `scripts/demo_edition.py`, not real prices. The same report as Markdown: [tests/data/golden_report.md](tests/data/golden_report.md).*
+
 ## Features
 
 - **Watchlist** in a plain-text file, `watchlist.txt` (one ticker per line, optional name after it, and an optional thesis with a rule the report checks every week: `BRAV.ST Bravida | thesis: margin recovery; watch: operating_margin > 6%`). Add a stock by company name: the menu searches Yahoo Finance and lists Nordic listings first.
