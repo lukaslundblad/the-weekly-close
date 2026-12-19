@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
 ### Development
 
 - A public demo site: the new `Demo site` workflow builds the offline demo edition and publishes it to GitHub Pages on pushes to `main`, with a banner on every page saying the numbers are sample data (`WEEKLY_CLOSE_SITE_NOTICE`). It stands down if the real edition is published to GitHub Pages.
@@ -51,7 +53,6 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - News items that no earlier report showed are listed first and marked **New**. The memory is a small JSON file (`output/seen_news.json`, or `WEEKLY_CLOSE_STATE_PATH`) so a scheduled cloud run can carry it between runs.
 - Email delivery: `python -m weekly_close.email_delivery` sends the newest report through Gmail SMTP (app password from environment variables), with the Markdown file and charts attached; `--dry-run` writes an `.eml` file instead.
 - HTML version of the report for desktop reading (`python -m weekly_close.report.html`): overview sections in two columns, one card per stock, gains in blue and losses in orange.
-
 - Beginner mode, `weekly-close report --beginner` (or `WEEKLY_CLOSE_AUDIENCE=beginner`): the same data, rendered for someone who has never invested. Each stock gets a *What this means* list that puts its numbers in plain words with its own figures ("You pay 24.3 kr for every 1 kr the company earned over the last year"), risk first. The HTML page adds an "i" next to every term that opens its definition (no script) and a switch to hide the notes; both outputs end with *Words in this report*, each term explained once. The lines come from fixed rules, not the language model, so they are predictable and tested.
 - The metrics glossary is now data, `src/weekly_close/report/glossary.toml`, with a plain-language definition per term; `docs/metrics-glossary.md` is generated from it (`python -m weekly_close.report.glossary`) and gains volatility and the largest fall from a high.
 

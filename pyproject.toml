@@ -1,6 +1,6 @@
 [project]
 name = "weekly-close"
-version = "0.1.0"
+version = "0.2.0"
 description = "Market briefing for a personal watchlist, with a focus on Swedish equities."
 readme = "README.md"
 license = "MIT"

@@ -1,6 +1,6 @@
 # Roadmap
 
-*Last updated: 2026-12-16*
+*Last updated: 2026-12-18*
 
 **Goal:** a weekly market briefing for a personal watchlist. Free to run, clean to read, useful in 2 minutes or in 15.
 
@@ -8,8 +8,9 @@ Each item is one branch and one pull request. Released changes are listed in the
 
 ## Now
 
+- **v0.2.0** released on 2026-12-18: the weekly briefing as a web edition, teaser email and phone push (all ready to switch on), scorecard and signals, beginner mode, theses, sector lenses, Swedish rates and FI registers, a public demo site, plus time limits on every report stage. See the [changelog](../CHANGELOG.md).
 - **v0.1.0** released on 2026-12-02 (on-demand Markdown report).
-- Merged for **v0.2.0** (see the changelog under *Unreleased*): press releases in the report, `LLM_PROVIDER` setting, watchlist file with search by name, world markets, HTML report, memory of earlier news, email delivery, plus the weekly summary, at-a-glance table, price context, risk measures, "Coming up" and several fixes.
+- In **v0.2.0**: press releases in the report, `LLM_PROVIDER` setting, watchlist file with search by name, world markets, HTML report, memory of earlier news, email delivery, plus the weekly summary, at-a-glance table, price context, risk measures, "Coming up" and several fixes.
 - Code cleanup from the backlog research (B1 to B4): faster, parallel data fetching; structured Gemini output; "AI outlook" naming and run-summary logging; the report saved as data and rendered with templates.
 - Merged from the backlog research: new metrics (B5: EV/EBIT, gross profit to assets, ROIC, operating margin trend, 12-1 month momentum), insider purchases (B6) and short interest (B7) from Finansinspektionen's registers.
 - Merged: the web edition for item 7 (site with weekly archive, sparklines, interactive charts, Sunday workflow with failure alert). It stays off until a publish target is chosen.
@@ -23,7 +24,7 @@ Each item is one branch and one pull request. Released changes are listed in the
 | 7 | (settings) | Turn on the Sunday run: choose the publish target (Cloudflare Pages or GitHub Pages), then the teaser email and phone push can follow it. The code is merged |
 | 6b | `feat/seen-press-releases` | Use the news memory for press releases too, so they are also marked **New** |
 
-Target for **v0.2.0**: item 7, i.e. the weekly briefing delivered by web page and email.
+Target for **v0.3.0**: item 7, i.e. the weekly briefing delivered by web page and email every Sunday without a manual run.
 
 ## Later / parked
 
