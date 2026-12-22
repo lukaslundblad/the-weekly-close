@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import patch
 
+import pandas as pd
+
 from weekly_close.report.summary import Move, week_summary_lines
 
 INDEXES = [Move("OMXS30", 0.0214, 0.10), Move("S&P 500", 0.0311, 0.12)]
@@ -67,6 +69,23 @@ class BuilderTests(unittest.TestCase):
         with patch("weekly_close.report.builder._select_best_index_history", side_effect=RuntimeError("down")), \
                 self.assertLogs("weekly_close.report.builder", level="WARNING"):
             self.assertEqual(collect_week_summary(["ABC"]), [])
+
+    def test_one_unreadable_stock_keeps_the_summary(self):
+        from weekly_close.report.builder import collect_week_summary
+
+        good = pd.DataFrame({"Close": [100.0] * 6 + [102.0]})
+
+        def fetch(ticker, days):
+            if ticker == "BAD":
+                raise ValueError("The truth value of a Series is ambiguous.")
+            return good
+
+        with patch("weekly_close.report.builder._select_best_index_history", return_value=("^OMXS30", good)), \
+                patch("weekly_close.report.builder.fetch_stock_data", side_effect=fetch), \
+                self.assertLogs("weekly_close.report.builder", level="WARNING"):
+            text = "\n".join(collect_week_summary(["GOOD", "BAD"]))
+        self.assertIn("**Your watchlist:** 1 of 1 stock rose this week", text)
+        self.assertIn("**No price data this week:** BAD.", text)
 
 
 if __name__ == "__main__":

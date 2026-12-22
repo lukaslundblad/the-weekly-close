@@ -49,7 +49,11 @@ _download_lock = threading.Lock()
 def _try_download(symbol: str, period: str, interval: str):
     try:
         with _download_lock:
-            return yf.download(symbol, period=period, interval=interval, progress=False, threads=False)
+            # By default the columns are (field, ticker) pairs, so history["Close"]
+            # would be a table instead of a column; ask for the shape Ticker.history has.
+            return yf.download(
+                symbol, period=period, interval=interval, progress=False, threads=False, multi_level_index=False
+            )
     except Exception:
         return None
 

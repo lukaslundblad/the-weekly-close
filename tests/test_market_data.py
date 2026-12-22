@@ -3,6 +3,8 @@ from unittest.mock import patch
 import pandas as pd
 from weekly_close.market_data import (
     calculate_price_change,
+    clear_history_cache,
+    fetch_history,
     fetch_stock_metrics,
     normalize_ticker,
     summarize_performance,
@@ -37,6 +39,24 @@ class TestDataFetcher(unittest.TestCase):
         self.assertAlmostEqual(perf["today"], 0.041666666666666664)
         self.assertAlmostEqual(perf["one_week"], 0.25)
         self.assertAlmostEqual(perf["six_months"], 0.25)
+
+
+class TestDownloadFallback(unittest.TestCase):
+    def test_fallback_prices_have_plain_columns(self):
+        """yf.download returns (field, ticker) columns unless told otherwise."""
+
+        def download(symbol, multi_level_index=True, **_):
+            data = pd.DataFrame({"Open": [10.0, 11.0], "Close": [10.0, 11.0]})
+            if multi_level_index:
+                data.columns = pd.MultiIndex.from_product([data.columns, [symbol]])
+            return data
+
+        clear_history_cache()
+        self.addCleanup(clear_history_cache)
+        with patch("weekly_close.market_data._try_history", return_value=None), \
+                patch("weekly_close.market_data.yf.download", side_effect=download):
+            performance = summarize_performance(fetch_history("EPI-B.ST"))
+        self.assertAlmostEqual(performance["one_week"], 0.1)
 
 
 class TestStockMetrics(unittest.TestCase):

@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- "The week in two minutes" no longer disappears when one stock's prices can't be read: that stock is listed under "No price data this week" and the rest of the summary stays. The cause is fixed too: prices fetched through the fallback download came in a different table shape, which also made that stock's own section fail.
+
 ## [0.2.0] - 2026-12-18
 
 ### Development

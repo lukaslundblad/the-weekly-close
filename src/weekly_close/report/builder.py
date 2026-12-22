@@ -274,7 +274,11 @@ def collect_week_summary(tickers: Iterable[str]) -> list[str]:
 
         stocks = []
         for ticker in tickers:
-            performance = summarize_performance(fetch_stock_data(ticker, 180))
+            try:
+                performance = summarize_performance(fetch_stock_data(ticker, 180))
+            except Exception as exc:  # One stock's odd data must not cost the whole summary.
+                log.warning("week summary: no usable prices for %s: %r", ticker, exc)
+                performance = {}
             stocks.append(Move(ticker, performance.get("one_week"), performance.get("six_months")))
         return week_summary_lines(indexes, stocks, benchmark)
     except Exception as exc:  # The summary is a bonus; never lose the report over it.
