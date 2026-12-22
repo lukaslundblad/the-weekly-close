@@ -4,7 +4,7 @@ import logging
 import tempfile
 import unittest
 from dataclasses import fields, is_dataclass
-from datetime import date
+from datetime import date, datetime, UTC
 from pathlib import Path
 from unittest.mock import patch
 
@@ -39,7 +39,8 @@ ODD_ANSWERS = {
 # Every function the report gets outside data from.
 STOCK_SOURCES = (
     "fetch_stock_metrics", "fetch_fundamentals", "fetch_momentum", "fetch_ticker_news", "fetch_company_snapshot",
-    "fetch_company_press_releases", "fetch_basic_ownership_info", "fetch_insider_transactions",
+    "fetch_company_press_releases", "fetch_yahoo_press_releases", "fetch_basic_ownership_info",
+    "fetch_insider_transactions",
     "fetch_analyst_recommendations", "fetch_earnings_calendar", "fetch_estimates", "generate_ai_outlook",
 )
 OTHER_SOURCES = ("fetch_world_markets", "fetch_rates", "collect_registers", "load_watchlist", "load_seen", "save_seen")
@@ -71,8 +72,8 @@ class UnexpectedDataTests(unittest.TestCase):
         quiet = {name: {} for name in STOCK_SOURCES}
         quiet.update(
             fetch_stock_metrics={"currency": "SEK"}, fetch_company_snapshot={"name": "ABC AB"}, fetch_momentum=0.1,
-            fetch_estimates=None, fetch_ticker_news=[], fetch_company_press_releases=[], fetch_insider_transactions=[],
-            fetch_analyst_recommendations=[], fetch_earnings_calendar=[],
+            fetch_estimates=None, fetch_ticker_news=[], fetch_company_press_releases=[],
+            fetch_yahoo_press_releases=[], fetch_insider_transactions=[], fetch_analyst_recommendations=[], fetch_earnings_calendar=[],
             generate_ai_outlook={"Summary": "s", "Strengths": "", "Risks": "", "Outlook": ""},
             collect_registers=Registers(today=date(2026, 12, 6)), load_watchlist=[], save_seen=None,
         )
@@ -132,6 +133,14 @@ class UnexpectedDataTests(unittest.TestCase):
                 self.assertIn("1 of 1 stock rose", text)
                 self.assertIn("**No price data this week:** XYZ.ST.", text)
                 _render_all(report)
+
+    def test_yahoo_is_asked_only_without_releases_on_cision(self):
+        release = {"title": "Order", "link": "https://x", "pubDate": datetime.now(UTC).isoformat()}
+        with_cision = self._collect(fetch_company_press_releases=[release], fetch_yahoo_press_releases=RuntimeError("x"))
+        self.assertEqual([len(stock.press_releases) for stock in with_cision.stocks], [1, 1])
+        self.assertNotIn("ABC.ST: press releases", with_cision.problems)
+        without = self._collect(fetch_yahoo_press_releases=[release])
+        self.assertEqual([stock.press_releases[0].title for stock in without.stocks], ["Order", "Order"])
 
     def test_the_reader_is_told_what_is_missing(self):
         report = self._collect(fetch_ticker_news=RuntimeError("down"))

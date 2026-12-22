@@ -10,10 +10,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- Press releases for companies that don't publish on Cision, such as BTS Group and Pandora, from Yahoo Finance's newswire list. Only releases that name the company up front are kept, and one sent through two newswires shows once.
 - Unexpected data can no longer take down more than the part it belongs to. Prices are checked and put in one shape as they arrive; each part of a stock (news, metrics, press releases, ...), each stock and each section fails on its own; and before anything is drawn, every value is checked against the type the report expects, so text, NaN or "Infinity" where a number should be becomes "N/A". The end of the report lists what is missing. If the new week's page itself can't be built, the publish run fails and the live site stays as it was.
 
 ### Fixed
 
+- A press release about a coming quarter ("expects an increase in Q1 2027") is no longer listed as a financial report.
 - "The week in two minutes" no longer disappears when one stock's prices can't be read: that stock is listed under "No price data this week" and the rest of the summary stays. The cause is fixed too: prices fetched through the fallback download came in a different table shape, which also made that stock's own section fail.
 - "Signals this week" no longer says there was no insider buying when Finansinspektionen's register did not answer, names stocks that could not be checked, and makes clear it is about your stocks, not the world markets. A register timeout is tried once more, and an unavailable register no longer pulls the Sentiment score towards the middle.
 - "6-month trend", volatility and the largest fall from a high covered over eight months of prices; they now use the same six months as the "6 months" change.
