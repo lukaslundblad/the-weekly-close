@@ -58,6 +58,7 @@ from weekly_close.report.model import (
     IndexSnapshot,
     InsiderBuying,
     InsiderNotice,
+    UsCfoList,
     InsiderTrade,
     Metrics,
     NewsItem,
@@ -82,6 +83,7 @@ from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcomin
 from weekly_close.sectors import classify as classify_sector, extract_lens
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
+from weekly_close import us_cfo
 from weekly_close.thesis import check as check_thesis
 from weekly_close.watchlist import load_watchlist
 from weekly_close.world import fetch_world_markets
@@ -695,9 +697,10 @@ STOCK_WORKERS = 4
 PREFETCH_SECONDS_PER_STOCK = 90
 STOCK_SECONDS = 300
 STAGE_SECONDS = 180
+US_CFO_SECONDS = us_cfo.WAIT_SECONDS + 120  # the filings, then a price for each company
 
 
-def _stage(label: str, fn, fallback):
+def _stage(label: str, fn, fallback, timeout: float | None = None):
     """Run one overview stage with a progress line and a time limit.
 
     A stage that runs out of time is counted as failed in the run summary and
@@ -710,7 +713,7 @@ def _stage(label: str, fn, fallback):
         return fallback()
 
     try:
-        return call_with_deadline(fn, timeout=STAGE_SECONDS, on_timeout=timed_out, name=label)
+        return call_with_deadline(fn, timeout=timeout or STAGE_SECONDS, on_timeout=timed_out, name=label)
     except Exception as exc:
         log.warning("%s failed: %r", label, exc)
         run_summary.section_failed(label)
@@ -788,6 +791,7 @@ def new_report(generated: datetime) -> WeeklyReport:
 def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyReport:
     """Everything the report shows, as data. Never raises for a failing source."""
     log.info("Prices for %d stock(s)...", len(tickers))
+    filings = us_cfo.start(date.today())  # takes minutes, so it runs beside everything below
     prefetch_prices(tickers)
     report = new_report(datetime.now())
     report.week_summary = _stage("The week in two minutes", lambda: collect_week_summary(tickers), list)
@@ -822,6 +826,10 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
         on_timeout=_stock_timed_out,
     )
     _save_seen_safely(seen)
+    if filings is not None:
+        report.us_cfo = _stage(
+            "US finance chiefs", lambda: collect_us_cfo(filings), lambda: UsCfoList(failed=True), timeout=US_CFO_SECONDS
+        )
     _step("Short interest state", lambda: save_registers_state(registers))
     # Everything below reads the collected data, so it is made safe to read first.
     clean(report)
@@ -871,6 +879,14 @@ def collect_registers() -> Registers:
     if registers.shorts is None:
         run_summary.section_failed("FI short register")
     return registers
+
+
+def collect_us_cfo(filings: us_cfo.Reading) -> UsCfoList:
+    """The week's American CFO purchases, once the filings are read."""
+    found = filings.result()
+    if found.failed:
+        run_summary.section_failed("US finance chiefs")
+    return found
 
 
 def _cluster_lines(stocks: list[StockSnapshot]) -> list[str]:

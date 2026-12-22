@@ -6,7 +6,7 @@ import unittest
 from dataclasses import fields, is_dataclass
 from datetime import date, datetime, UTC
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pandas as pd
 
@@ -79,10 +79,11 @@ class UnexpectedDataTests(unittest.TestCase):
         )
         quiet.update({name: quiet.get(name) for name in OTHER_SOURCES if name not in quiet})
         quiet.update(fetch_rates=None, fetch_world_markets=builder.WorldMarkets(), load_seen=builder.SeenNews())
+        filings = odd.pop("us_cfo", None)
         quiet.update(odd)
         stack = [patch.object(builder, "fetch_index_data", return_value=_history()),
                  patch.object(builder, "plot_recent_history", return_value=None),
-                 patch.object(builder, "prefetch_prices"), patch.object(builder, "save_registers_state")]
+                 patch.object(builder, "prefetch_prices"), patch("weekly_close.us_cfo.start", return_value=filings), patch.object(builder, "save_registers_state")]
         if "fetch_stock_data" not in odd:
             stack.append(patch.object(builder, "fetch_stock_data", return_value=_history()))
         for name, answer in quiet.items():
@@ -98,6 +99,13 @@ class UnexpectedDataTests(unittest.TestCase):
         finally:
             for item in stack:
                 item.stop()
+
+    def test_an_odd_list_of_us_purchases_leaves_the_rest_in(self):
+        for kind, answer in ODD_ANSWERS.items():
+            with self.subTest(answer=kind):
+                report = self._collect(us_cfo=Mock(**{"result.side_effect" if callable(answer) or isinstance(answer, Exception) else "result.return_value": answer}))
+                self.assertEqual([s.ticker for s in report.stocks], ["ABC.ST", "XYZ.ST"])
+                render_web_edition(report)
 
     def test_any_odd_answer_about_a_stock_leaves_the_stock_in(self):
         for source in STOCK_SOURCES:

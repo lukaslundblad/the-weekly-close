@@ -80,7 +80,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60  # reading a week of American insider filings can take 25 on its own
     permissions:
       contents: read
       actions: read  # download the previous run's site, which holds the archive
@@ -161,6 +161,10 @@ jobs:
 
       - name: Generate the report
         id: report
+        env:
+          # Optional: turns on the list of American CFO purchases. A name and email address,
+          # which the SEC asks automated readers for; sent to sec.gov only.
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: |
           report=$(uv run weekly-close report)
           echo "path=$report" >> "$GITHUB_OUTPUT"

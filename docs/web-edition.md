@@ -39,6 +39,7 @@ A manual run (Actions > Weekly publish > Run workflow) builds and keeps the arti
 | `WEEKLY_PUBLISH_ENABLED` | variable | `true` turns on the Sunday run, ready before 09:00 Stockholm time |
 | `WEEKLY_CLOSE_WATCHLIST` | variable | The watchlist, one ticker per line (`watchlist.txt` is gitignored). Variables are not public |
 | `WEEKLY_CLOSE_AUDIENCE` | variable | Optional; `beginner` builds the week pages in beginner mode (plain-language notes and definitions) |
+| `SEC_CONTACT` | secret | Optional; a name and email address for the SEC, which turns on the list of [American finance chiefs buying](insider-signals.md#american-finance-chiefs-outside-the-watchlist) |
 | `WEB_EDITION_TARGET` | variable | `cloudflare`, `github-pages`, or unset (build only) |
 | `CLOUDFLARE_PAGES_PROJECT` | variable | Cloudflare Pages project name |
 | `WEEKLY_CLOSE_EMAIL_ENABLED` | variable | `true` sends the teaser email after each deploy (no email without a deploy, so the link always works) |

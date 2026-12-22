@@ -206,6 +206,30 @@ class InsiderNotice:
 
 
 @dataclass
+class CfoPurchase:
+    """An American company whose CFO bought its shares; amounts in USD."""
+
+    ticker: str
+    company: str
+    business: str  # the industry, "" when unknown
+    day: str  # the newest trade, ISO
+    value: float  # all the week's purchases together
+    paid: float  # average price per share
+    price: float  # last close
+    link: str  # the filing at the SEC
+
+
+@dataclass
+class UsCfoList:
+    """American companies outside the watchlist whose CFO bought shares this week."""
+
+    purchases: list[CfoPurchase] = field(default_factory=list)  # largest first
+    count: int = 0  # all of them; ``purchases`` holds the largest
+    failed: bool = False  # not read this week: none is then unknown
+    incomplete: bool = False  # some filings or prices could not be read
+
+
+@dataclass
 class ShortInterest:
     """Total reported short positions (0.1% or more), from Finansinspektionen."""
 
@@ -366,6 +390,7 @@ class WeeklyReport:
     stocks: list[StockSnapshot] = field(default_factory=list)
     insiders_failed: bool = False  # the insider register did not answer: no purchases is then unknown, not none
     insider_sources_failed: list[str] = field(default_factory=list)  # exchanges abroad that did not answer
+    us_cfo: UsCfoList | None = None  # None: not set up
     # What could not be fetched or read this run, for the reader: "Coming up", "ABC.ST: news".
     problems: list[str] = field(default_factory=list)
     schema_version: int = SCHEMA_VERSION

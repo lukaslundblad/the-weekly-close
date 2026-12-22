@@ -129,6 +129,9 @@
 {% endif %}
 <p class="hint">A large move is over {{ "%g" | format(r.world.threshold) }} times the market's typical move in the last six months. Closing dates differ by time zone.{% if r.world.missing %} No data: {{ r.world.missing | join(", ") }}.{% endif %}{% if r.rates %}{% if r.rates.failed or not r.rates.rows %} Swedish rates are unavailable for this edition.{% else %} Swedish rates: Sveriges Riksbank, up to {{ r.rates.rows | map(attribute="as_of") | max | short_date }}.{% if r.rates.missing %} No data: {{ r.rates.missing | join(", ") }}.{% endif %}{% endif %}{% endif %}</p>
 </section>
+{% if r.us_cfo %}
+{% include "us_cfo.html.j2" %}
+{% endif %}
 {% if r.stocks %}
 <div class="stocks-head"><h2>Stock by stock</h2><p class="hint">Scores rank each stock within your watchlist: 1 is lowest, 5 highest. Risk 5 is the bumpiest ride.</p></div>
 <div class="stocks">

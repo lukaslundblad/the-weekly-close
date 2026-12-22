@@ -7,6 +7,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - **Insider purchases in Norway, Denmark and Finland.** Stocks in Oslo, Copenhagen and Helsinki, such as Protector and Pandora, now show insider purchases in the report and are part of the daily alert, read from the exchanges' announcements. An announcement that is only an attached form is linked to instead ([docs/insider-signals.md](docs/insider-signals.md)).
+- **American finance chiefs buying:** a short weekly list of American companies, outside your own stocks, whose CFO bought shares in the last seven days, with how well that has worked and how uncertain it is. Off until `SEC_CONTACT` is set ([docs/insider-signals.md](docs/insider-signals.md)).
 - The insider research repeated on Norway, Denmark, Finland and the US ([docs/insider-research.md](docs/insider-research.md)).
 
 ## [0.3.0] - 2026-12-27

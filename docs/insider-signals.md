@@ -26,7 +26,17 @@ Reading text is less certain than a register, so:
 - many Danish companies publish the trade only as an attached PDF, which is not read. The stock's section then links to the announcement. The alert does not mention those;
 - an exchange that does not answer is named under "Signals this week".
 
-Other countries are not covered; for US shares, Yahoo's short list of insider trades is still shown.
+Other countries are not covered; for US shares on the watchlist, Yahoo's short list of insider trades is still shown.
+
+### American finance chiefs, outside the watchlist
+
+The report can also list American companies whose finance chief (CFO) bought shares in the last seven days. They are ideas to look into, shown apart from the watchlist. This is the one insider signal that held up well in the [research](insider-research.md#other-countries), and only in the US.
+
+- **Counted:** purchases in the market by a CFO, reported on the SEC's Form 4. Left out are trades under a plan set up beforehand, purchases three or more insiders made at the same price on the same day, shares that trade for less than about 1 MSEK a day, and prices more than a third away from the market's.
+- **Shown:** the eight largest, with the sum, the price paid, the price now and a link to the filing.
+- **What to expect:** in the test, such shares did on average 3.2% better than similar ones over 60 trading days in 2006-2026 (t 6.7), about 2.4% after a rough guess at trading costs. 53% did better, so almost half did not. Half or more of the American companies in the older filings are missing from the test because Yahoo has no prices for them.
+
+It is **off by default**. The SEC only answers automated readers that give a contact, so it needs `SEC_CONTACT` with a name and an email address: an environment variable, or for the Sunday run a repository secret (Settings > Secrets and variables > Actions > Secrets). It is sent to sec.gov and nowhere else. About 800 filings a day are read one by one, which takes about ten minutes beside the rest of the report, and up to 25 in busy weeks. If time runs out, the newest days are shown and the list says that it may miss some.
 
 ## Does it work? The backtest
 

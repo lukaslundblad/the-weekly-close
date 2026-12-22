@@ -34,6 +34,7 @@ from nordic_register import load_lists, load_texts
 from weekly_close.fi_registers import Purchase, drop_joint_purchases, issuer_key
 from weekly_close.insider_notices import Notice, looks_norwegian, purchases_from_notice, settle_price
 from weekly_close.nordic_insiders import nasdaq_body
+from weekly_close.us_cfo import us_role
 
 ROOT = Path("output/backtest")
 FIELDS = ("company", "symbol", "published", "trade_date", "person", "role", "related", "shares", "price", "currency")
@@ -127,20 +128,6 @@ def write_purchases() -> None:
             writer.writerow(FIELDS)
             writer.writerows(sorted(lines, key=lambda row: (row[2], row[0], row[4])))
         print(f"{market}: {len(lines)} purchases in {notices[market]} notices, {len({row[0] for row in lines})} companies")
-
-
-def us_role(relation: str, title: str) -> str:
-    """The insider's position in the words the Swedish register's roles were given."""
-    title = title.casefold()
-    if re.search(r"chief financial|\bcfo\b|principal financial", title):
-        return "CFO"
-    if re.search(r"chief exec|\bceo\b|principal exec", title):
-        return "CEO"
-    if re.search(r"\bvice chair|deputy chair", title):
-        return "Board member"
-    if "chair" in title:
-        return "Chair"
-    return "Senior executive" if "Officer" in relation else "Board member"
 
 
 def write_us_purchases(source: Path) -> None:

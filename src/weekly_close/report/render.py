@@ -354,7 +354,20 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         plain=plain_text,
     )
     env.globals["site_notice"] = site_notice
+    env.globals.update(us_cfo_intro=US_CFO_INTRO, us_cfo_caution=US_CFO_CAUTION)
     return env
+
+
+# What the list is, and what the test behind it (docs/insider-research.md) can and can't say.
+US_CFO_INTRO = (
+    "American companies whose finance chief (CFO) bought the company's shares in the last seven days. "
+    "You don't follow these: they are names to look into, not tips."
+)
+US_CFO_CAUTION = (
+    "In our test of 2006 to 2026, shares like these did on average about 3% better than similar ones over the next "
+    "three months, before trading costs. Almost half did worse, and companies that have since left the market are "
+    "missing from the test, so the real figure may be lower."
+)
 
 
 def site_notice() -> str:

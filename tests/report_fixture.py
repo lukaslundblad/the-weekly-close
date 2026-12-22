@@ -253,6 +253,7 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: ANALYSTS.get(t, [])))
         enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
         enter(_section_patch("prefetch_prices"))
+        enter(patch("weekly_close.us_cfo.start", return_value=None))
         enter(_section_patch("load_watchlist", side_effect=lambda: list(WATCHLIST)))
         enter(_section_patch("fetch_estimates", side_effect=lambda t: ESTIMATES.get(t)))
         enter(patch("weekly_close.rates._get_json", side_effect=_riksbank))
