@@ -24,12 +24,12 @@ Candidates for **v0.4.0**; nothing is decided yet.
 
 | Item | What it needs |
 |------|---------------|
-| A wider test of which insider purchases are worth attention ([first result](insider-signals.md): no score held up) | In progress |
 | AI texts on the stock cards | A free Gemini key as the `GEMINI_API_KEY` secret; the code is there |
 | Press releases for companies on neither Cision nor Yahoo | A free personal feed from MFN, see below |
 
 ## Later / parked
 
+- Insider purchases worth more attention than others: [45 rules and two models tested](insider-research.md), one model passed narrowly. Test it again from late 2027, on purchases made after 2026-12-23, before building on it.
 - MFN as a third press-release source (B18), for the companies neither Cision nor Yahoo covers (Swedencare, Protector Forsikring): needs a free personal feed from MFN. Nasdaq Nordic's feeds were checked and carry no company releases.
 
 - US filings (SEC/EDGAR), Avanza support, finishing the Nasdaq Stockholm fetcher, Q&A beyond the CLI.
