@@ -12,7 +12,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta, UTC
 from pathlib import Path
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from weekly_close.deadline import call_with_deadline, map_with_deadline
 from weekly_close.company_data import (
@@ -66,11 +66,13 @@ from weekly_close.report.model import (
     ShortInterest,
     StockSnapshot,
     WeeklyReport,
+    WorldMarkets,
 )
 from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
+from weekly_close.report.clean import clean
 from weekly_close.report.scorecard import apply_scorecards, apply_signals
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
 from weekly_close.sectors import classify as classify_sector, extract_lens
@@ -263,11 +265,15 @@ def collect_week_summary(tickers: Iterable[str]) -> list[str]:
         indexes = []
         benchmark = None
         for name, symbol in INDEX_SYMBOLS.items():
-            best_symbol, history = _select_best_index_history(name, symbol)
+            try:
+                best_symbol, history = _select_best_index_history(name, symbol)
+                performance = summarize_performance(history)
+            except Exception as exc:
+                log.warning("week summary: no usable data for %s: %r", symbol, exc)
+                continue
             if history is None:
                 continue
             label = INDEX_SYMBOL_NAMES.get(best_symbol, best_symbol)
-            performance = summarize_performance(history)
             indexes.append(Move(label, performance.get("one_week"), performance.get("six_months")))
             if name == "swedish":
                 benchmark = label
@@ -457,72 +463,120 @@ def _short_interest(summary) -> ShortInterest | None:
     return ShortInterest(percent=summary.percent, as_of=summary.as_of, change=summary.change)
 
 
+def _expect[T](value: T, like: T) -> T:
+    """``value`` if it is the same kind of thing as ``like`` (anything goes when that is None)."""
+    if like is not None and not isinstance(value, type(like)):
+        raise TypeError(f"expected {type(like).__name__}, got {type(value).__name__}")
+    return value
+
+
+def _part[T](ticker: str, part: str, fn: Callable[[], T], fallback: T) -> T:
+    """``fn()``, or ``fallback`` when it fails: one odd answer costs its part, not the whole stock.
+
+    An answer of another kind than ``fallback`` (text instead of a dict, say) counts as a failure.
+    """
+    try:
+        return _expect(fn(), fallback)
+    except Exception as exc:
+        log.warning("%s: %s left out: %r", ticker, part, exc)
+        run_summary.part_failed(ticker, part)
+        return fallback
+
+
 def collect_stock(
     ticker: str,
     include_outlook: bool = False,
     seen: SeenNews | None = None,
     registers: Registers | None = None,
 ) -> StockSnapshot:
-    """Everything the report shows about one stock. Raises on unexpected errors.
+    """Everything the report shows about one stock.
+
+    Only the prices are required: any other part that fails is left out and
+    noted. Raises when the prices themselves can't be used.
 
     ``registers`` holds this run's Finansinspektionen data (insider
     purchases, short interest); without it those sections are left out.
     """
     history = fetch_stock_data(ticker, 180)
-    metrics = fetch_stock_metrics(ticker)
     if history is None:
         run_summary.no_prices(ticker)
         return StockSnapshot(ticker=ticker, error="no_prices")
 
+    def part[T](name: str, fn: Callable[[], T], fallback: T) -> T:
+        return _part(ticker, name, fn, fallback)
+
     # Fundamentals and momentum join Yahoo's metrics, so the AI outlook sees them too.
-    metrics = {**metrics, **fetch_fundamentals(ticker), "momentum_12_1": fetch_momentum(ticker)}
-    currency = metrics.get("currency")
+    metrics = {
+        **part("metrics", lambda: fetch_stock_metrics(ticker), {}),
+        **part("fundamentals", lambda: fetch_fundamentals(ticker), {}),
+        "momentum_12_1": part("momentum", lambda: fetch_momentum(ticker), None),
+    }
     performance = summarize_performance(history)
     stock = StockSnapshot(
         ticker=ticker,
-        currency=currency,
+        currency=metrics.get("currency"),
         last_close=float(history["Close"].dropna().iloc[-1]),
         performance=Performance(**performance),
-        context=price_context_lines(history, metrics),
-        chart=plot_recent_history(history, ticker),
-        metrics=_metrics(metrics, history),
+        context=part("price context", lambda: price_context_lines(history, metrics), []),
+        chart=part("price chart", lambda: plot_recent_history(history, ticker), None),
+        metrics=part("metrics table", lambda: _metrics(metrics, history), Metrics()),
     )
 
-    news = fetch_ticker_news(ticker, max_items=3)
-    stock.news = news_items(ticker, news, seen)
+    news = part("news", lambda: fetch_ticker_news(ticker, max_items=3), [])
+    stock.news = part("news", lambda: news_items(ticker, news, seen), [])
 
-    snapshot = fetch_company_snapshot(ticker)
+    snapshot = part("company profile", lambda: fetch_company_snapshot(ticker), {})
     # The company's own press releases, found on Cision by company name (Yahoo's
     # news feed is often empty). Full text is only needed for the AI outlook.
-    search_name = company_search_name(snapshot.get("name"))
+    search_name = part("company name", lambda: company_search_name(snapshot.get("name")), None)
     press_releases = (
-        fetch_company_press_releases(
-            search_name, ticker=ticker, max_items=PRESS_RELEASE_FETCH_LIMIT, fetch_content=include_outlook
+        part(
+            "press releases",
+            lambda: fetch_company_press_releases(
+                search_name, ticker=ticker, max_items=PRESS_RELEASE_FETCH_LIMIT, fetch_content=include_outlook
+            ),
+            [],
         )
         if search_name
         else []
     )
-    stock.press_releases, stock.press_note = select_press_releases(press_releases)
-    stock.company = _company(snapshot)
-    stock.name = company_search_name(snapshot.get("name"))
+    stock.press_releases, stock.press_note = part(
+        "press releases", lambda: select_press_releases(press_releases), ([], None)
+    )
+    stock.company = part("company profile", lambda: _company(snapshot), Company())
+    stock.name = search_name
     if registers is not None:
-        stock.insider_buying = _insider_buying(registers.insiders(snapshot.get("name")))
-        stock.short_interest = _short_interest(registers.short_interest(ticker, snapshot.get("name")))
+        stock.insider_buying = part(
+            "insider purchases", lambda: _insider_buying(registers.insiders(snapshot.get("name"))), None
+        )
+        stock.short_interest = part(
+            "short interest", lambda: _short_interest(registers.short_interest(ticker, snapshot.get("name"))), None
+        )
 
-    ownership = fetch_basic_ownership_info(ticker)
-    stock.ownership = _ownership(ownership)
-    stock.insider_trades = _insider_trades(fetch_insider_transactions(ticker, max_items=3))
+    ownership = part("ownership", lambda: fetch_basic_ownership_info(ticker), {})
+    stock.ownership = part("ownership", lambda: _ownership(ownership), None)
+    stock.insider_trades = part(
+        "insider activity", lambda: _insider_trades(fetch_insider_transactions(ticker, max_items=3)), []
+    )
     # yfinance returns buy/hold/sell counts per period, not per-firm notes.
-    stock.analysts = analyst_ratings(fetch_analyst_recommendations(ticker, max_items=3))
-    stock.earnings = [
-        line for item in fetch_earnings_calendar(ticker, max_items=3) for line in _earnings_lines(item)
-    ]
-    stock.estimates = fetch_estimates(ticker)
+    stock.analysts = part(
+        "analyst ratings", lambda: analyst_ratings(fetch_analyst_recommendations(ticker, max_items=3)), None
+    )
+    stock.earnings = part(
+        "earnings calendar",
+        lambda: [line for item in fetch_earnings_calendar(ticker, max_items=3) for line in _earnings_lines(item)],
+        [],
+    )
+    stock.estimates = part("estimates", lambda: fetch_estimates(ticker), None)
 
     if include_outlook:
-        stock.sector_lens = _sector_lens(ticker, snapshot, press_releases, stock.last_close)
+        stock.sector_lens = part(
+            "sector lens", lambda: _sector_lens(ticker, snapshot, press_releases, stock.last_close), None
+        )
         stock.outlook_requested = True
-        stock.outlook = _outlook(ticker, metrics, performance, news, ownership, press_releases)
+        stock.outlook = part(
+            "AI outlook", lambda: _outlook(ticker, metrics, performance, news, ownership, press_releases), None
+        )
     return stock
 
 
@@ -617,7 +671,7 @@ def _stage(label: str, fn, fallback):
     """Run one overview stage with a progress line and a time limit.
 
     A stage that runs out of time is counted as failed in the run summary and
-    gives ``fallback()``; the report goes on without it.
+    gives ``fallback()``; the report goes on without it. So does one that raises.
     """
     log.info("%s...", label)
 
@@ -625,7 +679,21 @@ def _stage(label: str, fn, fallback):
         run_summary.section_failed(label)
         return fallback()
 
-    return call_with_deadline(fn, timeout=STAGE_SECONDS, on_timeout=timed_out, name=label)
+    try:
+        return call_with_deadline(fn, timeout=STAGE_SECONDS, on_timeout=timed_out, name=label)
+    except Exception as exc:
+        log.warning("%s failed: %r", label, exc)
+        run_summary.section_failed(label)
+        return fallback()
+
+
+def _step(label: str, fn: Callable[[], object]) -> None:
+    """Run one step over data already collected; a failure leaves out what it adds and nothing else."""
+    try:
+        fn()
+    except Exception as exc:
+        log.warning("%s failed: %r", label, exc)
+        run_summary.section_failed(label)
 
 
 def _stock_timed_out(ticker: str) -> StockSnapshot:
@@ -666,10 +734,12 @@ def generate_weekly_report(
     with yahoo.run_cache(), run_summary.tracking():
         log.info("Generating the report for %d stock(s)", len(tickers))
         report = collect_report(tickers, include_outlook)
-        stock_sections = [(stock.ticker, render_stock_markdown(stock)) for stock in report.stocks]
-        for ticker, section in stock_sections:
+        for stock in report.stocks:
             # SQLite connections belong to one thread, so sections are saved here.
-            save_report(connection, ticker, section)
+            _step(
+                f"Saving {stock.ticker}'s section",
+                lambda stock=stock: save_report(connection, stock.ticker, render_stock_markdown(stock)),
+            )
         return save_report_files(connection, report, audience)
 
 
@@ -691,29 +761,28 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     prefetch_prices(tickers)
     report = new_report(datetime.now())
     report.week_summary = _stage("The week in two minutes", lambda: collect_week_summary(tickers), list)
-    report.world = _stage("World markets", fetch_world_markets, lambda: None)
+    report.world = _stage("World markets", fetch_world_markets, lambda: WorldMarkets(failed=True))
     rates_day = date.fromisoformat(report.prices_as_of)
     report.rates = _stage("Swedish rates", lambda: fetch_rates(rates_day), lambda: None)
-    try:
-        # The first chart also loads matplotlib, which can be slow just after an install.
-        report.indexes = _stage("Stockholm indexes and charts", collect_indexes, lambda: None)
-    except Exception as exc:
-        log.warning("index summary failed: %r", exc)
-        run_summary.section_failed("index summary")
-        report.indexes = None
-    if report.indexes is None:
-        report.indexes = []
-        report.indexes_failed = True
+    # The first chart also loads matplotlib, which can be slow just after an install.
+    indexes = _stage("Stockholm indexes and charts", collect_indexes, lambda: None)
+    report.indexes = indexes or []
+    report.indexes_failed = indexes is None
     report.coming_up = _stage("Coming up", lambda: collect_coming_up(tickers), list)
     report.overview, report.overview_missing = _stage(
         "Watchlist table", lambda: collect_watchlist_overview(tickers), lambda: ([], list(tickers))
     )
     if not tickers:
+        clean(report)
         return report
 
-    seen = load_seen()
     today = date.today()
-    registers = _stage("Finansinspektionen registers", collect_registers, lambda: Registers(today=today))
+    seen = _stage("Seen news", lambda: _expect(load_seen(), SeenNews()), lambda: SeenNews(first_run=True))
+    registers = _stage(
+        "Finansinspektionen registers",
+        lambda: _expect(collect_registers(), Registers(today=today)),
+        lambda: Registers(today=today),
+    )
     log.info("Stock sections (%d at a time)...", STOCK_WORKERS)
     report.stocks = map_with_deadline(
         lambda ticker: _collect_stock_safely(ticker, include_outlook=include_outlook, seen=seen, registers=registers),
@@ -723,13 +792,17 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
         on_timeout=_stock_timed_out,
     )
     _save_seen_safely(seen)
-    save_registers_state(registers)
+    _step("Short interest state", lambda: save_registers_state(registers))
+    # Everything below reads the collected data, so it is made safe to read first.
+    clean(report)
     report.week_summary.extend(_cluster_lines(report.stocks))
     report.insiders_failed = registers.purchases is None
-    apply_scorecards(report.stocks, insiders_known=not report.insiders_failed)
-    apply_signals(report.stocks, report.prices_as_of)
-    apply_theses(report.stocks)
+    _step("Scorecard", lambda: apply_scorecards(report.stocks, insiders_known=not report.insiders_failed))
+    for stock in report.stocks:
+        _step(f"{stock.ticker} signals", lambda stock=stock: apply_signals([stock], report.prices_as_of))
+    _step("Theses", lambda: apply_theses(report.stocks))
     report.week_summary.extend(thesis_lines(report.stocks))
+    report.problems = run_summary.problems()
     return report
 
 
@@ -780,8 +853,8 @@ def _save_seen_safely(seen: SeenNews) -> None:
     try:
         seen.prune(date.today())
         save_seen(seen)
-    except OSError as exc:
-        log.warning("could not save the seen-news state: %s", exc)
+    except Exception as exc:
+        log.warning("could not save the seen-news state: %r", exc)
 
 
 # Report files are output/weekly_close_<date>_<time>.{json,md,html}. Reports
@@ -837,7 +910,7 @@ def _overview_row(ticker: str) -> OverviewRow | None:
     return OverviewRow(
         ticker=ticker,
         last=float(closes.iloc[-1]),
-        currency=fetch_stock_metrics(ticker).get("currency"),
+        currency=_part(ticker, "currency", lambda: fetch_stock_metrics(ticker).get("currency"), None),
         one_week=performance.get("one_week"),
         six_months=performance.get("six_months"),
         dates=[_iso_day(day) for day in closes.index],

@@ -69,9 +69,10 @@ Biggest moves this week, relative to each market's usual swings: Gold +5.23%, OM
 | Stock | Last close | 1 week | 6 months |
 | --- | ---: | ---: | ---: |
 | [SWEC-B.ST](#swec-bst) | 179.47 SEK | -1.41% | +15.62% |
+| [BROKEN.ST](#brokenst) | 50.02 | -1.90% | +1.93% |
 | [VOLV-B.ST](#volv-bst) | 242.74 SEK | -2.29% | -7.84% |
 
-No price data: NOPRICE.ST, BROKEN.ST.
+No price data: NOPRICE.ST.
 
 ## SWEC-B.ST
 
@@ -91,6 +92,16 @@ No price data: NOPRICE.ST, BROKEN.ST.
 - Operating margin rose from 8.5% to 9.1%.
 - 12-1 month momentum turned positive (+18.3%).
 - Insider buying started: 2 insiders bought shares.
+
+### Scorecard
+
+*Rank in your watchlist, 1 (lowest) to 5 (highest). Risk 5 is the bumpiest ride.*
+
+- Value: N/A
+- Quality: N/A
+- Momentum: 5/5
+- Sentiment: N/A
+- Risk: 3/5
 
 ### Your thesis
 
@@ -203,6 +214,16 @@ Neutral-to-moderate upside if market conditions stabilize.
 
 - The price is 24% below its 52-week high.
 
+### Scorecard
+
+*Rank in your watchlist, 1 (lowest) to 5 (highest). Risk 5 is the bumpiest ride.*
+
+- Value: N/A
+- Quality: N/A
+- Momentum: 1/5
+- Sentiment: N/A
+- Risk: 3/5
+
 ### Your thesis
 
 *cheap cyclical*
@@ -269,4 +290,64 @@ Unable to fetch price history.
 
 ## BROKEN.ST
 
-This stock could not be processed for this report (RuntimeError). The other sections are unaffected.
+### Performance
+
+- Today: -0.65%
+- 1 week: -1.90%
+- 6 months: +1.93%
+
+**Last close:** 50.02
+
+### Scorecard
+
+*Rank in your watchlist, 1 (lowest) to 5 (highest). Risk 5 is the bumpiest ride.*
+
+- Value: N/A
+- Quality: N/A
+- Momentum: 3/5
+- Sentiment: N/A
+- Risk: 3/5
+
+### Recent price chart
+
+![BROKEN.ST last 30 days](graphs/BROKEN.ST_last_30d.png)
+
+### Metrics
+
+- P/E ratio: N/A
+- Forward P/E: N/A
+- EV/EBIT: N/A
+- PEG ratio: N/A
+- EPS: N/A
+- Dividend yield: N/A
+- Market cap: N/A
+- Gross profit to assets: N/A
+- Return on invested capital (ROIC): N/A
+- Operating margin: N/A
+- Beta: N/A
+- 52-week range: N/A – N/A
+- Average volume: N/A shares/day
+- Volatility (6 months, yearly rate): 7.47%
+- Largest fall from a high (6 months): -3.92%
+- Momentum (12 months, skipping the last month): N/A
+- Piotroski F-score: N/A
+- Net debt / EBITDA: N/A
+- Interest cover: N/A
+- Free cash flow yield: N/A
+- Dividend cover (free cash flow): N/A
+
+### AI outlook
+
+**Summary:** BROKEN.ST recent momentum mixed; limited new high-signal news.
+
+**Strengths:**
+Solid balance sheet and resilient margins.
+
+**Risks:**
+Revenue cyclicality may pressure near-term results. Dependence on a few large clients raises concentration risk.
+
+**Outlook:**
+Neutral-to-moderate upside if market conditions stabilize.
+
+
+**Missing from this edition:** BROKEN.ST: currency; BROKEN.ST: metrics.

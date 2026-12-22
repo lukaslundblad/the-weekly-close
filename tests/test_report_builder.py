@@ -388,7 +388,7 @@ class TestReportResilience(unittest.TestCase):
         self.assertIn("BAD.ST section failed", output)
         # The run ends with one summary line naming what failed.
         self.assertIn("1 built, 1 failed (BAD.ST)", output)
-        self.assertIn("overview sections failed: index summary", output)
+        self.assertIn("overview sections failed: Stockholm indexes and charts", output)
         self.assertEqual(save_report_mock.call_count, 2)
 
     @patch("weekly_close.report.builder.fetch_earnings_calendar", return_value=[])

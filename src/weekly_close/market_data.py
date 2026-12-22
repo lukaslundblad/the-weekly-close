@@ -5,6 +5,7 @@ import time
 
 import threading
 
+import pandas as pd
 import yfinance as yf
 
 from weekly_close import yahoo
@@ -30,13 +31,42 @@ def normalize_ticker(ticker: str) -> str:
     return TICKER_ALIAS_MAP.get(ticker, ticker)
 
 
+PRICE_COLUMNS = ("Open", "High", "Low", "Close", "Volume")
+
+
+def normalize_history(history):
+    """A price table in the one shape the report relies on, or None if it can't be read as one.
+
+    Every price passes through here, whichever call it came from: one plain
+    column per field, numbers only, and no zero, negative or infinite prices.
+    Unusable values become NaN, which the calculations already skip.
+    """
+    if history is None or not isinstance(history, pd.DataFrame) or history.empty:
+        return None
+    history = history.copy()
+    if isinstance(history.columns, pd.MultiIndex):
+        level = next((n for n in range(history.columns.nlevels) if "Close" in history.columns.get_level_values(n)), None)
+        if level is None:
+            return None
+        history.columns = history.columns.get_level_values(level)
+    history = history.loc[:, ~history.columns.duplicated()]
+    if "Close" not in history.columns:
+        return None
+    for column in PRICE_COLUMNS:
+        if column in history.columns:
+            values = pd.to_numeric(history[column], errors="coerce")
+            usable = values.abs() < float("inf")
+            history[column] = values.where(usable if column == "Volume" else usable & (values > 0))
+    return None if history["Close"].dropna().empty else history
+
+
 def _history_is_valid(history):
-    return history is not None and not history.empty and "Close" in history.columns
+    return history is not None
 
 
 def _try_history(symbol: str, period: str, interval: str):
     try:
-        return yahoo.ticker(symbol).history(period=period, interval=interval)
+        return normalize_history(yahoo.ticker(symbol).history(period=period, interval=interval))
     except Exception:
         return None
 
@@ -49,11 +79,8 @@ _download_lock = threading.Lock()
 def _try_download(symbol: str, period: str, interval: str):
     try:
         with _download_lock:
-            # By default the columns are (field, ticker) pairs, so history["Close"]
-            # would be a table instead of a column; ask for the shape Ticker.history has.
-            return yf.download(
-                symbol, period=period, interval=interval, progress=False, threads=False, multi_level_index=False
-            )
+            history = yf.download(symbol, period=period, interval=interval, progress=False, threads=False)
+        return normalize_history(history)
     except Exception:
         return None
 

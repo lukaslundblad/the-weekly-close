@@ -6,6 +6,7 @@ from weekly_close.market_data import (
     clear_history_cache,
     fetch_history,
     fetch_stock_metrics,
+    normalize_history,
     normalize_ticker,
     summarize_performance,
 )
@@ -43,12 +44,11 @@ class TestDataFetcher(unittest.TestCase):
 
 class TestDownloadFallback(unittest.TestCase):
     def test_fallback_prices_have_plain_columns(self):
-        """yf.download returns (field, ticker) columns unless told otherwise."""
+        """yf.download returns (field, ticker) columns; the report needs one plain column per field."""
 
-        def download(symbol, multi_level_index=True, **_):
+        def download(symbol, **_):
             data = pd.DataFrame({"Open": [10.0, 11.0], "Close": [10.0, 11.0]})
-            if multi_level_index:
-                data.columns = pd.MultiIndex.from_product([data.columns, [symbol]])
+            data.columns = pd.MultiIndex.from_product([data.columns, [symbol]])
             return data
 
         clear_history_cache()
@@ -57,6 +57,24 @@ class TestDownloadFallback(unittest.TestCase):
                 patch("weekly_close.market_data.yf.download", side_effect=download):
             performance = summarize_performance(fetch_history("EPI-B.ST"))
         self.assertAlmostEqual(performance["one_week"], 0.1)
+
+
+class TestNormalizeHistory(unittest.TestCase):
+    def test_odd_values_become_missing(self):
+        table = pd.DataFrame({"Close": ["10.5", None, "n/a", -1, 0, float("inf"), 11.0], "Volume": [0] * 7})
+        history = normalize_history(table)
+        self.assertEqual(history["Close"].dropna().tolist(), [10.5, 11.0])
+        self.assertEqual(history["Volume"].tolist(), [0] * 7)
+
+    def test_ticker_first_and_repeated_columns(self):
+        table = pd.DataFrame([[1.0, 2.0]], columns=pd.MultiIndex.from_tuples([("A", "Open"), ("A", "Close")]))
+        self.assertEqual(normalize_history(table)["Close"].tolist(), [2.0])
+        table = pd.DataFrame([[1.0, 2.0]], columns=["Close", "Close"])
+        self.assertEqual(normalize_history(table)["Close"].tolist(), [1.0])
+
+    def test_unreadable_tables_are_no_data(self):
+        for answer in (None, "error page", {}, pd.DataFrame(), pd.DataFrame({"Price": [1]}), pd.DataFrame({"Close": [None]})):
+            self.assertIsNone(normalize_history(answer))
 
 
 class TestStockMetrics(unittest.TestCase):

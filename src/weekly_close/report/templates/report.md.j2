@@ -78,7 +78,7 @@ Index data is unavailable for this report.
 {% if r.rates %}
 ## Swedish rates
 
-{% if r.rates.failed %}
+{% if r.rates.failed or not r.rates.rows %}
 Swedish rates are unavailable for this report.
 
 {% else %}
@@ -118,6 +118,10 @@ No watched tickers found. Add a ticker to begin.
 {{ stock_markdown(s) }}
 
 {% endfor %}
+{% if r.problems %}
+**Missing from this edition:** {{ r.problems | join("; ") }}.
+
+{% endif %}
 {% if words %}
 ## Words in this report
 

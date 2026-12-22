@@ -63,12 +63,13 @@ class SummaryTests(unittest.TestCase):
 
 
 class BuilderTests(unittest.TestCase):
-    def test_failure_returns_empty_section(self):
+    def test_failing_indexes_keep_the_stock_lines(self):
         from weekly_close.report.builder import collect_week_summary
 
         with patch("weekly_close.report.builder._select_best_index_history", side_effect=RuntimeError("down")), \
+                patch("weekly_close.report.builder.fetch_stock_data", return_value=None), \
                 self.assertLogs("weekly_close.report.builder", level="WARNING"):
-            self.assertEqual(collect_week_summary(["ABC"]), [])
+            self.assertEqual(collect_week_summary(["ABC"]), ["**No price data this week:** ABC."])
 
     def test_one_unreadable_stock_keeps_the_summary(self):
         from weekly_close.report.builder import collect_week_summary

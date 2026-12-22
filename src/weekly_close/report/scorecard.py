@@ -147,7 +147,10 @@ REPORT_DAYS = 7
 
 
 def _day(value: str) -> str:
-    day = date.fromisoformat(value)
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return value
     return f"{day.day} {day.strftime('%b')}"
 
 
@@ -191,7 +194,11 @@ def stock_signals(stock: StockSnapshot, prices_as_of: str) -> list[str]:
 
     as_of = date.fromisoformat(prices_as_of)
     for release in stock.press_releases:
-        if release.financial_report and as_of - date.fromisoformat(release.day) <= timedelta(days=REPORT_DAYS):
+        try:
+            recent = as_of - date.fromisoformat(release.day) <= timedelta(days=REPORT_DAYS)
+        except ValueError:
+            continue
+        if release.financial_report and recent:
             signals.append(f"Financial report published on {_day(release.day)}: {release.title}.")
             break
     return signals

@@ -123,13 +123,19 @@ def nav_gap(value: float) -> str:
 
 def long_date(value: str | date) -> str:
     """"Friday 4 December 2026"."""
-    day = date.fromisoformat(value) if isinstance(value, str) else value
+    try:
+        day = date.fromisoformat(value) if isinstance(value, str) else value
+    except ValueError:
+        return str(value)
     return f"{DAY_NAMES[day.weekday()]} {day.day} {MONTH_NAMES[day.month - 1]} {day.year}"
 
 
 def short_date(value: str | date) -> str:
     """"Thu 10 Dec"."""
-    day = date.fromisoformat(value) if isinstance(value, str) else value
+    try:
+        day = date.fromisoformat(value) if isinstance(value, str) else value
+    except ValueError:
+        return str(value)
     return f"{DAY_NAMES[day.weekday()][:3]} {day.day} {MONTH_NAMES[day.month - 1][:3]}"
 
 

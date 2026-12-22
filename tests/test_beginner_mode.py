@@ -181,7 +181,7 @@ class RenderTests(unittest.TestCase):
     def test_beginner_markdown(self):
         markdown = render_markdown(self.report, "beginner")
         self.assertIn("> **Beginner edition.**", markdown)
-        self.assertEqual(markdown.count("#### What this means"), 2)  # the two stocks with prices
+        self.assertEqual(markdown.count("#### What this means"), 3)  # the three stocks with prices
         self.assertIn("- You pay 24.3 kr for every 1 kr the company earned over the last year.", markdown)
         words = markdown.split("## Words in this report", 1)[1]
         # Each word once per edition, although both stocks use it.

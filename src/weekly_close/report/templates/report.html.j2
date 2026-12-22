@@ -67,7 +67,7 @@
 </section>
 {% if r.rates %}
 <section><h2>Swedish rates</h2>
-{% if r.rates.failed %}
+{% if r.rates.failed or not r.rates.rows %}
 <p>Swedish rates are unavailable for this report.</p>
 {% else %}
 <table>
@@ -145,6 +145,9 @@
 {% endif %}
 {% elif not r.stocks %}
 <p>No watched tickers found. Add a ticker to begin.</p>
+{% endif %}
+{% if r.problems %}
+<p class="missing"><strong>Missing from this edition:</strong> {{ r.problems | join("; ") }}.</p>
 {% endif %}
 {% block footer_extra %}{% endblock %}
 <footer>Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
