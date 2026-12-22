@@ -69,6 +69,8 @@ INSIDER_WORKERS = 3
 INSIDER_ATTEMPTS = 3
 # Different insiders buying within the window that make a "cluster buy".
 CLUSTER_MIN_PEOPLE = 2
+# This many insiders paying the same price on the same day bought together, not each on their own.
+JOINT_MIN_PEOPLE = 3
 
 # Column names of FI's Swedish-language CSV export (Swedish source text, matched as is):
 # publication time, issuer, person in leading position, position (role),
@@ -263,6 +265,25 @@ def purchase_from_row(row: dict[str, str]) -> Purchase | None:
     )
 
 
+def drop_joint_purchases(purchases: list[Purchase]) -> list[Purchase]:
+    """Without purchases that three or more insiders made on the same day at the same price.
+
+    That is a share programme, an allotment in a listing or share issue, or
+    one deal split between them: arranged for the group, so it says nothing
+    about what each of them thinks. Companies often leave FI's programme
+    column empty. Must run on single fills, before ``merge_same_day``
+    averages their prices.
+    """
+    def deal(p: Purchase) -> tuple:
+        return (issuer_key(p.issuer), p.trade_date, p.price, p.currency)
+
+    buyers: dict[tuple, set[str]] = {}
+    for p in purchases:
+        if p.price is not None:
+            buyers.setdefault(deal(p), set()).add(person_key(p.person))
+    return [p for p in purchases if len(buyers.get(deal(p), ())) < JOINT_MIN_PEOPLE]
+
+
 def merge_same_day(purchases: list[Purchase]) -> list[Purchase]:
     """One purchase per insider, company and trade day, in the order given.
 
@@ -346,7 +367,7 @@ def fetch_insider_purchases(today: date, days: int = INSIDER_WINDOW_DAYS) -> lis
             return None
         purchases.extend(purchase for purchase in map(purchase_from_row, rows) if purchase is not None)
     purchases.sort(key=lambda p: (p.published, p.trade_date), reverse=True)
-    return merge_same_day(purchases)
+    return merge_same_day(drop_joint_purchases(purchases))
 
 
 @dataclass(frozen=True)

@@ -48,6 +48,14 @@ class TestYahooRunCache(unittest.TestCase):
             with patch.object(yahoo, "ticker", return_value=working):
                 self.assertEqual(yahoo.info("TEST.ST"), {"currency": "SEK"})
 
+    @patch("weekly_close.yahoo.yf.Ticker")
+    def test_the_price_chart_names_a_company_without_info(self, ticker_mock):
+        ticker_mock.return_value.info = {}
+        ticker_mock.return_value.get_history_metadata.return_value = {"longName": "Test AB (publ)"}
+        self.assertEqual(fetch_company_snapshot("TEST.ST")["name"], "Test AB (publ)")
+        ticker_mock.return_value.get_history_metadata.side_effect = RuntimeError("rate limited")
+        self.assertIsNone(fetch_company_snapshot("TEST.ST")["name"])
+
 
 if __name__ == "__main__":
     unittest.main()

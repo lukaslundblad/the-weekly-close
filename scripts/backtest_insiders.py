@@ -53,6 +53,7 @@ from weekly_close.fi_registers import (
     Purchase,
     _get,
     decode_export,
+    drop_joint_purchases,
     issuer_key,
     merge_same_day,
     parse_insider_export,
@@ -403,7 +404,8 @@ def company_events(rows: list[dict[str, str]], symbols: dict[str, str | None], p
                 sales[symbol].append(sale)
 
     events = []
-    for symbol, own in purchases.items():
+    for symbol, found in purchases.items():
+        own = drop_joint_purchases(found)
         column = prices.column[symbol]
         own.sort(key=lambda p: p.published)
         for day in sorted({p.published for p in own}):
@@ -450,15 +452,27 @@ def once_per_window(events: pd.DataFrame, days: int = 30) -> pd.DataFrame:
     return events.loc[keep]
 
 
+def t_value(values: pd.Series, days: pd.Series, horizon: int) -> float:
+    """The mean over its standard error, for returns that overlap in time.
+
+    Events in the same month move together, and so do those in nearby months
+    when returns are measured over several (Newey-West, with months as units).
+    """
+    sums = (values - values.mean()).groupby(pd.PeriodIndex(days, freq="M")).sum()
+    sums = sums.reindex(pd.period_range(sums.index.min(), sums.index.max(), freq="M"), fill_value=0.0).to_numpy()
+    lags = math.ceil(horizon / 21)
+    variance = (sums**2).sum() + 2 * sum(
+        (1 - lag / (lags + 1)) * (sums[lag:] * sums[:-lag]).sum() for lag in range(1, lags + 1) if lag < len(sums)
+    )
+    return float(values.mean() / (math.sqrt(variance) / len(values))) if variance > 0 else math.nan
+
+
 def cell(events: pd.DataFrame, column: str) -> str:
-    """The mean and its t-value; events of the same month move together, so months are the units."""
-    values = events[["day", column]].dropna()
-    if len(values) < 10:
+    """The mean and its t-value."""
+    found = events[["day", column]].dropna()
+    if len(found) < 10:
         return "too few"
-    demeaned = values[column] - values[column].mean()
-    by_month = demeaned.groupby(values["day"].str[:7]).sum()
-    error = math.sqrt((by_month**2).sum()) / len(values)
-    return f"{values[column].mean() * 100:+.1f}% (t {values[column].mean() / error:.1f})"
+    return f"{found[column].mean() * 100:+.1f}% (t {t_value(found[column], found['day'], int(column.split('_')[1])):.1f})"
 
 
 def table(title: str, groups: dict[str, pd.DataFrame], measure: str = "peers") -> None:

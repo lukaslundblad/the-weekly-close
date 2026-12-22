@@ -81,3 +81,17 @@ def info(symbol: str) -> dict:
         if _depth:
             _infos[key] = data
     return data
+
+
+def chart_info(symbol: str) -> dict:
+    """What Yahoo's price chart says about the stock, or ``{}`` when it fails.
+
+    Has the same keys as ``info`` for the name, currency, price and 52-week
+    high, and comes from another service, which often answers when ``info``
+    does not.
+    """
+    try:
+        data = ticker(symbol).get_history_metadata()
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}

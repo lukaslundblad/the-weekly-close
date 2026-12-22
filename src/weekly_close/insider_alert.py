@@ -12,7 +12,9 @@ small amount is left out, to keep the emails few.
 It remembers what it has seen in ``insider_alerts.json`` next to the
 seen-news file, as hashes, so a purchase is reported once even when FI
 publishes a correction or a run was missed. The first run has nothing to
-compare with and counts only today's purchases as new.
+compare with and counts only today's purchases as new. A stock Yahoo gives no
+name for can't be matched to the register; what was new that day is kept as
+unchecked for it, and counts as new once the name is there.
 
 Uses the email settings of ``email_delivery.py``. Run it with
 ``python -m weekly_close.insider_alert [--dry-run]``; ``--dry-run`` writes
@@ -28,7 +30,7 @@ import os
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from email.message import EmailMessage
 from pathlib import Path
@@ -93,24 +95,46 @@ def purchase_id(purchase: Purchase) -> str:
     return hashlib.sha256(purchase.key.encode("utf-8")).hexdigest()[:16]
 
 
-def load_state(path: Path) -> dict[str, str] | None:
-    """Purchase ids seen on earlier runs, each with its day; None when there is no usable state."""
+@dataclass
+class State:
+    """What earlier runs saw."""
+
+    seen: dict[str, str]  # purchase id -> the day it was published
+    # Place in the watchlist -> ids of purchases that were new while the stock had no name.
+    # They are all of the register's new purchases and the place is a number, so the
+    # artifact still says nothing about which stocks are on the watchlist.
+    unchecked: dict[int, set[str]] = field(default_factory=dict)
+
+
+def load_state(path: Path) -> State | None:
+    """What earlier runs saw; None when there is no usable state."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    seen = data.get("seen") if isinstance(data, dict) and data.get("version") == STATE_VERSION else None
-    return {str(key): str(day) for key, day in seen.items()} if isinstance(seen, dict) else None
+    if not isinstance(data, dict) or data.get("version") != STATE_VERSION or not isinstance(data.get("seen"), dict):
+        return None
+    unchecked = data.get("unchecked")
+    return State(
+        seen={str(key): str(day) for key, day in data["seen"].items()},
+        unchecked={
+            int(place): {str(key) for key in ids}
+            for place, ids in (unchecked.items() if isinstance(unchecked, dict) else ())
+            if str(place).isdecimal() and isinstance(ids, list)
+        },
+    )
 
 
-def save_state(path: Path, seen: dict[str, str], today: date) -> None:
+def save_state(path: Path, state: State, today: date) -> None:
     cutoff = (today - timedelta(days=KEEP_DAYS)).isoformat()
-    kept = {key: day for key, day in seen.items() if day >= cutoff}
+    kept = {key: day for key, day in state.seen.items() if day >= cutoff}
+    unchecked = {str(place): sorted(ids & kept.keys()) for place, ids in state.unchecked.items()}
+    data = {"version": STATE_VERSION, "seen": kept, "unchecked": {place: ids for place, ids in unchecked.items() if ids}}
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temp_name = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
     try:
         with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(json.dumps({"version": STATE_VERSION, "seen": kept}, indent=1, sort_keys=True) + "\n")
+            fh.write(json.dumps(data, indent=1, sort_keys=True) + "\n")
         os.replace(temp_name, path)
     except BaseException:
         Path(temp_name).unlink(missing_ok=True)
@@ -123,34 +147,44 @@ def worth_an_email(buying: InsiderBuying) -> bool:
 
 
 def find_alerts(
-    entries: list[Entry], purchases: list[Purchase], seen: dict[str, str] | None, today: date
-) -> list[Alert]:
-    """The watchlist's stocks with a purchase not seen before, the most insiders first."""
+    entries: list[Entry], purchases: list[Purchase], state: State | None, today: date
+) -> tuple[list[Alert], dict[int, set[str]]]:
+    """The watchlist's stocks with a purchase not seen before, the most insiders first, and what is left unchecked."""
 
-    def is_new(p: Purchase) -> bool:
-        return p.published == today.isoformat() if seen is None else purchase_id(p) not in seen
+    def new_ids(place: int) -> set[str]:
+        if state is None:
+            return {purchase_id(p) for p in purchases if p.published == today.isoformat()}
+        waiting = state.unchecked.get(place, set())
+        return {key for key in map(purchase_id, purchases) if key not in state.seen or key in waiting}
 
     alerts = []
-    unnamed = 0
-    for entry in entries:
+    unchecked = {}
+    for place, entry in enumerate(entries):
         info = yahoo.info(entry.ticker)
+        if not (info.get("longName") or info.get("shortName")):
+            info = {**yahoo.chart_info(entry.ticker), **info}
         # The same name the weekly report matches on; the watchlist's own is the fallback.
         names = [name for name in (info.get("longName"), info.get("shortName"), entry.name) if name]
-        unnamed += not names
+        new = new_ids(place)
+        if not names:
+            unchecked[place] = new
+            continue
         summary: InsiderSummary | None = next(
             (found for name in names if (found := summarize_purchases(purchases, name))), None
         )
-        if summary is None or not any(is_new(p) for p in summary.purchases):
+        if summary is None or not any(purchase_id(p) in new for p in summary.purchases):
             continue
         price = info.get("currentPrice") or info.get("regularMarketPrice") or info.get("previousClose")
         buying = insider_buying(summary, today, price=price, high=info.get("fiftyTwoWeekHigh"))
         if buying is not None and worth_an_email(buying):
             alerts.append(Alert(entry.ticker, entry.name or names[0], buying, price, info.get("currency")))
-    if unnamed:
-        if unnamed == len(entries):
+    if unchecked:
+        if len(unchecked) == len(entries):
             raise AlertError("no company names: Yahoo did not answer and the watchlist has none")
-        log.warning("%d stock(s) on the watchlist could not be checked: no company name", unnamed)
-    return sorted(alerts, key=lambda alert: (-alert.buying.people, alert.ticker))
+        log.warning(
+            "%d stock(s) on the watchlist could not be checked: no company name. Trying again next run.", len(unchecked)
+        )
+    return sorted(alerts, key=lambda alert: (-alert.buying.people, alert.ticker)), unchecked
 
 
 def build_alert_email(
@@ -185,9 +219,9 @@ def run(
     if purchases is None:
         raise AlertError("Finansinspektionen's insider register did not answer")
     path = alert_state_path()
-    seen = load_state(path)
+    state = load_state(path)
     with yahoo.run_cache():
-        alerts = find_alerts(entries, purchases, seen, today)
+        alerts, unchecked = find_alerts(entries, purchases, state, today)
     if alerts:
         message = build_alert_email(alerts, settings, today, web_url)
         if dry_run:
@@ -199,7 +233,8 @@ def run(
             send(message, settings)
     if not dry_run:
         # Keep the first day a purchase was seen; FI's corrections keep the same id.
-        save_state(path, {**{purchase_id(p): p.published for p in purchases}, **(seen or {})}, today)
+        seen = {**{purchase_id(p): p.published for p in purchases}, **(state.seen if state else {})}
+        save_state(path, State(seen, unchecked), today)
     return len(alerts)
 
 

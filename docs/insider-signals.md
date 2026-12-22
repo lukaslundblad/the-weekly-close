@@ -8,6 +8,7 @@ People in leading positions at Swedish companies report their trades to Finansin
 
 - sales, gifts, subscriptions in share issues, options and other instruments;
 - trades tied to a share programme, and shares received at no price;
+- purchases that three or more insiders made on the same day at the same price: a share programme, an allotment in a listing or share issue, or one deal split between them. Companies often leave FI's programme column empty, and eleven managers getting programme shares would look like eleven insiders choosing to buy. The price of this rule is that a block of shares three insiders bought together is left out too;
 - reports that were later revised or cancelled.
 
 One insider's purchases on the same day are added up. The stock's section says how many insiders bought, for how much, whether the CFO, CEO, deputy CEO or chair is among them, how far the price is below its 52-week high and how it has moved since the first purchase was published. Purchases published in the last seven days also appear under "Signals this week"; older ones stay in the stock's section only.
@@ -24,14 +25,16 @@ Return against peers after 60 trading days, in 708 shares (t above about 2 means
 
 | Purchases | 2016-2021 | 2022-2026 |
 |-----------|-----------|-----------|
-| Called strong by the score | -0.1% (t -0.2) | +1.1% (t 2.3) |
-| Called worth watching | -0.2% (t -0.6) | +1.2% (t 3.8) |
-| Ignored by the score | +1.7% (t 4.6) | +1.9% (t 6.3) |
-| Any purchase | +0.4% (t 1.4) | +1.3% (t 5.2) |
-| 3 or more insiders | +0.1% (t 0.1) | +1.3% (t 2.6) |
-| CFO among the buyers | -0.3% (t -0.4) | +1.8% (t 3.5) |
-| Price 40% or more below its high | -3.3% (t -2.7) | +0.9% (t 1.3) |
-| No purchase: same companies, random days | +0.2% (t 0.9) | +0.1% (t 0.5) |
+| Called strong by the score | -0.0% (t -0.0) | +1.1% (t 2.0) |
+| Called worth watching | -0.3% (t -0.8) | +1.2% (t 3.8) |
+| Ignored by the score | +1.7% (t 4.4) | +1.9% (t 6.0) |
+| Any purchase | +0.4% (t 1.4) | +1.3% (t 4.3) |
+| 3 or more insiders | +0.3% (t 0.5) | +1.3% (t 2.3) |
+| CFO among the buyers | -0.0% (t -0.0) | +1.9% (t 3.6) |
+| Price 40% or more below its high | -3.5% (t -2.2) | +0.9% (t 1.3) |
+| No purchase: same companies, random days | +0.2% (t 0.6) | -0.1% (t -0.3) |
+
+Share programmes and other joint purchases are left out here as in the report. Counting them changes little: "3 or more insiders" is then +0.1% (t 0.1) and +1.3% (t 2.6).
 
 **What to take from it**
 
@@ -64,4 +67,4 @@ uv run python scripts/backtest_insiders.py run      # the full tables, as Markdo
 | `WEEKLY_CLOSE_SMTP_USER`, `WEEKLY_CLOSE_SMTP_PASSWORD`, `WEEKLY_CLOSE_EMAIL_TO` | secrets | The email account and recipients |
 | `WEEKLY_CLOSE_WEB_URL` | variable | Optional; adds a link to the web edition |
 
-GitHub starts scheduled runs late or not at all, so there are four a day. Each reports only what no earlier run has seen, so it doesn't matter which of them run. What has been seen is kept as hashes in the `insider-alert-state` artifact, since a public repository's artifacts can be downloaded by anyone signed in to GitHub. If FI or the mail server doesn't answer, the run fails and the next one tries again. To check that it works, start it by hand under Actions > Insider alert: without *Send* it only checks.
+GitHub starts scheduled runs late or not at all, so there are four a day. Each reports only what no earlier run has seen, so it doesn't matter which of them run. What has been seen is kept as hashes in the `insider-alert-state` artifact, since a public repository's artifacts can be downloaded by anyone signed in to GitHub. When Yahoo gives no name for a stock, it can't be looked up in the register; the evening's new purchases are then kept as unchecked for that place in the watchlist, and count as new when the name is back. If FI or the mail server doesn't answer, the run fails and the next one tries again. To check that it works, start it by hand under Actions > Insider alert: without *Send* it only checks.
