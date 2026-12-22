@@ -2,6 +2,8 @@
 import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 from datetime import date
 from pathlib import Path
@@ -113,6 +115,18 @@ class TestReading(unittest.TestCase):
             found = us_cfo.start(TODAY).result(5)
             self.assertEqual((list(found.days), found.incomplete), (["2026-12-18"], True))
             self.assertEqual(list(us_cfo.load_days(us_cfo.state_file())), ["2026-12-18"])
+
+    def test_a_slow_sec_is_waited_for_from_the_start_only(self):
+        release = threading.Event()
+        self.addCleanup(release.set)
+        with tempfile.TemporaryDirectory() as folder, patch.dict(
+            os.environ, {"SEC_CONTACT": "test", "WEEKLY_CLOSE_STATE_PATH": f"{folder}/seen.json"}
+        ), patch.object(us_cfo._Sec, "get", side_effect=lambda path: release.wait(10) and "{}"):
+            reading = us_cfo.start(TODAY)
+            reading._started -= 1200  # the rest of the report took this long
+            before = time.monotonic()
+            self.assertTrue(reading.result().failed)
+            self.assertLess(time.monotonic() - before, 5)
 
     def test_a_quarter_without_a_folder_yet(self):
         def sec(path):

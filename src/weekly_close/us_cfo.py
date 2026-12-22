@@ -50,7 +50,7 @@ STATE_VERSION = 1
 WINDOW_DAYS = 7
 KEEP_DAYS = 14
 MAX_SHOWN = 8
-WAIT_SECONDS = 1500  # for the reading that ``start`` began; busy weeks have twice the usual number of forms
+WAIT_SECONDS = 1200  # from ``start``, so a slow SEC can't hold up the report for longer; busy weeks have twice the usual number of forms
 REQUESTS_PER_SECOND = 7  # the SEC allows 10
 WORKERS = 4
 ATTEMPTS = 3
@@ -341,6 +341,7 @@ class Reading:
         self._filings: Filings | None = None
         self._so_far: Filings | None = None
         self._today = today
+        self._started = time.monotonic()
         self._thread = threading.Thread(target=self._read, args=(contact,), daemon=True, name="us-filings")
         self._thread.start()
 
@@ -359,7 +360,7 @@ class Reading:
 
     def result(self, timeout: float = WAIT_SECONDS) -> UsCfoList:
         """The list; the days that were read when time ran out or the SEC stopped answering."""
-        self._thread.join(timeout)
+        self._thread.join(max(0.0, self._started + timeout - time.monotonic()))
         if self._filings is not None:
             return pick(self._filings)
         return UsCfoList(failed=True) if self._so_far is None else pick(replace(self._so_far, incomplete=True))

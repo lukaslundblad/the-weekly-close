@@ -80,7 +80,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60  # reading a week of American insider filings can take 25 on its own
+    timeout-minutes: 60  # reading a week of American insider filings can take 20 beside the rest
     permissions:
       contents: read
       actions: read  # download the previous run's site, which holds the archive
