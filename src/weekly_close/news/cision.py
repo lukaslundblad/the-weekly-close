@@ -222,6 +222,10 @@ SWEDISH_REPORT_KEYWORDS = (
     'årsbokslut',
 )
 
+# Titles that start like this announce a coming presentation; the report itself
+# isn't out yet. The Swedish words match Swedish-language titles.
+INVITATION_PREFIXES = ('invitation', 'save the date', 'inbjudan', 'välkommen till')
+
 # "Q1".."Q4" as a word, so "Q3 2026" matches but a product name like "AQ1" does not.
 _QUARTER_RE = re.compile(r'\bq[1-4]\b')
 
@@ -230,7 +234,9 @@ def _is_financial_report(title: str | None) -> bool:
     """True when a release title looks like a financial report (English or Swedish)."""
     if not title:
         return False
-    title_lower = title.lower()
+    title_lower = title.lower().strip()
+    if title_lower.startswith(INVITATION_PREFIXES):
+        return False
     if _QUARTER_RE.search(title_lower):
         return True
     return any(kw in title_lower for kw in ENGLISH_REPORT_KEYWORDS + SWEDISH_REPORT_KEYWORDS)

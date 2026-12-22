@@ -120,6 +120,7 @@ ROLE_NAMES = (
     ("finanschef", "CFO"),
     ("finansdirektör", "CFO"),
     ("annan medlem", "Senior executive"),
+    ("annan ledande", "Senior executive"),
     ("annan befattning", "Other insider"),
 )
 
@@ -191,11 +192,15 @@ def decode_export(data: bytes) -> str:
 
 
 def parse_insider_export(text: str) -> list[dict[str, str]]:
-    """The export's rows as dicts keyed by column name (semicolon-separated)."""
+    """The export's rows as dicts keyed by column name (semicolon-separated).
+
+    FI writes some values with no-break spaces, which match no keyword and
+    can't wrap on a narrow screen, so all whitespace becomes plain spaces.
+    """
     reader = csv.DictReader(io.StringIO(text), delimiter=";")
     rows = []
     for row in reader:
-        rows.append({(key or "").strip(): (value or "").strip() for key, value in row.items() if key})
+        rows.append({" ".join(key.split()): " ".join((value or "").split()) for key, value in row.items() if key})
     return rows
 
 
