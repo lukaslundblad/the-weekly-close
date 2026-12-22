@@ -36,7 +36,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Insider roles from Finansinspektionen are in English again (its no-break spaces hid them from the translation, and made long roles run off a phone screen), and an invitation to a results presentation is no longer listed as a published report.
 - An insider listed with and without a middle name no longer counts as two people, a board member who is also CFO is shown as CFO, and shares received for free no longer count as a purchase.
 - Share programmes no longer look like several insiders choosing to buy: purchases made by three or more insiders on the same day at the same price are left out, since companies often report them without marking the programme.
-- A stock Yahoo gives no company name for is still matched to Finansinspektionen's registers: the name then comes from Yahoo's price chart. The insider alert checks a stock again on the next run if that fails too, instead of missing its purchases.
+- A stock Yahoo gives no company details for keeps its name and currency, and is still matched to Finansinspektionen's registers: both then come from Yahoo's price chart. The insider alert checks a stock again on the next run if that fails too, instead of missing its purchases.
 - A change that rounds to zero is shown without a sign or colour ("0 bp" for a bond yield was orange, as if it had fallen).
 - A failed email now says which step failed (connecting, logging in or sending) and the error type, instead of only the SMTP message, which for errors like "Connection unexpectedly closed" didn't say where it stopped. A failed Gmail login also names the two settings to check.
 
