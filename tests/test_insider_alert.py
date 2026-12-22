@@ -41,6 +41,7 @@ class TestInsiderAlert(unittest.TestCase):
             patch.object(insider_alert, "OUTPUT_DIR", self.folder),
             patch.object(insider_alert, "load_watchlist", return_value=WATCHLIST),
             patch("weekly_close.yahoo.info", side_effect=lambda ticker: INFO.get(ticker, {})),
+            patch("weekly_close.yahoo.chart_info", return_value={}),
         ):
             item.start()
             self.addCleanup(item.stop)
@@ -125,6 +126,40 @@ class TestInsiderAlert(unittest.TestCase):
         with patch("weekly_close.yahoo.info", return_value={}):
             self.assertEqual(self.run_alert(CLUSTER), 1)
         self.assertNotIn("The price", self.sent[0].get_body(("plain",)).get_content())
+
+    def test_a_stock_without_a_name_is_checked_on_the_next_run(self):
+        volvo = bought("Per Ås", "CEO", issuer="AB Volvo")
+        nameless = [Entry("SWEC-B.ST"), Entry("VOLV-B.ST")]
+        only_volvo = {"VOLV-B.ST": INFO["VOLV-B.ST"]}
+        self.run_alert([])  # not a first run
+        with patch.object(insider_alert, "load_watchlist", return_value=nameless):
+            with patch("weekly_close.yahoo.info", side_effect=lambda t: only_volvo.get(t, {})), \
+                    self.assertLogs(insider_alert.log, "WARNING"):
+                self.assertEqual(self.run_alert([*CLUSTER, volvo]), 1)
+                # Still no name the next evening: nothing is sent twice and nothing is lost.
+                self.assertEqual(self.run_alert([*CLUSTER, volvo], today=date(2026, 12, 23)), 0)
+            state = insider_alert.alert_state_path().read_text(encoding="utf-8")
+            self.assertEqual(self.run_alert([*CLUSTER, volvo], today=date(2026, 12, 23)), 1)
+            self.assertEqual(self.run_alert([*CLUSTER, volvo], today=date(2026, 12, 23)), 0)
+        self.assertEqual([m["Subject"] for m in self.sent],
+                         ["Insiders bought shares: AB Volvo (publ)", "Insiders bought shares: Sweco AB (publ)"])
+        # Every new purchase is listed as unchecked, not only the nameless stock's.
+        self.assertEqual(len(json.loads(state)["unchecked"]["0"]), 3)
+        self.assertNotIn("SWEC", state)
+
+    def test_the_price_chart_gives_the_name_when_company_info_does_not(self):
+        chart = {"longName": "Sweco AB (publ)", "regularMarketPrice": 100.0, "fiftyTwoWeekHigh": 160.0}
+        with patch.object(insider_alert, "load_watchlist", return_value=[Entry("SWEC-B.ST")]), \
+                patch("weekly_close.yahoo.info", return_value={}), \
+                patch("weekly_close.yahoo.chart_info", return_value=chart):
+            self.assertEqual(self.run_alert(CLUSTER), 1)
+        self.assertIn("38% below its 52-week high", self.sent[0].get_body(("plain",)).get_content())
+
+    def test_a_state_from_before_unchecked_stocks_still_counts(self):
+        path = insider_alert.alert_state_path()
+        seen = {insider_alert.purchase_id(p): p.published for p in CLUSTER}
+        path.write_text(json.dumps({"version": 1, "seen": seen}), encoding="utf-8")
+        self.assertEqual(self.run_alert(CLUSTER), 0)
 
 
 if __name__ == "__main__":

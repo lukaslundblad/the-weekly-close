@@ -188,9 +188,11 @@ def fetch_basic_ownership_info(ticker_symbol: str) -> dict[str, str]:
 
 def fetch_company_snapshot(ticker_symbol: str) -> dict[str, Any]:
     info = yahoo.info(ticker_symbol)
+    # Without a name a stock can't be matched to Finansinspektionen's registers.
+    named = info if info.get("longName") or info.get("shortName") else yahoo.chart_info(ticker_symbol)
 
     return {
-        "name": info.get("longName") or info.get("shortName"),
+        "name": named.get("longName") or named.get("shortName"),
         "sector": info.get("sector") or "N/A",
         "industry": info.get("industry") or "N/A",
         "long_business_summary": info.get("longBusinessSummary") or "N/A",

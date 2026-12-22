@@ -13,6 +13,7 @@ from weekly_close.fi_registers import (
     ShortHistory,
     ShortPosition,
     decode_export,
+    drop_joint_purchases,
     english_role,
     fetch_insider_purchases,
     fetch_short_positions,
@@ -152,6 +153,24 @@ class TestInsiderExport(unittest.TestCase):
         merged = merge_same_day([purchase_from_row(row) for row in rows])
         self.assertEqual([(p.trade_date, p.shares) for p in merged], [("2026-12-02", 400.0), ("2026-12-01", 50.0)])
         self.assertAlmostEqual(merged[0].price, 11.5)
+
+    def test_a_share_programme_is_not_a_cluster(self):
+        # Three or more insiders, one day, one price: FI's programme column is often left empty.
+        programme = [export_row(Pris="162,84", Volym=volume, **{"Person i ledande ställning": person})
+                     for person, volume in (("Anna Ek", "73"), ("Bo Ek", "50"), ("Cia Ek", "4734"))]
+        own_choice = export_row(Pris="163,10", **{"Person i ledande ställning": "Anna Ek"})
+        with patch("weekly_close.fi_registers._get", return_value=export_bytes([*programme, own_choice])):
+            purchases = fetch_insider_purchases(date(2026, 12, 6), days=1)
+        self.assertEqual([(p.person, p.price) for p in purchases], [("Anna Ek", 163.10)])
+
+    def test_two_at_the_same_price_or_unknown_prices_are_kept(self):
+        def bought(person, price=10.0, trade="2026-12-01"):
+            return Purchase("Sweco AB", person, "", "2026-12-01", trade, 100, price, "SEK")
+
+        for kept in ([bought("A"), bought("B")], [bought("A"), bought("A"), bought("B")],
+                     [bought(name, None) for name in "ABC"],
+                     [bought("A"), bought("B"), bought("C", trade="2026-12-02")]):
+            self.assertEqual(drop_joint_purchases(kept), kept)
 
     def test_relatives_and_the_most_telling_role(self):
         row = export_row(Befattning="Styrelseledamot, Ekonomichef/finanschef/finansdirektör", **{"Närstående": "Ja"})
