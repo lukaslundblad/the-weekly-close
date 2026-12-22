@@ -39,6 +39,7 @@ from weekly_close.market_data import (
 from weekly_close import run_summary, yahoo
 from weekly_close.rates import fetch_rates
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
+from weekly_close.news.yahoo_press import fetch_yahoo_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.report.formatting import (  # noqa: F401  (re-exported for callers and tests)
@@ -557,6 +558,14 @@ def collect_stock(
         if search_name
         else []
     )
+    if search_name and not part("press releases", lambda: select_press_releases(press_releases)[0], []):
+        # Not on Cision, or no longer (its search still finds releases from
+        # years ago): Yahoo has what the company sent through a newswire.
+        press_releases = part(
+            "press releases",
+            lambda: fetch_yahoo_press_releases(search_name, ticker, max_items=PRESS_RELEASE_FETCH_LIMIT),
+            [],
+        )
     stock.press_releases, stock.press_note = part(
         "press releases", lambda: select_press_releases(press_releases), ([], None)
     )
