@@ -267,11 +267,14 @@ def offline_report(tmp_dir):
 
 
 def seed_seen_news(tmp_dir) -> None:
-    """Earlier state, so one Sweco news item is old and the other new."""
+    """Earlier state, so one Sweco news item and one press release are old, the others new."""
     import json
     from pathlib import Path
 
-    state = {"version": 1, "tickers": {"SWEC-B.ST": {"https://example.com/b": "2026-11-29"}}}
+    state = {"version": 1, "tickers": {"SWEC-B.ST": {
+        "https://example.com/b": "2026-11-29",
+        "press:https://news.cision.com/sweco/r/q3": "2026-11-29",
+    }}}
     (Path(tmp_dir) / "seen_news.json").write_text(json.dumps(state), encoding="utf-8")
 
 

@@ -159,6 +159,22 @@ def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRel
     ], note
 
 
+def mark_new_releases(
+    ticker: str, releases: list[PressRelease], note: str | None, seen: SeenNews | None = None
+) -> None:
+    """Mark the releases no earlier report showed, and remember them all.
+
+    With a ``note`` the one release shown is an old one, there so the section
+    isn't empty: it is remembered but never marked as new.
+    """
+    if seen is None:
+        return
+    items = [{"title": release.title, "link": release.link, "day": release.day} for release in releases]
+    for release, item in zip(releases, items, strict=True):
+        release.is_new = note is None and seen.is_new_release(ticker, item)
+    seen.remember_releases(ticker, items, date.today())
+
+
 INDEX_LABELS = {"swedish": "Sweden", "us": "United States"}
 INDEX_SYMBOL_NAMES = {
     "^OMX": "OMXS30",
@@ -553,6 +569,7 @@ def collect_stock(
     stock.press_releases, stock.press_note = part(
         "press releases", lambda: select_press_releases(press_releases), ([], None)
     )
+    part("press releases", lambda: mark_new_releases(ticker, stock.press_releases, stock.press_note, seen), None)
     stock.company = part("company profile", lambda: _company(snapshot), Company())
     stock.name = search_name
     if registers is not None:

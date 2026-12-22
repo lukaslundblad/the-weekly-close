@@ -62,7 +62,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/glossary.py`, `report/glossary.toml` | The glossary as data (term, meaning, keep in mind, plain definition); generates `docs/metrics-glossary.md` |
 | `report/html.py` | Page style (`STYLE`) and the command that rebuilds a report's HTML page from its `.json` |
 | `history.py` | Each week's numbers per stock (`history/YYYY-WW.json` next to the seen-news file) and the "What changed since week N" lines from the newest earlier week; `apply_history` runs in `save_report_files` and never raises |
-| `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
+| `seen_news.py` | Which news items and press releases earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `email_delivery.py` | Emails a report over SMTP with SSL: the HTML teaser (`email.html.j2` / `email.txt.j2`) from the report's `.json`, linking to `WEEKLY_CLOSE_WEB_URL/YYYY-WW/`; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
 | `push.py` | Optional ntfy phone push of the week's flagged moves (`WEEKLY_CLOSE_NTFY_TOPIC`); one message per report, none in a quiet week; `--dry-run` |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search`. A line may end with `| thesis: ...; watch: ...` |

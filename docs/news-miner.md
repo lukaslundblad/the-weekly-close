@@ -49,7 +49,7 @@ Example:
 
 **Classification.** A title counts as a `FinancialReport` when it contains report keywords in English (*earnings*, *results*, *interim report*, *month report*, *quarter*, *Q1*–*Q4* as a word, ...) or Swedish (*delårsrapport*, *bokslutskommuniké*, *årsredovisning*, ...). The keywords are in `ENGLISH_REPORT_KEYWORDS` and `SWEDISH_REPORT_KEYWORDS`; the Swedish ones match Swedish-language source titles.
 
-**Deduplication.** Within one run, items with the same `(link, pubDate)` are dropped, keeping the first. Remembering items across runs is on the [roadmap](roadmap.md).
+**Deduplication.** Within one run, items with the same `(link, pubDate)` are dropped, keeping the first. Across runs, `seen_news.py` remembers the releases a report showed, so the next report marks the others **New**.
 
 **HTML extraction** (`fetch_article_text(url, timeout=8, max_chars=3000)`): removes scripts and styles, looks for `<article>`, then common content containers (`article`, `content`, `main`, `pressrelease`), strips tags and collapses whitespace. Capped at 3,000 characters.
 
