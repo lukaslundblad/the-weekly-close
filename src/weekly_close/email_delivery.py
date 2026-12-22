@@ -60,6 +60,21 @@ class EmailConfigError(ValueError):
     """The email settings are incomplete or invalid."""
 
 
+class EmailSendError(Exception):
+    """Sending failed; says at which step and why."""
+
+    def __init__(self, step: str, cause: BaseException):
+        self.step = step
+        self.cause = cause
+        detail = f"{type(cause).__name__}: {cause}"
+        if step.startswith("logging in") and "gmail.com" in step:
+            detail += (
+                ". For Gmail, WEEKLY_CLOSE_SMTP_USER must be the full address and"
+                " WEEKLY_CLOSE_SMTP_PASSWORD a 16-character app password"
+            )
+        super().__init__(f"while {step} ({detail})")
+
+
 @dataclass(frozen=True)
 class EmailSettings:
     user: str
@@ -221,11 +236,22 @@ def send_email(
     settings: EmailSettings,
     smtp_factory: Callable[..., smtplib.SMTP] = smtplib.SMTP_SSL,
 ) -> None:
-    """Send over SMTP with SSL (Gmail: port 465)."""
+    """Send over SMTP with SSL (Gmail: port 465).
+
+    Raises ``EmailSendError`` naming the step that failed (connecting, logging
+    in or sending), since SMTP errors such as "Connection unexpectedly closed"
+    don't say which.
+    """
     context = ssl.create_default_context()
-    with smtp_factory(settings.host, settings.port, context=context, timeout=30) as smtp:
-        smtp.login(settings.user, settings.password)
-        smtp.send_message(message)
+    step = f"connecting to {settings.host}:{settings.port}"
+    try:
+        with smtp_factory(settings.host, settings.port, context=context, timeout=30) as smtp:
+            step = f"logging in to {settings.host}"
+            smtp.login(settings.user, settings.password)
+            step = "sending the message"
+            smtp.send_message(message)
+    except (smtplib.SMTPException, OSError) as exc:
+        raise EmailSendError(step, exc) from exc
 
 
 def latest_report(output_dir: Path = OUTPUT_DIR) -> Path | None:
@@ -285,7 +311,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         send_email(message, settings)
-    except (smtplib.SMTPException, OSError) as exc:
+    except EmailSendError as exc:
         print(f"Sending failed: {exc}", file=sys.stderr)
         return 1
     print(f"Sent {Path(report_path).name} to {', '.join(settings.recipients)}")

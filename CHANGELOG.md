@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed email now says which step failed (connecting, logging in or sending) and the error type, instead of only the SMTP message, which for errors like "Connection unexpectedly closed" didn't say where it stopped. A failed Gmail login also names the two settings to check.
+
 ## [0.2.0] - 2026-12-18
 
 ### Development
