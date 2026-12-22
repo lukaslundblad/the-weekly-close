@@ -168,7 +168,7 @@ def mark_new_releases(
     """
     if seen is None:
         return
-    items = [{"title": release.title, "link": release.link} for release in releases]
+    items = [{"title": release.title, "link": release.link, "day": release.day} for release in releases]
     for release, item in zip(releases, items, strict=True):
         release.is_new = note is None and seen.is_new_release(ticker, item)
     seen.remember_releases(ticker, items, date.today())

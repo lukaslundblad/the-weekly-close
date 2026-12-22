@@ -121,6 +121,14 @@ class PressReleaseTests(unittest.TestCase):
         self.assertFalse(self.old.is_new)
         self.assertFalse(state.is_new_release("ABC", OLD))
 
+    def test_the_same_release_from_another_source_is_not_new(self):
+        state = SeenNews()
+        mark_new_releases("ABC", [self.fresh], None, state)
+        elsewhere = PressRelease(self.fresh.day, "Fresh  News", "https://finance.yahoo.com/fresh.html")
+        next_time = PressRelease("2026-12-10", self.fresh.title, "https://finance.yahoo.com/fresh-2.html")
+        mark_new_releases("ABC", [elsewhere, next_time], None, state)
+        self.assertEqual((elsewhere.is_new, next_time.is_new), (False, True))
+
     def test_same_link_in_the_news_feed_does_not_hide_a_new_release(self):
         state = SeenNews()
         state.remember("ABC", [FRESH], TODAY)

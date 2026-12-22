@@ -58,6 +58,20 @@ def item_key(item: Mapping[str, Any]) -> str | None:
     return f"title:{title}" if title else None
 
 
+def release_keys(release: Mapping[str, Any]) -> set[str]:
+    """What a press release is recognised by: its link, and its title with the day.
+
+    The same release has another link at another source, so either one counts.
+    The day is needed because some titles repeat ("Major shareholder
+    announcement").
+    """
+    keys = {item_key(release)}
+    title, day = item_key({"title": release.get("title")}), release.get("day")
+    if title and day:
+        keys.add(f"{day} {title}")
+    return {PRESS_PREFIX + key for key in keys if key}
+
+
 @dataclass
 class SeenNews:
     """Which items each ticker's earlier reports showed, and when first shown."""
@@ -92,17 +106,16 @@ class SeenNews:
                 shown.setdefault(key, today.isoformat())
 
     def is_new_release(self, ticker: str, release: Mapping[str, Any]) -> bool:
-        key = item_key(release)
-        if key is None or self.first_run or self.first_press_run:
+        keys = release_keys(release)
+        if not keys or self.first_run or self.first_press_run:
             return False
-        return PRESS_PREFIX + key not in self.tickers.get(ticker.upper(), {})
+        return not keys & self.tickers.get(ticker.upper(), {}).keys()
 
     def remember_releases(self, ticker: str, releases: Iterable[Mapping[str, Any]], today: date) -> None:
         shown = self.tickers.setdefault(ticker.upper(), {})
         for release in releases:
-            key = item_key(release)
-            if key is not None:
-                shown.setdefault(PRESS_PREFIX + key, today.isoformat())
+            for key in release_keys(release):
+                shown.setdefault(key, today.isoformat())
 
     def prune(self, today: date, keep_days: int = KEEP_DAYS) -> None:
         cutoff = (today - timedelta(days=keep_days)).isoformat()
