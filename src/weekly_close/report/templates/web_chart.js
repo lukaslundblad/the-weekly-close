@@ -6,7 +6,7 @@
   if (!source) return;
   var series = JSON.parse(source.textContent);
   var NS = "http://www.w3.org/2000/svg";
-  var W = 600, H = 220, L = 8, R = 64, T = 12, B = 22;
+  var H = 220, L = 8, R = 64, T = 12, B = 22;
   var RANGES = [["1M", 21], ["3M", 63], ["6M", 126]];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -29,6 +29,8 @@
   }
 
   function draw(figure, s, count) {
+    // One SVG unit is one pixel, so the labels stay readable on a phone. 0 while the card is folded.
+    var W = figure.clientWidth || 600;
     var start = count && count < s.closes.length ? s.closes.length - count - 1 : 0;
     var dates = s.dates.slice(start), closes = s.closes.slice(start);
     var low = Math.min.apply(null, closes), high = Math.max.apply(null, closes);
@@ -87,6 +89,7 @@
     if (!article) return;
     var figure = document.createElement("figure");
     figure.className = "pricechart";
+    var shown = 63;
     var buttons = document.createElement("div");
     buttons.className = "ranges";
     buttons.setAttribute("role", "group");
@@ -99,7 +102,8 @@
       button.addEventListener("click", function () {
         buttons.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
         button.setAttribute("aria-pressed", "true");
-        draw(figure, s, range[1]);
+        shown = range[1];
+        draw(figure, s, shown);
       });
       buttons.appendChild(button);
     });
@@ -117,6 +121,8 @@
       var heading = article.querySelector("h2");
       heading.insertAdjacentElement("afterend", figure);
     }
-    draw(figure, s, 63);
+    draw(figure, s, shown);
+    var details = figure.closest("details");
+    if (details) details.addEventListener("toggle", function () { if (details.open) draw(figure, s, shown); });
   });
 })();

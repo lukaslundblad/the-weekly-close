@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- New look for the web edition: the week in four numbers, "The week in two minutes" next to signals and coming dates, your stocks by company name in one table, world markets and Swedish rates in one section, and compact stock cards. It fits a phone without scrolling sideways. Missing metrics are listed in one line instead of as rows of "N/A", weeks without events show the next results days, and prices fetched before the market closed are marked as such. The archive and dashboard follow the same style.
+
 ### Added
 
 - Unexpected data can no longer take down more than the part it belongs to. Prices are checked and put in one shape as they arrive; each part of a stock (news, metrics, press releases, ...), each stock and each section fails on its own; and before anything is drawn, every value is checked against the type the report expects, so text, NaN or "Infinity" where a number should be becomes "N/A". The end of the report lists what is missing. If the new week's page itself can't be built, the publish run fails and the live site stays as it was.

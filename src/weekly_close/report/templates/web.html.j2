@@ -1,18 +1,155 @@
-{% extends "report.html.j2" %}
-{% block head_extra %}
+{# One week of the web edition. Reading order: the two-minute summary, this
+   week's signals and dates, your stocks, the markets, then one card per stock.
+   The desktop report (report.html.j2) shows the same data in its own layout. #}
+{% from "macros.html.j2" import colored, change, tip, world_change with context %}
+{% set title = "The Weekly Close: week %d, %d" | format(r.week, r.week_year) %}
+{% set names = r | stock_names %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<title>{{ title }}</title>
 <link rel="alternate" type="application/atom+xml" title="The Weekly Close" href="../feed.xml">
+<style>{{ style | safe }}</style>
 <style>{{ web_style | safe }}</style>
-{% endblock %}
-{% block masthead_nav %}
-<nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a>{% if previous %} · <a href="../{{ previous.slug }}/index.html" rel="prev">&larr; Week {{ previous.week }}</a>{% endif %}{% if following %} · <a href="../{{ following.slug }}/index.html" rel="next">Week {{ following.week }} &rarr;</a>{% endif %}</nav>
-{% endblock %}
-{% block stock %}
+</head>
+<body>
+<div class="page">
+{% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
+<nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a><a href="../dashboard/index.html">Dashboard</a>{% if previous %}<a href="../{{ previous.slug }}/index.html" rel="prev">&larr; Week {{ previous.week }}</a>{% endif %}{% if following %}<a href="../{{ following.slug }}/index.html" rel="next">Week {{ following.week }} &rarr;</a>{% endif %}</nav>
+<header class="masthead"><h1>The Weekly Close</h1><p><strong>Week {{ r.week }}, {{ r.week_year }}</strong><span>{{ r | prices_line }}</span></p></header>
+{% if beginner %}
+<label class="switch"><input type="checkbox" id="plain-notes" checked><span>Plain-language notes: what the numbers mean, and an <span class="tip" aria-hidden="true">i</span> next to terms that explains them</span></label>
+{% endif %}
+{% set figures = r | key_figures %}
+{% if figures %}
+<dl class="figures">
+{% for figure in figures %}
+<div><dt>{{ figure.name }}</dt><dd>{{ change(figure.change) }}</dd><dd class="hint">{{ figure.note }}</dd></div>
+{% endfor %}
+</dl>
+{% endif %}
+<div class="split">
+<section class="lead"><h2>The week in two minutes</h2>
+{% if r.week_summary %}
+<dl class="brief">
+{% for label, text in r.week_summary | map("summary_parts") %}
+<div><dt>{{ label }}</dt><dd>{{ text | with_names(names) | inline_md | color_changes }}</dd></div>
+{% endfor %}
+</dl>
+{% else %}
+<p>The summary could not be built for this edition. The numbers below are unaffected.</p>
+{% endif %}
+</section>
+<div class="stack">
+{% set priced = r.stocks | selectattr("has_prices") | list %}
+{% if priced %}
+<section class="signals"><h2>Signals this week</h2>
+{% set signalled = priced | selectattr("signals") | list %}
+{% if signalled %}
+<dl class="events">
+{% for s in signalled %}
+<div><dt><a href="#stock-{{ s.ticker | anchor }}">{{ names[s.ticker] }}</a></dt>
+{% for line in s.signals %}
+<dd>{{ line }}</dd>
+{% endfor %}
+</div>
+{% endfor %}
+</dl>
+{% else %}
+<p>{{ r | quiet_week }}</p>
+{% endif %}
+</section>
+{% endif %}
+{% set later = [] if r.coming_up else r | next_reports %}
+{% if r.coming_up or later %}
+<section><h2>Coming up</h2>
+{% if later %}
+<p>Nothing in the next {{ r.coming_up_days }} days. The next results after that:</p>
+{% endif %}
+<dl class="dates">
+{% for event in r.coming_up or later %}
+<div><dt>{{ event.day | short_date }}</dt><dd>{{ names.get(event.ticker, event.ticker) }} {{ event.what }}</dd></div>
+{% endfor %}
+</dl>
+</section>
+{% endif %}
+</div>
+</div>
+{% if r.overview or r.overview_missing %}
+<section class="wide"><h2>Your stocks</h2>
+{% if r.overview %}
+{% set today = r | today_changes %}
+<table class="stocklist">
+<thead><tr><th>Stock</th><th class="num last">Price</th><th class="num today">1 day</th><th class="num">1 week</th><th class="num">6 months</th><th class="trend">6-month trend</th></tr></thead>
+<tbody>
+{% for row in r.overview %}
+<tr><td><a href="#stock-{{ row.ticker | anchor }}">{{ names.get(row.ticker, row.ticker) }}</a>{% if names.get(row.ticker, row.ticker) != row.ticker %} <span class="ticker">{{ row.ticker }}</span>{% endif %}</td><td class="num last">{{ row.last | currency(row.currency) }}</td><td class="num today">{{ change(today.get(row.ticker)) }}</td><td class="num">{{ change(row.one_week) }}</td><td class="num">{{ change(row.six_months) }}</td><td class="trend">{{ row.closes | sparkline(row.ticker ~ ", daily closes over 6 months") }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% if r.overview_missing %}
+<p class="hint">No price data: {{ r.overview_missing | join(", ") }}.</p>
+{% endif %}
+</section>
+{% endif %}
+<section class="wide markets"><h2>Markets</h2>
+{% if r.world.moves %}
+<div class="market-columns">
+{% for column in r.world | market_columns %}
+<div>
+{% for group in column %}
+<table>
+<thead><tr><th>{{ group.name }}</th><th class="num">Last</th><th class="num">1 day</th><th class="num">1 week</th></tr></thead>
+<tbody>
+{% for move in group.moves %}
+<tr><td>{{ move.name }}{% set flag = move | world_flag(r.world.threshold) %}{% if flag %}<span class="flag">{{ flag }}</span>{% endif %}</td><td class="num">{{ move | world_last }}</td><td class="num">{{ world_change(move.day, move.change_kind) }}</td><td class="num">{{ world_change(move.week, move.change_kind) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endfor %}
+{% if loop.last and r.rates and r.rates.rows and not r.rates.failed %}
+<table>
+<thead><tr><th>Swedish rates</th><th class="num">Level</th><th class="num">1 week</th></tr></thead>
+<tbody>
+{% for row in r.rates.rows %}
+<tr><td>{{ row.name }}</td><td class="num">{{ row.value | percent }}</td><td class="num">{{ colored(row.week_change | bp | text_direction, row.week_change | bp) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+</div>
+{% endfor %}
+</div>
+{% else %}
+<p>World market data is unavailable for this edition.</p>
+{% endif %}
+<p class="hint">A large move is over {{ "%g" | format(r.world.threshold) }} times the market's typical move in the last six months. Closing dates differ by time zone.{% if r.world.missing %} No data: {{ r.world.missing | join(", ") }}.{% endif %}{% if r.rates %}{% if r.rates.failed or not r.rates.rows %} Swedish rates are unavailable for this edition.{% else %} Swedish rates: Sveriges Riksbank, up to {{ r.rates.rows | map(attribute="as_of") | max | short_date }}.{% if r.rates.missing %} No data: {{ r.rates.missing | join(", ") }}.{% endif %}{% endif %}{% endif %}</p>
+</section>
+{% if r.stocks %}
+<div class="stocks-head"><h2>Stock by stock</h2><p class="hint">Scores rank each stock within your watchlist: 1 is lowest, 5 highest. Risk 5 is the bumpiest ride.</p></div>
+<div class="stocks">
+{% for s in r.stocks | sort(attribute="has_prices", reverse=true) %}
 {% include "stock_card.html.j2" %}
-{% endblock %}
-{% block body_end %}
+{% endfor %}
+</div>
+{% if beginner %}
+{% include "words.html.j2" %}
+{% endif %}
+{% else %}
+<p>No watched tickers found. Add a ticker to begin.</p>
+{% endif %}
+{% if r.problems %}
+<p class="hint missing"><strong>Missing from this edition:</strong> {{ r.problems | join("; ") }}.</p>
+{% endif %}
+<footer>Generated {{ r.generated[:16] }}. Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
+</div>
 <script type="application/json" id="price-series">{{ series | tojson }}</script>
 <script>
 {% include "web_chart.js" %}
 </script>
-{% endblock %}
+</body>
+</html>
