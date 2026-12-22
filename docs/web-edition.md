@@ -30,11 +30,13 @@ uv run python -m weekly_close.web --beginner  # week pages in beginner mode
 
 `.github/workflows/weekly-publish.yml` runs the report, adds it to the site and keeps the site as the `web-edition` artifact (90 days). The next run starts from the last successful run's artifact, so the archive grows week by week without committing reports to the repository.
 
-It is **off by default**: the schedule does nothing until the repository variable `WEEKLY_PUBLISH_ENABLED` is `true`, and nothing is deployed until `WEB_EDITION_TARGET` is set. A manual run (Actions > Weekly publish > Run workflow) builds and keeps the artifact; tick *Deploy* to deploy as well.
+It is **off by default**: the schedule does nothing until the repository variable `WEEKLY_PUBLISH_ENABLED` is `true`, and nothing is deployed until `WEB_EDITION_TARGET` is set. The schedule has one start an hour from Saturday afternoon to Sunday morning, because GitHub often begins scheduled runs hours late. The first start that begins on Sunday, Stockholm time, publishes and leaves a `published-YYYY-MM-DD` artifact; the others see it and stop within seconds. If an attempt fails before the site is deployed, the next start tries again. The email therefore usually arrives during the night.
+
+A manual run (Actions > Weekly publish > Run workflow) builds and keeps the artifact; tick *Deploy* to deploy as well.
 
 | Setting | Kind | Purpose |
 |---------|------|---------|
-| `WEEKLY_PUBLISH_ENABLED` | variable | `true` turns on the Sunday run (06:30 UTC: 07:30 Stockholm in winter, 08:30 in summer) |
+| `WEEKLY_PUBLISH_ENABLED` | variable | `true` turns on the Sunday run, ready before 09:00 Stockholm time |
 | `WEEKLY_CLOSE_WATCHLIST` | variable | The watchlist, one ticker per line (`watchlist.txt` is gitignored). Variables are not public |
 | `WEEKLY_CLOSE_AUDIENCE` | variable | Optional; `beginner` builds the week pages in beginner mode (plain-language notes and definitions) |
 | `WEB_EDITION_TARGET` | variable | `cloudflare`, `github-pages`, or unset (build only) |
@@ -68,5 +70,5 @@ To turn it on for the Sunday run: install the ntfy app, subscribe to a long rand
 ## Known limits
 
 - The state (seen news, last week's short interest, the weekly metric history) is carried between runs as a separate `weekly-state` artifact, restored from the last successful run like the site. If no run succeeds for 90 days it expires: news is marked **New** again and "What changed" starts over.
-- GitHub pauses scheduled workflows in repositories without activity for 60 days; a run started by hand turns the schedule back on.
+- GitHub switches off scheduled workflows in public repositories after 60 days without activity. The `Keep schedules alive` workflow prevents that by enabling every workflow again once a week; one you switch off by hand stays off. GitHub doesn't document that enabling restarts the count, though other projects rely on it. If a schedule is paused anyway, GitHub emails a warning first, and **Enable workflow** on the Actions tab turns it back on.
 - If no run succeeds for 90 days the artifact chain expires and the archive starts again; the deployed site keeps the old weeks until the next deploy replaces it.
