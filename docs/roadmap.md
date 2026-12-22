@@ -28,11 +28,11 @@ Each item is one branch and one pull request. Released changes are listed in the
 | The Sunday run and email switched on (item 7) | On, ready before 09:00; first automatic edition due 2026-12-27 |
 | Scheduled runs kept from being paused by GitHub | On the release branch |
 | Better insider signals, with a daily alert | In progress |
-| Press releases marked **New** (item 6b), and Nasdaq Nordic's free feeds as a news source | In progress |
+| Press releases marked **New** (item 6b), Yahoo news shown again, and press releases for companies not on Cision | On the release branch |
 
 ## Later / parked
 
-- MFN as a second press-release source (B18): waiting on the coverage check (`scripts/smoke_press_coverage.py`) and on whether MFN grants a free personal feed.
+- MFN as a third press-release source (B18), for the companies neither Cision nor Yahoo covers (Swedencare, Protector Forsikring): needs a free personal feed from MFN. Nasdaq Nordic's feeds were checked and carry no company releases.
 
 - US filings (SEC/EDGAR), Avanza support, finishing the Nasdaq Stockholm fetcher, Q&A beyond the CLI.
 - Corporate actions (dividends, buybacks, splits), deeper first-time analysis of newly added stocks, sector peer comparison.
