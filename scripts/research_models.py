@@ -35,9 +35,28 @@ SHUFFLES = 100
 TWINS = 20
 
 
-def models(events: pd.DataFrame, since: str = CHECK_FROM) -> None:
+def tree_search() -> GridSearchCV:
+    """A few small settings of the trees, compared on later years than they learned from."""
+    return GridSearchCV(
+        HistGradientBoostingRegressor(learning_rate=0.03, random_state=0),
+        {"max_leaf_nodes": [4, 8], "min_samples_leaf": [100, 300], "max_iter": [50, 150]},
+        cv=TimeSeriesSplit(n_splits=4, gap=300),
+    )
+
+
+def swedish_model(events: pd.DataFrame) -> tuple[HistGradientBoostingRegressor, float]:
+    """The trees as trained on Swedish purchases of 2016-2021, and the level of their top fifth there."""
+    train = events.dropna(subset=["r60"]).sort_values("day")
+    train = train[train["day"] < "2021-10-01"]
+    inputs = train[FEATURES].astype(float)
+    model = tree_search().fit(inputs, train["r60"].clip(-0.5, 0.5)).best_estimator_
+    return model, float(np.quantile(model.predict(inputs), 0.8))
+
+
+def models(events: pd.DataFrame, since: str = CHECK_FROM, until: str = "2021-10-01") -> None:
+    """Learn from purchases before ``until``, judge on those from ``since``."""
     events = events.dropna(subset=["r60"]).sort_values("day")
-    train, later = events[events["day"] < "2021-10-01"], events[events["day"] >= since]
+    train, later = events[events["day"] < until], events[events["day"] >= since]
     target = train["r60"].clip(-0.5, 0.5)
     years = TimeSeriesSplit(n_splits=4, gap=300)
     candidates = {
@@ -46,11 +65,7 @@ def models(events: pd.DataFrame, since: str = CHECK_FROM) -> None:
             SimpleImputer(strategy="median"),
             RidgeCV(alphas=np.logspace(1, 6, 11), cv=years),
         ),
-        "Trees": GridSearchCV(
-            HistGradientBoostingRegressor(learning_rate=0.03, random_state=0),
-            {"max_leaf_nodes": [4, 8], "min_samples_leaf": [100, 300], "max_iter": [50, 150]},
-            cv=years,
-        ),
+        "Trees": tree_search(),
     }
     results = {"All purchases": measure(later)}
     for name, model in candidates.items():
@@ -61,7 +76,7 @@ def models(events: pd.DataFrame, since: str = CHECK_FROM) -> None:
         predicted = model.predict(later[FEATURES].astype(float))
         results[f"{name}: ranked in the top fifth"] = measure(later[predicted >= high])
         results[f"{name}: ranked in the bottom fifth"] = measure(later[predicted <= low])
-    print(f"\n## Models trained on 2016-2021, used from {since}\n")
+    print(f"\n## Models trained on purchases before {until}, used from {since}\n")
     show(results)
 
     trees = candidates["Trees"].best_estimator_

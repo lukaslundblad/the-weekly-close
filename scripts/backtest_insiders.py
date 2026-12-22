@@ -247,7 +247,7 @@ def _yahoo_json(path: str, params: dict[str, str]) -> dict | None:
             with urllib.request.urlopen(request, timeout=30) as response:
                 return json.load(response)
         except urllib.error.HTTPError as exc:
-            if exc.code == 404:
+            if exc.code in (400, 404):  # an unknown share, or no prices in the period
                 return None
             time.sleep(10 * (attempt + 1))
         except OSError:
@@ -294,12 +294,12 @@ def find_symbols(shares: dict[str, set[str]]) -> dict[str, str | None]:
     return symbols
 
 
-def fetch_prices(symbol: str) -> None:
-    """Daily open, close and volume since 2015, adjusted for splits but not dividends (like the index)."""
+def fetch_prices(symbol: str, since: int = 2015) -> None:
+    """Daily open, close and volume since June of a year, adjusted for splits but not dividends (like the index)."""
     path = CACHE / "prices" / f"{symbol}.csv"
     if path.exists():
         return
-    start = int(datetime(2015, 6, 1, tzinfo=UTC).timestamp())
+    start = int(datetime(since, 6, 1, tzinfo=UTC).timestamp())
     answer = _yahoo_json(
         f"/v8/finance/chart/{urllib.parse.quote(symbol)}",
         {"period1": str(start), "period2": str(int(time.time())), "interval": "1d", "events": "split"},
@@ -311,6 +311,11 @@ def fetch_prices(symbol: str) -> None:
     offset = result["meta"].get("gmtoffset", 3600)
     days = [datetime.fromtimestamp(t + offset, UTC).date().isoformat() for t in result["timestamp"]]
     frame = pd.DataFrame({"open": quote["open"], "close": quote["close"], "volume": quote["volume"]}, index=days)
+    frame["split"] = 1.0
+    for split in result.get("events", {}).get("splits", {}).values():
+        day = datetime.fromtimestamp(split["date"] + offset, UTC).date().isoformat()
+        if split.get("denominator") and split.get("numerator"):
+            frame.loc[frame.index == day, "split"] = split["numerator"] / split["denominator"]
     frame = frame[~frame.index.duplicated(keep="last")].dropna(subset=["close"])
     frame.to_csv(path, index_label="day")
     time.sleep(0.25)

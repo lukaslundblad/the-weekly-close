@@ -44,6 +44,7 @@ from weekly_close.report.insiders import SEK_PER_UNIT
 
 HORIZONS = (5, 20, 60, 120)
 MAIN = 60
+CHOOSE_UNTIL = "2021-10-01"  # the 60 days after an event must also be over before the check period starts
 # Buying and selling again, by turnover per day: a rough guess at spread and fees.
 COSTS = ((10e6, 0.005), (1e6, 0.015), (0.0, 0.03))
 MANAGERS = {"CEO", "CFO", "Deputy CEO", "Senior executive"}
@@ -130,7 +131,9 @@ def trades_by_company(prices: Prices) -> tuple[dict, dict]:
     return buys, sales
 
 
-def company_features(symbol: str, own: list, sold: list, prices: MatchedPrices) -> list[dict]:
+def company_features(
+    symbol: str, own: list, sold: list, prices: MatchedPrices, currency: str = "SEK", first_year: int = 2016
+) -> list[dict]:
     """What was known each evening the company had a new purchase published, and what followed."""
     column = prices.column[symbol]
     own = sorted(own, key=lambda item: item[0].published)
@@ -171,7 +174,7 @@ def company_features(symbol: str, own: list, sold: list, prices: MatchedPrices) 
         # Track record: how this company's shares did after these buyers' earlier purchases, if 60 days are over.
         done = prices.days[entry - 1 - MAIN]
         record = [past[d] for b in buyers for d in {p.published for p in earlier[b]} if d in past and d < done]
-        paid = [p.price for p in today if p.price and p.currency == "SEK"]
+        paid = [p.price for p in today if p.price and p.currency == currency]
         last = close[entry - 1]
         with np.errstate(invalid="ignore", divide="ignore"):
             daily = close[entry - 11:entry] / close[entry - 12:entry - 1] - 1
@@ -186,8 +189,8 @@ def company_features(symbol: str, own: list, sold: list, prices: MatchedPrices) 
             "on_exchange": any(not off for p, off in month if p.published == day),
             "value": value, "value_today": value_today, "value_to_turnover": value / turnover,
             "size_to_usual": value_today / np.median(usual) if len(usual) >= 3 and np.median(usual) > 0 else np.nan,
-            "quiet_year": not any(since(365) <= p.published < since(29) for p, _ in own) and day >= "2017-07-01",
-            "first_time": any(not earlier[b] for b in buyers) and day >= "2018-07-01",
+            "quiet_year": not any(since(365) <= p.published < since(29) for p, _ in own) and day >= f"{first_year + 1}-07-01",
+            "first_time": any(not earlier[b] for b in buyers) and day >= f"{first_year + 2}-07-01",
             "isolated": all(not bought_between(b, since(120), since(1)) for b in buyers),
             "sequence": any(
                 bought_between(b, since(60), since(30)) and bought_between(b, since(90), since(60)) for b in buyers
@@ -313,9 +316,7 @@ def show(results: dict[str, dict]) -> None:
 
 def choose() -> None:
     events = load_events()
-    events = events[events["day"] < CHECK_FROM]
-    # The 60 days after an event must also be over before the check period starts.
-    events = events[events["day"] < "2021-10-01"]
+    events = events[events["day"] < CHOOSE_UNTIL]
     results = {name: measure(events[rule(events).astype(bool)]) for name, rule in RULES.items()}
     ranked = dict(sorted(results.items(), key=lambda item: -np.nan_to_num(item[1]["t60"], nan=-99)))
     print(f"\n## {len(RULES) - 1} rules on 2016-2021, best first\n")

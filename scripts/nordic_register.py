@@ -1,16 +1,15 @@
 """Download Norwegian, Danish and Finnish insider notices since July 2016, for the backtest.
 
     uv run python scripts/nordic_register.py lists      # every notice's headline, by month
-    uv run python scripts/nordic_register.py texts --source nasdaq      # each notice's text; can be resumed
+    uv run python scripts/nordic_register.py texts --source nasdaq   # each notice's text; can be resumed
 
 Sources, both free and open: Oslo Børs' NewsWeb and Nasdaq's Nordic company
 news. Everything is kept in ``output/backtest/nordic/`` (gitignored).
 """
 import argparse
-import html
 import json
 import random
-import re
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -18,6 +17,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+
+from weekly_close.nordic_insiders import page_text
 
 CACHE = Path("output/backtest/nordic")
 FIRST_DAY = date(2016, 7, 1)
@@ -112,14 +113,6 @@ def load_lists() -> list[dict]:
     return [m for path in sorted((CACHE / "lists").glob("*.json")) for m in json.loads(path.read_text(encoding="utf-8"))]
 
 
-def page_text(page: str) -> str:
-    """The visible text of an HTML page, one line per block."""
-    page = re.sub(r"(?s)<(script|style).*?</\1>", "", page)
-    page = re.sub(r"(?i)<br\s*/?>|</(p|tr|div|li|td|h\d)>", "\n", page)
-    lines = (" ".join(line.split()) for line in html.unescape(re.sub(r"<[^>]+>", " ", page)).split("\n"))
-    return "\n".join(line for line in lines if line)
-
-
 def fetch_text(notice: dict) -> str | None:
     if notice["source"] == "oslo":
         answer = get(f"{OSLO}/message?messageId={notice['id']}")
@@ -163,15 +156,40 @@ def fetch_texts(source: str, seconds: float) -> None:
     print(f"{done} of {len(wanted)} missing texts fetched")
 
 
+def fetch_files() -> None:
+    """The PDF forms of Danish notices, as text that keeps the columns (``pdftotext`` must be installed)."""
+    path = CACHE / "files_copenhagen.jsonl"
+    have = {json.loads(line)["id"] for line in path.open(encoding="utf-8")} if path.exists() else set()
+    wanted = [m for m in load_lists() if m["source"] == "nasdaq" and "Copenhagen" in m["market"]
+              and m["language"] == "en" and m["files"] and m["id"] not in have]
+    random.Random(0).shuffle(wanted)
+    lock = threading.Lock()
+    with path.open("a", encoding="utf-8") as out, ThreadPoolExecutor(WORKERS) as pool:
+        def one(notice: dict) -> None:
+            texts = []
+            for url in notice["files"][:5]:
+                data = get(url)
+                if data and data.startswith(b"%PDF"):
+                    texts.append(subprocess.run(["pdftotext", "-layout", "-", "-"], input=data, capture_output=True)
+                                 .stdout.decode("utf-8", errors="replace"))
+            with lock:
+                out.write(json.dumps({"id": notice["id"], "texts": texts}, ensure_ascii=False) + "\n")
+                out.flush()
+
+        list(pool.map(one, wanted))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("step", choices=("lists", "texts"))
+    parser.add_argument("step", choices=("lists", "texts", "files"))
     parser.add_argument("--source", choices=("oslo", "nasdaq"), default="oslo", help="whose texts to fetch")
     parser.add_argument("--until", type=date.fromisoformat, default=date.today())
     parser.add_argument("--seconds", type=float, default=1e9, help="stop fetching texts after this long")
     args = parser.parse_args()
     if args.step == "lists":
         fetch_lists(args.until)
+    elif args.step == "files":
+        fetch_files()
     else:
         fetch_texts(args.source, args.seconds)
 
