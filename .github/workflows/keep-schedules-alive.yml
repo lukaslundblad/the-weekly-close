@@ -28,13 +28,20 @@ jobs:
         run: |
           workflows=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" \
             --jq '.workflows[] | select(.path | startswith(".github/workflows/")) | [.id, .state, .name] | @tsv')
+          failed=0
           while IFS=$'\t' read -r id state name; do
             case "$state" in
               active|disabled_inactivity)
-                gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$id/enable"
-                echo "- $name: kept on (was $state)" >> "$GITHUB_STEP_SUMMARY" ;;
+                if gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$id/enable"; then
+                  echo "- $name: kept on (was $state)" >> "$GITHUB_STEP_SUMMARY"
+                else
+                  # Go on with the others, then fail so GitHub emails the owner.
+                  echo "::error::Could not enable $name"
+                  failed=1
+                fi ;;
               *)
                 echo "- $name: left as it is ($state)" >> "$GITHUB_STEP_SUMMARY" ;;
             esac
           done <<< "$workflows"
           cat "$GITHUB_STEP_SUMMARY"
+          exit "$failed"
