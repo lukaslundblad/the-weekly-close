@@ -104,7 +104,16 @@ def surprise_text(value: float | None) -> str:
         return "N/A"
     if abs(value) < 0.005:
         return "in line"
+    if abs(value) >= 1:  # an estimate near zero makes the percentage meaningless ("an 808.4% miss")
+        return f"far {'above' if value > 0 else 'below'} it"
     return f"a {abs(value) * 100:.1f}% {'beat' if value > 0 else 'miss'}"
+
+
+def revision_text(change: float) -> str:
+    """How an average estimate moved: "+4.2%", or in words when it started near zero or changed sign."""
+    if abs(change) >= 1:
+        return f"sharply {'up' if change > 0 else 'down'}"
+    return format_fraction(change, signed=True)
 
 
 def lens_value(figure, currency: str | None = None) -> str:
@@ -215,6 +224,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         quiet_week=quiet_week,
         verdict=verdict,
         surprise=surprise_text,
+        revision=revision_text,
         lens_value=lens_value,
         nav_gap=nav_gap,
         lens_name=lambda kind: {"investment": "investment company", "property": "property company"}.get(kind, kind),

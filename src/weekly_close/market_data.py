@@ -150,6 +150,16 @@ def fetch_index_data(index_symbol: str, days: int):
     return fetch_stock_data(index_symbol, days)
 
 
+# Trading days in six months. A "180d" request returns 180 *trading* days, over
+# eight months, so everything labelled "6 months" cuts its closes to this.
+SIX_MONTHS_DAYS = 126
+
+
+def six_month_closes(history):
+    """The closes behind every "6 months" figure: the start value and the 126 trading days after it."""
+    return history["Close"].dropna().tail(SIX_MONTHS_DAYS + 1)
+
+
 def calculate_price_change(history, lookback_days: int):
     if history is None or history.empty or lookback_days <= 0:
         return None
@@ -226,7 +236,7 @@ def summarize_performance(history):
     performance = {
         "today": calculate_price_change(history, 1),
         "one_week": calculate_price_change(history, 5),
-        "six_months": calculate_price_change(history, 126),
+        "six_months": calculate_price_change(history, SIX_MONTHS_DAYS),
     }
     if performance["today"] is None:
         performance["today"] = calculate_intraday_change(history)

@@ -33,6 +33,7 @@ from weekly_close.market_data import (
     fetch_index_data,
     fetch_stock_data,
     fetch_stock_metrics,
+    six_month_closes,
     summarize_performance,
 )
 from weekly_close import run_summary, yahoo
@@ -903,7 +904,7 @@ def _overview_row(ticker: str) -> OverviewRow | None:
     history = fetch_stock_data(ticker, 180)
     if history is None or history.empty or "Close" not in history.columns:
         return None
-    closes = history["Close"].dropna()
+    closes = six_month_closes(history)
     if closes.empty:
         return None
     performance = summarize_performance(history)

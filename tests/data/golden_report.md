@@ -129,7 +129,7 @@ No price data: NOPRICE.ST.
 - Beta: 0.92
 - 52-week range: 120.00 SEK – 190.50 SEK
 - Average volume: 310.0K shares/day
-- Volatility (6 months, yearly rate): 7.47%
+- Volatility (6 months, yearly rate): 7.51%
 - Largest fall from a high (6 months): -3.04%
 - Momentum (12 months, skipping the last month): +18.34%
 - Piotroski F-score: 7/9
@@ -249,8 +249,8 @@ Neutral-to-moderate upside if market conditions stabilize.
 - Beta: 1.21
 - 52-week range: 230.00 SEK – 320.00 SEK
 - Average volume: 4.2M shares/day
-- Volatility (6 months, yearly rate): 7.46%
-- Largest fall from a high (6 months): -15.49%
+- Volatility (6 months, yearly rate): 7.50%
+- Largest fall from a high (6 months): -11.59%
 - Momentum (12 months, skipping the last month): -7.21%
 - Piotroski F-score: 5/8
 - Net debt / EBITDA: net cash
@@ -327,7 +327,7 @@ Unable to fetch price history.
 - Beta: N/A
 - 52-week range: N/A – N/A
 - Average volume: N/A shares/day
-- Volatility (6 months, yearly rate): 7.47%
+- Volatility (6 months, yearly rate): 7.50%
 - Largest fall from a high (6 months): -3.92%
 - Momentum (12 months, skipping the last month): N/A
 - Piotroski F-score: N/A

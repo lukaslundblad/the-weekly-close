@@ -8,8 +8,10 @@ from weekly_close.market_data import (
     fetch_stock_metrics,
     normalize_history,
     normalize_ticker,
+    six_month_closes,
     summarize_performance,
 )
+from weekly_close.report.risk import max_drawdown
 
 
 class TestDataFetcher(unittest.TestCase):
@@ -57,6 +59,16 @@ class TestDownloadFallback(unittest.TestCase):
                 patch("weekly_close.market_data.yf.download", side_effect=download):
             performance = summarize_performance(fetch_history("EPI-B.ST"))
         self.assertAlmostEqual(performance["one_week"], 0.1)
+
+
+class TestSixMonths(unittest.TestCase):
+    def test_six_month_figures_share_one_window(self):
+        """A "180d" history is 180 trading days; an old crash in it is not part of "6 months"."""
+        history = pd.DataFrame({"Close": [200.0] * 40 + [100.0] * 13 + [100.0 + day for day in range(127)]})
+        closes = six_month_closes(history)
+        self.assertEqual((len(closes), closes.iloc[0]), (127, 100.0))
+        self.assertAlmostEqual(summarize_performance(history)["six_months"], closes.iloc[-1] / closes.iloc[0] - 1)
+        self.assertEqual(max_drawdown(history), 0.0)
 
 
 class TestNormalizeHistory(unittest.TestCase):

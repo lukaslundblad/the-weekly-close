@@ -189,7 +189,7 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 
 {% endif %}
 {% if e.revisions %}
-- Estimates for {{ e.revisions.period }}: {{ e.revisions.up_30d }} raised and {{ e.revisions.down_30d }} cut in the last 30 days{% if e.revisions.change_90d is not none %}; the average moved {{ e.revisions.change_90d | signed }} in 90 days{% endif %}
+- Estimates for {{ e.revisions.period }}: {{ e.revisions.up_30d }} raised and {{ e.revisions.down_30d }} cut in the last 30 days{% if e.revisions.change_90d is not none %}; the average moved {{ e.revisions.change_90d | revision }} in 90 days{% endif %}
 
 {% endif %}
 
