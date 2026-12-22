@@ -13,8 +13,6 @@ on:
     # The exact time doesn't matter, and neither does a missed week.
     - cron: "23 10 * * 3"
   workflow_dispatch:
-  push:
-    branches: [ci/keep-schedules-alive]
 
 permissions:
   actions: write

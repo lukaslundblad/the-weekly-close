@@ -68,5 +68,5 @@ To turn it on for the Sunday run: install the ntfy app, subscribe to a long rand
 ## Known limits
 
 - The state (seen news, last week's short interest, the weekly metric history) is carried between runs as a separate `weekly-state` artifact, restored from the last successful run like the site. If no run succeeds for 90 days it expires: news is marked **New** again and "What changed" starts over.
-- GitHub pauses scheduled workflows in repositories without activity for 60 days; a run started by hand turns the schedule back on.
+- GitHub switches off scheduled workflows in public repositories after 60 days without activity. The `Keep schedules alive` workflow prevents that by enabling every workflow again once a week; one you switch off by hand stays off. GitHub doesn't document that enabling restarts the count, though other projects rely on it. If a schedule is paused anyway, GitHub emails a warning first, and **Enable workflow** on the Actions tab turns it back on.
 - If no run succeeds for 90 days the artifact chain expires and the archive starts again; the deployed site keeps the old weeks until the next deploy replaces it.
