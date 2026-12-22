@@ -25,7 +25,7 @@ Each item is one branch and one pull request. Released changes are listed in the
 |------|--------|
 | New look for the web edition | In `main` |
 | Protection against unexpected data, and clearer email errors | In `main` |
-| The Sunday run and email switched on (item 7) | On; first automatic edition due 2026-12-27 |
+| The Sunday run and email switched on (item 7) | On, ready before 09:00; first automatic edition due 2026-12-27 |
 | Scheduled runs kept from being paused by GitHub | On the release branch |
 | Better insider signals, with a daily alert | In progress |
 | Press releases marked **New** (item 6b), and Nasdaq Nordic's free feeds as a news source | In progress |
