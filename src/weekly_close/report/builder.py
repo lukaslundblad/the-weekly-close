@@ -542,8 +542,9 @@ def collect_stock(
         if search_name
         else []
     )
-    if search_name and not press_releases:
-        # Not on Cision: Yahoo has what the company sent through a newswire.
+    if search_name and not part("press releases", lambda: select_press_releases(press_releases)[0], []):
+        # Not on Cision, or no longer (its search still finds releases from
+        # years ago): Yahoo has what the company sent through a newswire.
         press_releases = part(
             "press releases",
             lambda: fetch_yahoo_press_releases(search_name, ticker, max_items=PRESS_RELEASE_FETCH_LIMIT),

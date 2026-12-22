@@ -69,7 +69,7 @@ uv run python scripts/smoke_extraction_snippets.py   # prints extracted text sni
 
 ## Companies not on Cision (Yahoo)
 
-When Cision has nothing for a company, `news/yahoo_press.py` reads Yahoo Finance's press release list for the ticker. It carries GlobeNewswire, PR Newswire and others, but also releases that only mention the stock. A release is kept when the company is named in the title, or in the first 200 characters of the text and it isn't market research. A third party's release with the company in its title (a credit rating, a partner's news) still gets through. Links go to Yahoo's copy.
+When Cision has nothing from the last 180 days for a company (some left it years ago, and the search still finds their old releases), `news/yahoo_press.py` reads Yahoo Finance's press release list for the ticker. It carries GlobeNewswire, PR Newswire and others, but also releases that only mention the stock. A release is kept when the company is named in the title, or in the first 200 characters of the text and it isn't market research. A third party's release with the company in its title (a credit rating, a partner's news) still gets through. Links go to Yahoo's copy.
 
 Checked live on 2026-12-22: BTS Group and Pandora are covered. Swedencare and Protector Forsikring are not; both appear to publish through MFN (below), and Protector's releases are also on Oslo Børs' NewsWeb. Nasdaq Nordic's [RSS feeds](https://subscribe.news.eu.nasdaq.com/rss) don't help: they hold the exchange's own news and trading notices, not company releases.
 

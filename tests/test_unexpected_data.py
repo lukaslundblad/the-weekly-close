@@ -142,6 +142,12 @@ class UnexpectedDataTests(unittest.TestCase):
         without = self._collect(fetch_yahoo_press_releases=[release])
         self.assertEqual([stock.press_releases[0].title for stock in without.stocks], ["Order", "Order"])
 
+    def test_yahoo_is_asked_when_cision_only_has_releases_from_years_ago(self):
+        left_cision = {"title": "Old", "link": "https://x", "pubDate": "2008-08-18T15:46:54+00:00"}
+        release = {"title": "Order", "link": "https://y", "pubDate": datetime.now(UTC).isoformat()}
+        report = self._collect(fetch_company_press_releases=[left_cision], fetch_yahoo_press_releases=[release])
+        self.assertEqual([[r.title for r in stock.press_releases] for stock in report.stocks], [["Order"], ["Order"]])
+
     def test_the_reader_is_told_what_is_missing(self):
         report = self._collect(fetch_ticker_news=RuntimeError("down"))
         self.assertIn("ABC.ST: news", report.problems)
