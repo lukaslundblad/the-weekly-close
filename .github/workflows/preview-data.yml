@@ -1,0 +1,27 @@
+name: Preview data (temporary)
+# Temporary branch, never merged: builds one report and prints its data in the log.
+on:
+  push:
+    branches: [ci/try-insider-alert-3]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Stockholm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - env:
+          WATCHLIST: ${{ vars.WEEKLY_CLOSE_WATCHLIST }}
+        run: |
+          printf '%s\n' "$WATCHLIST" > watchlist.txt
+          uv run weekly-close report
+          echo BEGIN-DATA
+          gzip -9c output/weekly_close_*.json | base64 -w 200
+          echo END-DATA
