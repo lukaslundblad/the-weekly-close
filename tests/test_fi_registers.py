@@ -87,6 +87,16 @@ class TestInsiderExport(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["Emittent"], "Sweco AB (publ)")
 
+    def test_no_break_spaces_from_fi_become_plain_spaces(self):
+        roles = (
+            "Annan\u00a0medlem\u00a0i\u00a0bolagets\u00a0administrations-,\u00a0lednings-\u00a0eller\u00a0kontrollorgan",
+            "Annan\u00a0ledande\u00a0befattningshavare",
+        )
+        for role in roles:
+            row = export_row(**{"Befattning": role, "Person i ledande ställning": "Åsa\u00a0Bergman"})
+            purchase = purchase_from_row(parse_insider_export(decode_export(export_bytes([row])))[0])
+            self.assertEqual((purchase.role, purchase.person), ("Senior executive", "Åsa Bergman"))
+
     def test_purchase_from_row(self):
         row = parse_insider_export(decode_export(export_bytes([export_row()])))[0]
         purchase = purchase_from_row(row)

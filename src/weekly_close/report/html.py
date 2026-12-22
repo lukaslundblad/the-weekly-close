@@ -90,7 +90,7 @@ footer { margin-top:32px; color:var(--muted); font-size:12px; }
 # Extra rules for the web edition (``web.html.j2``), its archive page and dashboard.
 WEB_STYLE = """
 :root { --serif:Newsreader, Georgia, "Times New Roman", serif; --sans:Inter, "Segoe UI", system-ui, sans-serif; }
-body { line-height:1.5; }
+body { line-height:1.5; overflow-wrap:break-word; }
 .page { max-width:1200px; padding:24px 32px 56px; }
 .page.archive { max-width:880px; }
 nav.edition { display:flex; flex-wrap:wrap; gap:4px 20px; font-size:14px; margin-bottom:28px; }

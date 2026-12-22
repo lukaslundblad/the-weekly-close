@@ -105,7 +105,11 @@ class TestFinancialReportDetection(unittest.TestCase):
             self.assertTrue(_is_financial_report(title), title)
 
     def test_ignores_other_titles(self):
-        for title in ("New number of votes in AB Volvo", "AQ1 sensor launched", "", None):
+        for title in (
+            "New number of votes in AB Volvo", "AQ1 sensor launched", "", None,
+            "Invitation to Epiroc’s results presentation for Q4 2026 on January 26",
+            "Inbjudan till presentation av delårsrapport",
+        ):
             self.assertFalse(_is_financial_report(title), title)
 
 
