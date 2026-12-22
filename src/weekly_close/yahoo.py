@@ -14,7 +14,7 @@ from __future__ import annotations
 import threading
 from contextlib import contextmanager
 from typing import Any
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 import yfinance as yf
 
@@ -22,6 +22,10 @@ _lock = threading.Lock()
 _depth = 0
 _tickers: dict[str, Any] = {}
 _infos: dict[str, dict] = {}
+
+
+# What ``chart_info`` keeps, under the same names as in ``.info``.
+CHART_KEYS = ("longName", "shortName", "currency", "regularMarketPrice", "fiftyTwoWeekHigh")
 
 
 def _key(symbol: str) -> str:
@@ -94,4 +98,6 @@ def chart_info(symbol: str) -> dict:
         data = ticker(symbol).get_history_metadata()
     except Exception:
         return {}
-    return data if isinstance(data, dict) else {}
+    # yfinance returns its own mapping type, not a dict. Only these keys are
+    # read: some of the others make it send another request.
+    return {key: data[key] for key in CHART_KEYS if key in data} if isinstance(data, Mapping) else {}
