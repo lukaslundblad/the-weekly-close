@@ -151,7 +151,7 @@
 <h3>Press releases</h3>
 <ul>
 {% for pr in s.press_releases %}
-<li>{% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{{ pr.day }} · {% if pr.link %}<a href="{{ pr.link }}">{{ pr.title }}</a>{% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} <em>(financial report)</em>{% endif %}</li>
+<li>{% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{% if pr.is_new %}<strong>New</strong> · {% endif %}{{ pr.day }} · {% if pr.link %}<a href="{{ pr.link }}">{{ pr.title }}</a>{% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} <em>(financial report)</em>{% endif %}</li>
 {% endfor %}
 </ul>
 {% endif %}

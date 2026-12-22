@@ -114,7 +114,7 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 ### Press releases
 
 {% for pr in s.press_releases %}
-- {% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{{ pr.day }} · {% if pr.link %}[{{ pr.title }}]({{ pr.link }}){% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} *(financial report)*{% endif %}
+- {% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{% if pr.is_new %}**New** · {% endif %}{{ pr.day }} · {% if pr.link %}[{{ pr.title }}]({{ pr.link }}){% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} *(financial report)*{% endif %}
 
 {% endfor %}
 
