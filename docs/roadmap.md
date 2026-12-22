@@ -8,6 +8,7 @@ Each item is one branch and one pull request. Released changes are listed in the
 
 ## Now
 
+- **v0.3.0** released on 2026-12-27: the briefing arrives by web page and email every Sunday before 09:00 without a manual run, in a new layout; insider purchases say more and can be emailed the same evening; news is back and press releases cover more companies; one bad source no longer takes down more than its own part. See the [changelog](../CHANGELOG.md).
 - **v0.2.0** released on 2026-12-18: the weekly briefing as a web edition, teaser email and phone push (all ready to switch on), scorecard and signals, beginner mode, theses, sector lenses, Swedish rates and FI registers, a public demo site, plus time limits on every report stage. See the [changelog](../CHANGELOG.md).
 - **v0.1.0** released on 2026-12-02 (on-demand Markdown report).
 - In **v0.2.0**: press releases in the report, `LLM_PROVIDER` setting, watchlist file with search by name, world markets, HTML report, memory of earlier news, email delivery, plus the weekly summary, at-a-glance table, price context, risk measures, "Coming up" and several fixes.
@@ -19,16 +20,13 @@ Each item is one branch and one pull request. Released changes are listed in the
 
 ## Next
 
-**v0.3.0**, planned for Sunday 2026-12-27, once that morning's automatic run has worked. Goal: the briefing arrives by web page and email every Sunday without a manual run, and says more about insiders and company news. The work is collected on `release/v0.3.0` and reaches `main` in one pull request.
+Candidates for **v0.4.0**; nothing is decided yet.
 
-| Item | Status |
-|------|--------|
-| New look for the web edition | In `main` |
-| Protection against unexpected data, and clearer email errors | In `main` |
-| The Sunday run and email switched on (item 7) | On, ready before 09:00; first automatic edition due 2026-12-27 |
-| Scheduled runs kept from being paused by GitHub | On the release branch |
-| Better insider signals, with a daily alert | In progress |
-| Press releases marked **New** (item 6b), Yahoo news shown again, and press releases for companies not on Cision | On the release branch |
+| Item | What it needs |
+|------|---------------|
+| A wider test of which insider purchases are worth attention ([first result](insider-signals.md): no score held up) | In progress |
+| AI texts on the stock cards | A free Gemini key as the `GEMINI_API_KEY` secret; the code is there |
+| Press releases for companies on neither Cision nor Yahoo | A free personal feed from MFN, see below |
 
 ## Later / parked
 
@@ -36,7 +34,6 @@ Each item is one branch and one pull request. Released changes are listed in the
 
 - US filings (SEC/EDGAR), Avanza support, finishing the Nasdaq Stockholm fetcher, Q&A beyond the CLI.
 - Corporate actions (dividends, buybacks, splits), deeper first-time analysis of newly added stocks, sector peer comparison.
-- Phone-friendly report layout.
 
 ## Open questions
 

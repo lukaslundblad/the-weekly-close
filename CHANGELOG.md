@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 ### Changed
 
 - New look for the web edition: the week in four numbers, "The week in two minutes" next to signals and coming dates, your stocks by company name in one table, world markets and Swedish rates in one section, and compact stock cards. It fits a phone without scrolling sideways. Missing metrics are listed in one line instead of as rows of "N/A", weeks without events show the next results days, and prices fetched before the market closed are marked as such. The archive and dashboard follow the same style.
