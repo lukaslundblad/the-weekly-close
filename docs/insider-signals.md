@@ -36,7 +36,7 @@ The report can also list American companies whose finance chief (CFO) bought sha
 - **Shown:** the eight largest, with the sum, the price paid, the price now and a link to the filing.
 - **What to expect:** in the test, such shares did on average 3.2% better than similar ones over 60 trading days in 2006-2026 (t 6.7), about 2.4% after a rough guess at trading costs. 53% did better, so almost half did not. Half or more of the American companies in the older filings are missing from the test because Yahoo has no prices for them.
 
-It is **off by default**. The SEC only answers automated readers that give a contact, so it needs `SEC_CONTACT` with a name and an email address: an environment variable, or for the Sunday run a repository secret (Settings > Secrets and variables > Actions > Secrets). It is sent to sec.gov and nowhere else. About 800 filings a day are read one by one, which takes about ten minutes beside the rest of the report, and more in busy weeks. After 20 minutes the report goes on without waiting: the newest days are shown and the list says that it may miss some.
+The SEC only answers automated readers that give an email address. The Sunday run uses the one the report is sent from, the secret `WEEKLY_CLOSE_SMTP_USER`, so nothing extra has to be set up; without it the list is left out. On your own computer, set the environment variable `SEC_CONTACT`. The address is sent to sec.gov and to no one else for this. About 800 filings a day are read one by one, which takes about ten minutes beside the rest of the report, and more in busy weeks. After 20 minutes the report goes on without waiting: the newest days are shown and the list says that it may miss some.
 
 ## Does it work? The backtest
 

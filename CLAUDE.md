@@ -99,7 +99,7 @@ Env vars:
 - `WEEKLY_CLOSE_NO_LLM_CACHE=1`: skip the 24-hour outlook cache in `output/llm_cache.json`, e.g. while changing the prompt.
 - `WEEKLY_CLOSE_AUDIENCE=standard|beginner` (default `standard`; `report --beginner` does the same): beginner mode for the Markdown and HTML.
 - `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`). Last week's short interest (`short_interest.json`) and the weekly history (`history/`) are kept in the same folder.
-- `SEC_CONTACT`: name and email address the SEC asks automated readers for; turns on the list of American CFO purchases. Sent to sec.gov only; never log it.
+- `SEC_CONTACT`: email address the SEC asks automated readers for; turns on the list of American CFO purchases. The Sunday run uses `WEEKLY_CLOSE_SMTP_USER` for it. Sent to sec.gov only; never log it.
 - `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. `WEEKLY_CLOSE_WEB_URL`: the web edition's root, which the email links to. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 - `WEEKLY_CLOSE_SITE_NOTICE`: a banner line on every web edition page (the public demo says its prices are sample data); unset, no banner.
 - `WEEKLY_CLOSE_NTFY_TOPIC` (and optional `WEEKLY_CLOSE_NTFY_SERVER`, `WEEKLY_CLOSE_EDITION_URL`): phone push. Never post from tests: `send` takes a `post` function to mock.

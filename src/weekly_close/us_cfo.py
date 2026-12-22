@@ -11,7 +11,7 @@ rest of the report. What was read is kept per day in ``us_filings.json`` next
 to the seen-news file, so a second run the same week is quick.
 
 The SEC only answers automated readers that name a contact. The environment
-variable ``SEC_CONTACT`` holds it, and it is sent to sec.gov only. Without it
+variable ``SEC_CONTACT`` holds an email address for that, and it is sent to sec.gov only. Without it
 the list is left out of the report.
 """
 from __future__ import annotations
@@ -145,7 +145,7 @@ class _Sec:
     """Fetches from sec.gov at the allowed pace, from any number of threads."""
 
     def __init__(self, contact: str) -> None:
-        self._headers = {"User-Agent": contact}
+        self._headers = {"User-Agent": f"The Weekly Close {contact}"}
         self._lock = threading.Lock()
         self._next = 0.0
 

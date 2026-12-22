@@ -162,9 +162,10 @@ jobs:
       - name: Generate the report
         id: report
         env:
-          # Optional: turns on the list of American CFO purchases. A name and email address,
-          # which the SEC asks automated readers for; sent to sec.gov only.
-          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+          # The SEC asks automated readers for an email address: the one the report is sent from,
+          # so there is no extra secret. Sent to sec.gov only. Without it the list of American
+          # CFO purchases is left out.
+          SEC_CONTACT: ${{ secrets.WEEKLY_CLOSE_SMTP_USER }}
         run: |
           report=$(uv run weekly-close report)
           echo "path=$report" >> "$GITHUB_OUTPUT"
