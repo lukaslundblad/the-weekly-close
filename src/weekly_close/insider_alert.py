@@ -1,0 +1,230 @@
+"""Daily email when insiders buy shares in a stock on the watchlist.
+
+A purchase is published within days, so a weekly report can be a week late with
+it. This runs on weekday evenings, looks at the purchases Finansinspektionen
+published since the last run, and emails those in the watchlist's stocks. On
+all other days it sends nothing.
+
+It does not rank purchases: testing found no factor that reliably tells good
+ones from bad (``docs/insider-signals.md``). Only one insider buying for a
+small amount is left out, to keep the emails few.
+
+It remembers what it has seen in ``insider_alerts.json`` next to the
+seen-news file, as hashes, so a purchase is reported once even when FI
+publishes a correction or a run was missed. The first run has nothing to
+compare with and counts only today's purchases as new.
+
+Uses the email settings of ``email_delivery.py``. Run it with
+``python -m weekly_close.insider_alert [--dry-run]``; ``--dry-run`` writes
+the email to ``output/insider_alert.eml`` and remembers nothing.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import logging
+import os
+import sys
+import tempfile
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from email.message import EmailMessage
+from pathlib import Path
+
+from weekly_close import yahoo
+from weekly_close.certificates import use_system_certificates
+from weekly_close.email_delivery import (
+    EmailConfigError,
+    EmailSendError,
+    EmailSettings,
+    send_email,
+    settings_from_env,
+    web_url_from_env,
+)
+from weekly_close.fi_registers import (
+    INSIDER_WINDOW_DAYS,
+    InsiderSummary,
+    Purchase,
+    fetch_insider_purchases,
+    summarize_purchases,
+)
+from weekly_close.paths import OUTPUT_DIR
+from weekly_close.report.insiders import insider_buying
+from weekly_close.report.model import InsiderBuying
+from weekly_close.report.render import render_insider_alert_html, render_insider_alert_text
+from weekly_close.seen_news import state_path as seen_news_path
+from weekly_close.watchlist import Entry, load_watchlist
+
+log = logging.getLogger(__name__)
+
+STATE_NAME = "insider_alerts.json"
+STATE_VERSION = 1
+# Longer than the window, so a purchase can't leave the memory while it can still be fetched.
+KEEP_DAYS = 3 * INSIDER_WINDOW_DAYS
+
+
+# One insider buying for less than this in the window is left to the weekly report.
+MIN_ALONE_SEK = 100_000
+
+
+@dataclass(frozen=True)
+class Alert:
+    """One stock with a new insider purchase."""
+
+    ticker: str
+    name: str
+    buying: InsiderBuying
+    price: float | None
+    currency: str | None
+
+
+class AlertError(Exception):
+    """The check could not be made; says why."""
+
+
+def alert_state_path() -> Path:
+    return seen_news_path().parent / STATE_NAME
+
+
+def purchase_id(purchase: Purchase) -> str:
+    """A short hash: the state is kept as a workflow artifact and should not list anyone's watchlist."""
+    return hashlib.sha256(purchase.key.encode("utf-8")).hexdigest()[:16]
+
+
+def load_state(path: Path) -> dict[str, str] | None:
+    """Purchase ids seen on earlier runs, each with its day; None when there is no usable state."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    seen = data.get("seen") if isinstance(data, dict) and data.get("version") == STATE_VERSION else None
+    return {str(key): str(day) for key, day in seen.items()} if isinstance(seen, dict) else None
+
+
+def save_state(path: Path, seen: dict[str, str], today: date) -> None:
+    cutoff = (today - timedelta(days=KEEP_DAYS)).isoformat()
+    kept = {key: day for key, day in seen.items() if day >= cutoff}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, temp_name = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps({"version": STATE_VERSION, "seen": kept}, indent=1, sort_keys=True) + "\n")
+        os.replace(temp_name, path)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
+
+
+def worth_an_email(buying: InsiderBuying) -> bool:
+    """Everything but one insider's small purchase; an unknown amount counts as enough."""
+    return buying.cluster or buying.value_sek is None or buying.value_sek >= MIN_ALONE_SEK
+
+
+def find_alerts(
+    entries: list[Entry], purchases: list[Purchase], seen: dict[str, str] | None, today: date
+) -> list[Alert]:
+    """The watchlist's stocks with a purchase not seen before, the most insiders first."""
+
+    def is_new(p: Purchase) -> bool:
+        return p.published == today.isoformat() if seen is None else purchase_id(p) not in seen
+
+    alerts = []
+    unnamed = 0
+    for entry in entries:
+        info = yahoo.info(entry.ticker)
+        # The same name the weekly report matches on; the watchlist's own is the fallback.
+        names = [name for name in (info.get("longName"), info.get("shortName"), entry.name) if name]
+        unnamed += not names
+        summary: InsiderSummary | None = next(
+            (found for name in names if (found := summarize_purchases(purchases, name))), None
+        )
+        if summary is None or not any(is_new(p) for p in summary.purchases):
+            continue
+        price = info.get("currentPrice") or info.get("regularMarketPrice") or info.get("previousClose")
+        buying = insider_buying(summary, today, price=price, high=info.get("fiftyTwoWeekHigh"))
+        if buying is not None and worth_an_email(buying):
+            alerts.append(Alert(entry.ticker, entry.name or names[0], buying, price, info.get("currency")))
+    if unnamed:
+        if unnamed == len(entries):
+            raise AlertError("no company names: Yahoo did not answer and the watchlist has none")
+        log.warning("%d stock(s) on the watchlist could not be checked: no company name", unnamed)
+    return sorted(alerts, key=lambda alert: (-alert.buying.people, alert.ticker))
+
+
+def build_alert_email(
+    alerts: list[Alert], settings: EmailSettings, today: date, web_url: str | None = None
+) -> EmailMessage:
+    message = EmailMessage()
+    names = ", ".join(alert.name for alert in alerts[:3]) + (f" and {len(alerts) - 3} more" if len(alerts) > 3 else "")
+    message["Subject"] = f"Insiders bought shares: {names}"
+    message["From"] = settings.user
+    message["To"] = ", ".join(settings.recipients)
+    message.set_content(render_insider_alert_text(alerts, today, web_url))
+    message.add_alternative(render_insider_alert_html(alerts, today, web_url), subtype="html")
+    return message
+
+
+def run(
+    today: date,
+    settings: EmailSettings,
+    dry_run: bool = False,
+    web_url: str | None = None,
+    send: Callable[[EmailMessage, EmailSettings], None] = send_email,
+) -> int:
+    """Check, email and remember; returns how many stocks were reported.
+
+    What was seen is stored only after the email went out, so a failed send
+    is tried again on the next run.
+    """
+    entries = load_watchlist()
+    if not entries:
+        raise AlertError("the watchlist is empty")
+    purchases = fetch_insider_purchases(today)
+    if purchases is None:
+        raise AlertError("Finansinspektionen's insider register did not answer")
+    path = alert_state_path()
+    seen = load_state(path)
+    with yahoo.run_cache():
+        alerts = find_alerts(entries, purchases, seen, today)
+    if alerts:
+        message = build_alert_email(alerts, settings, today, web_url)
+        if dry_run:
+            OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+            target = OUTPUT_DIR / "insider_alert.eml"
+            target.write_bytes(bytes(message))
+            print(target)
+        else:
+            send(message, settings)
+    if not dry_run:
+        # Keep the first day a purchase was seen; FI's corrections keep the same id.
+        save_state(path, {**{purchase_id(p): p.published for p in purchases}, **(seen or {})}, today)
+    return len(alerts)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m weekly_close.insider_alert", description=__doc__.splitlines()[0])
+    parser.add_argument("--dry-run", action="store_true", help="write the email to output/ instead of sending it")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    use_system_certificates()
+    try:
+        settings, web_url = settings_from_env(), web_url_from_env()
+        if settings is None:
+            if not args.dry_run:
+                raise EmailConfigError("Email is not configured; see docs/insider-signals.md.")
+            settings = EmailSettings(user="you@example.com", password="", recipients=("you@example.com",))
+        count = run(date.today(), settings, dry_run=args.dry_run, web_url=web_url)
+    except EmailSendError as exc:
+        print(f"Sending the insider alert failed: {exc}", file=sys.stderr)
+        return 1
+    except (AlertError, EmailConfigError) as exc:
+        print(f"Insider alert: {exc}", file=sys.stderr)
+        return 1
+    print(f"New insider purchases in {count} stock(s)." if count else "Nothing to report today.", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
