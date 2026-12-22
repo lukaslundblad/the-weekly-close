@@ -196,22 +196,6 @@ jobs:
           PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
         run: npx --yes wrangler@4 pages deploy output/site --project-name "$PROJECT" --branch main
 
-      - name: Mark today's edition as published
-        # The gate looks for this name, so later starts the same Sunday stop there.
-        if: steps.target.outputs.deploy != 'none'
-        run: |
-          echo "PUBLISHED_ON=$(date +%F)" >> "$GITHUB_ENV"
-          date > published.txt
-
-      - name: Keep the mark
-        if: steps.target.outputs.deploy != 'none'
-        uses: actions/upload-artifact@v7
-        with:
-          name: published-${{ env.PUBLISHED_ON }}
-          path: published.txt
-          retention-days: 7
-          if-no-files-found: error
-
       - name: Push flagged moves to the phone
         # Only on deploying runs with a topic set; a failed push never fails the run.
         if: steps.target.outputs.deploy != 'none'
@@ -247,6 +231,33 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  mark:
+    # Tells the gate that today's edition is out, so later starts the same
+    # Sunday stop there. Only once the site is live, so a failed deploy is
+    # tried again; a scheduled run without a target counts when it is built.
+    needs: [build, github-pages]
+    if: >-
+      always() && needs.build.result == 'success'
+      && (needs.github-pages.result == 'success' || needs.github-pages.result == 'skipped')
+      && (needs.build.outputs.deploy != 'none' || github.event_name == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: Europe/Stockholm
+    steps:
+      - name: Name the mark after today's date
+        run: |
+          echo "PUBLISHED_ON=$(date +%F)" >> "$GITHUB_ENV"
+          date > published.txt
+
+      - name: Keep the mark
+        uses: actions/upload-artifact@v7
+        with:
+          name: published-${{ env.PUBLISHED_ON }}
+          path: published.txt
+          retention-days: 7
+          if-no-files-found: error
 
   email:
     # The teaser email, sent last so its link points at a page that exists.
@@ -294,7 +305,7 @@ jobs:
   alert:
     # A failed Sunday run opens an issue (or comments on the open one), which
     # GitHub emails to the repository owner. Free, and needs no extra secrets.
-    needs: [gate, build, github-pages, email]
+    needs: [gate, build, github-pages, mark, email]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5
