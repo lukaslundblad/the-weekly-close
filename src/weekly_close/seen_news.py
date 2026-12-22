@@ -1,4 +1,4 @@
-"""Memory of the news items earlier reports already showed.
+"""Memory of the news items and press releases earlier reports already showed.
 
 Each report should lead with what is new since the last one. The state is a
 small JSON file rather than the SQLite database, so a scheduled cloud run can
@@ -6,6 +6,7 @@ carry it between runs (for example with ``actions/cache`` or by committing it):
 
     {"version": 1, "tickers": {"SWEC-B.ST": {"<item key>": "2026-12-04"}}}
 
+Press releases are kept in the same place, with ``press:`` in front of the key.
 Each key maps to the date the item was first shown. Old entries are pruned so
 the file stays small. The file location is ``output/seen_news.json`` by
 default, or ``WEEKLY_CLOSE_STATE_PATH`` when that is set.
@@ -30,6 +31,9 @@ STATE_PATH_VARIABLE = "WEEKLY_CLOSE_STATE_PATH"
 # Long enough that a press release is never shown as new twice, short enough
 # that the file stays small.
 KEEP_DAYS = 400
+# In front of a press release's key. News and releases are remembered apart, so
+# a release that also appears in the news feed is still new in its own list.
+PRESS_PREFIX = "press:"
 
 
 def state_path(env: Mapping[str, str] | None = None) -> Path:
@@ -62,6 +66,9 @@ class SeenNews:
     # True when no state existed yet: the first report treats nothing as "new",
     # because everything would be.
     first_run: bool = False
+    # True when the state holds no press releases yet, as in a file from before
+    # they were remembered: that report marks no release as new either.
+    first_press_run: bool = False
 
     def is_new(self, ticker: str, item: Mapping[str, Any]) -> bool:
         key = item_key(item)
@@ -83,6 +90,19 @@ class SeenNews:
             key = item_key(item)
             if key is not None:
                 shown.setdefault(key, today.isoformat())
+
+    def is_new_release(self, ticker: str, release: Mapping[str, Any]) -> bool:
+        key = item_key(release)
+        if key is None or self.first_run or self.first_press_run:
+            return False
+        return PRESS_PREFIX + key not in self.tickers.get(ticker.upper(), {})
+
+    def remember_releases(self, ticker: str, releases: Iterable[Mapping[str, Any]], today: date) -> None:
+        shown = self.tickers.setdefault(ticker.upper(), {})
+        for release in releases:
+            key = item_key(release)
+            if key is not None:
+                shown.setdefault(PRESS_PREFIX + key, today.isoformat())
 
     def prune(self, today: date, keep_days: int = KEEP_DAYS) -> None:
         cutoff = (today - timedelta(days=keep_days)).isoformat()
@@ -113,7 +133,8 @@ def load_seen(path: Path | None = None) -> SeenNews:
         for ticker, items in tickers.items()
         if isinstance(items, dict)
     }
-    return SeenNews(tickers=clean)
+    has_releases = any(key.startswith(PRESS_PREFIX) for items in clean.values() for key in items)
+    return SeenNews(tickers=clean, first_press_run=not has_releases)
 
 
 def save_seen(state: SeenNews, path: Path | None = None) -> Path:

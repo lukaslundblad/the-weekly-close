@@ -145,7 +145,7 @@ No price data: NOPRICE.ST.
 
 ### Press releases
 
-- 2026-11-20 · [Sweco appoints new CFO](https://news.cision.com/sweco/r/cfo)
+- **New** · 2026-11-20 · [Sweco appoints new CFO](https://news.cision.com/sweco/r/cfo)
 - 2026-11-12 · [Interim report January-September 2026](https://news.cision.com/sweco/r/q3) *(financial report)*
 
 ### Company

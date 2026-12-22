@@ -4,7 +4,8 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from weekly_close.report.builder import news_items
+from weekly_close.report.builder import mark_new_releases, news_items
+from weekly_close.report.model import PressRelease
 from weekly_close.seen_news import (
     DEFAULT_STATE_PATH,
     SeenNews,
@@ -98,6 +99,51 @@ class NewsLinesTests(unittest.TestCase):
     def test_without_state_nothing_is_marked(self):
         [item] = news_items("ABC", [FRESH])
         self.assertEqual((item.title, item.link, item.publisher, item.is_new), ("Fresh news", FRESH["link"], "Cision", False))
+
+
+class PressReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.old = PressRelease("2026-11-28", OLD["title"], OLD["link"])
+        self.fresh = PressRelease("2026-12-03", FRESH["title"], FRESH["link"])
+
+    def test_only_unseen_releases_are_marked(self):
+        state = SeenNews()
+        state.remember_releases("ABC", [OLD], TODAY)
+        mark_new_releases("abc", [self.fresh, self.old], None, state)
+        self.assertEqual((self.fresh.is_new, self.old.is_new), (True, False))
+        # Now both are remembered.
+        mark_new_releases("ABC", [self.fresh, self.old], None, state)
+        self.assertEqual((self.fresh.is_new, self.old.is_new), (False, False))
+
+    def test_an_old_release_shown_as_a_fallback_is_not_new(self):
+        state = SeenNews()
+        mark_new_releases("ABC", [self.old], "Nothing in the last 30 days.", state)
+        self.assertFalse(self.old.is_new)
+        self.assertFalse(state.is_new_release("ABC", OLD))
+
+    def test_same_link_in_the_news_feed_does_not_hide_a_new_release(self):
+        state = SeenNews()
+        state.remember("ABC", [FRESH], TODAY)
+        self.assertTrue(state.is_new_release("ABC", FRESH))
+
+    def test_state_from_before_releases_were_remembered_marks_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "seen.json"
+            before = SeenNews()
+            before.remember("ABC", [OLD], TODAY)
+            save_seen(before, path)
+            state = load_seen(path)
+            self.assertTrue(state.is_new("ABC", FRESH))
+            # The flag covers the whole run, not just the first stock.
+            for ticker in ("ABC", "XYZ"):
+                mark_new_releases(ticker, [self.fresh], None, state)
+                self.assertFalse(self.fresh.is_new)
+            save_seen(state, path)
+            self.assertTrue(load_seen(path).is_new_release("ABC", {"link": "https://news.cision.com/se/a/r/next,c3"}))
+
+    def test_without_state_nothing_is_marked(self):
+        mark_new_releases("ABC", [self.fresh], None)
+        self.assertFalse(self.fresh.is_new)
 
 
 if __name__ == "__main__":

@@ -137,6 +137,7 @@ class PressRelease:
     title: str
     link: str | None
     financial_report: bool = False
+    is_new: bool = False
 
 
 @dataclass

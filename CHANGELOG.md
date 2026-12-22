@@ -10,6 +10,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- Press releases that no earlier report showed are marked **New**, like news items already were. The first report after this change marks none, since every release would count as new.
 - Unexpected data can no longer take down more than the part it belongs to. Prices are checked and put in one shape as they arrive; each part of a stock (news, metrics, press releases, ...), each stock and each section fails on its own; and before anything is drawn, every value is checked against the type the report expects, so text, NaN or "Infinity" where a number should be becomes "N/A". The end of the report lists what is missing. If the new week's page itself can't be built, the publish run fails and the live site stays as it was.
 
 ### Fixed
