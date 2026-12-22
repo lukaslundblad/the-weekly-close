@@ -1,7 +1,7 @@
 name: Weekly publish
 
-# Builds the web edition every Sunday morning and, only when a target is
-# configured, deploys it. Off by default: the schedule does nothing until the
+# Builds the web edition before 09:00 (Stockholm) every Sunday and, only when a
+# target is configured, deploys it. Off by default: the schedule does nothing until the
 # repository variable WEEKLY_PUBLISH_ENABLED is "true". Setup and privacy
 # notes: docs/web-edition.md.
 #
@@ -19,9 +19,12 @@ name: Weekly publish
 
 on:
   schedule:
-    # Sunday 06:30 UTC: 07:30 in Stockholm in winter (CET), 08:30 in summer (CEST).
-    # Cron runs in UTC only, and GitHub may start scheduled runs late.
-    - cron: "30 6 * * 0"
+    # GitHub starts scheduled runs late, or not at all: the single 06:30 UTC
+    # start came 6 and 15.5 hours late on its first two Sundays. So there is one
+    # start an hour from Saturday afternoon, and the "gate" job lets through only
+    # the first one that begins on Sunday, Stockholm time. Cron times are UTC.
+    - cron: "17 13-23 * * 6"
+    - cron: "17 0-7 * * 0"
   workflow_dispatch:
     inputs:
       deploy:
@@ -37,8 +40,45 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  gate:
+    # Runs are queued by the concurrency group above, so two starts can't both
+    # find the week unpublished. A failed attempt leaves no mark: the next start
+    # tries again.
     if: github.event_name == 'workflow_dispatch' || vars.WEEKLY_PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read  # look for today's "published" mark
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+    steps:
+      - name: Decide whether this start publishes
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZ: Europe/Stockholm
+        run: |
+          go=true
+          reason="started by hand"
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            reason="first start of this Sunday"
+            if [ "$(date +%u)" != 7 ]; then
+              go=false
+              reason="it is not Sunday in Stockholm"
+            else
+              marks=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=published-$(date +%F)&per_page=1" --jq .total_count)
+              if [ "$marks" != 0 ]; then
+                go=false
+                reason="today's edition is already published"
+              fi
+            fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "Publish: $go ($reason)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -96,8 +136,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p output/site
-          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/weekly-publish.yml/runs?status=success&per_page=1" \
-            --jq '.workflow_runs[0].id // empty')
+          # Starts stopped by the gate also count as successful runs, so look for
+          # the newest site from main and check that its run succeeded.
+          run_id=""
+          candidates=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=web-edition&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")] | sort_by(.created_at) | reverse | .[].workflow_run.id')
+          for candidate in $candidates; do
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate" --jq .conclusion)" = success ]; then
+              run_id="$candidate"
+              break
+            fi
+          done
           if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name web-edition --dir output/site; then
             echo "Restored the archive from run $run_id" >> "$GITHUB_STEP_SUMMARY"
           else
@@ -146,6 +195,22 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
         run: npx --yes wrangler@4 pages deploy output/site --project-name "$PROJECT" --branch main
+
+      - name: Mark today's edition as published
+        # The gate looks for this name, so later starts the same Sunday stop there.
+        if: steps.target.outputs.deploy != 'none'
+        run: |
+          echo "PUBLISHED_ON=$(date +%F)" >> "$GITHUB_ENV"
+          date > published.txt
+
+      - name: Keep the mark
+        if: steps.target.outputs.deploy != 'none'
+        uses: actions/upload-artifact@v7
+        with:
+          name: published-${{ env.PUBLISHED_ON }}
+          path: published.txt
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Push flagged moves to the phone
         # Only on deploying runs with a topic set; a failed push never fails the run.
@@ -229,7 +294,7 @@ jobs:
   alert:
     # A failed Sunday run opens an issue (or comments on the open one), which
     # GitHub emails to the repository owner. Free, and needs no extra secrets.
-    needs: [build, github-pages, email]
+    needs: [gate, build, github-pages, email]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5
