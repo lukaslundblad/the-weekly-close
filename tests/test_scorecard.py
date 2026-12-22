@@ -77,6 +77,13 @@ class TestScorecards(unittest.TestCase):
         cards = scorecards(stocks)
         self.assertEqual([_scores(cards[t])["Sentiment"] for t in "ABC"], [5, 3, 1])
 
+    def test_an_unavailable_insider_register_does_not_count_as_no_buying(self):
+        stocks = [_stock(t) for t in ("A", "B", "C")]
+        for stock, percent in zip(stocks, (0.0, 0.01, 0.05), strict=True):
+            stock.short_interest = ShortInterest(percent=percent, as_of=None)
+        cards = scorecards(stocks, insiders_known=False)
+        self.assertEqual([_scores(cards[t])["Sentiment"] for t in "ABC"], [5, 3, 1])
+
     def test_too_few_stocks_leave_the_card_out(self):
         stocks = [_stock("A", pe_ratio=10.0), _stock("B", pe_ratio=20.0), StockSnapshot("C", error="no_prices")]
         apply_scorecards(stocks)

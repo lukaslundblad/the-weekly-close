@@ -23,7 +23,7 @@
 - **{{ s.ticker }}:** {{ line }}
 {% endfor %}
 {% else %}
-Nothing stood out this week: no insider buying, large moves, new highs or lows, or financial reports.
+{{ r | quiet_week }}
 {% endfor %}
 {% endif %}
 

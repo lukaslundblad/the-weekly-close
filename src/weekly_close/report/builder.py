@@ -725,7 +725,8 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     _save_seen_safely(seen)
     save_registers_state(registers)
     report.week_summary.extend(_cluster_lines(report.stocks))
-    apply_scorecards(report.stocks)
+    report.insiders_failed = registers.purchases is None
+    apply_scorecards(report.stocks, insiders_known=not report.insiders_failed)
     apply_signals(report.stocks, report.prices_as_of)
     apply_theses(report.stocks)
     report.week_summary.extend(thesis_lines(report.stocks))

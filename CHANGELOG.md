@@ -7,6 +7,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Fixed
 
 - "The week in two minutes" no longer disappears when one stock's prices can't be read: that stock is listed under "No price data this week" and the rest of the summary stays. The cause is fixed too: prices fetched through the fallback download came in a different table shape, which also made that stock's own section fail.
+- "Signals this week" no longer says there was no insider buying when Finansinspektionen's register did not answer, names stocks that could not be checked, and makes clear it is about your stocks, not the world markets. A register timeout is tried once more, and an unavailable register no longer pulls the Sentiment score towards the middle.
+- A change that rounds to zero is shown without a sign or colour ("0 bp" for a bond yield was orange, as if it had fallen).
 
 ## [0.2.0] - 2026-12-18
 

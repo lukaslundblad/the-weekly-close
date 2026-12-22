@@ -334,6 +334,7 @@ class WeeklyReport:
     overview: list[OverviewRow] = field(default_factory=list)
     overview_missing: list[str] = field(default_factory=list)
     stocks: list[StockSnapshot] = field(default_factory=list)
+    insiders_failed: bool = False  # the insider register did not answer: no purchases is then unknown, not none
     schema_version: int = SCHEMA_VERSION
 
     def to_json(self) -> str:

@@ -1,5 +1,5 @@
 {% macro colored(css, text) %}{% if css %}<span class="{{ css }}">{{ text }}</span>{% else %}{{ text }}{% endif %}{% endmacro %}
-{% macro change(value) %}{{ colored(value | direction, value | signed) }}{% endmacro %}
+{% macro change(value) %}{{ colored(value | signed | text_direction, value | signed) }}{% endmacro %}
 {% macro amount(value, currency) %}{{ colored(value | direction, value | signed_amount(currency)) }}{% endmacro %}
 <!DOCTYPE html>
 <html lang="en">

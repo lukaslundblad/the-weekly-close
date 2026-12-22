@@ -97,12 +97,18 @@ def band(rank: float) -> int:
     return min(5, 1 + int(rank * 5))
 
 
-def scorecards(stocks: list[StockSnapshot]) -> dict[str, list[Score]]:
-    """Each stock's five rows, by ticker. Stocks without prices get none."""
+def scorecards(stocks: list[StockSnapshot], insiders_known: bool = True) -> dict[str, list[Score]]:
+    """Each stock's five rows, by ticker. Stocks without prices get none.
+
+    ``insiders_known=False`` (the register did not answer) leaves insider
+    buying out, instead of ranking every stock as having none.
+    """
     priced = [stock for stock in stocks if stock.has_prices]
     row_ranks: dict[str, dict[str, list[float]]] = {name: {} for name in ROWS}
     for name, inputs in ROWS.items():
         for path, higher_is_more in inputs:
+            if path == "insider_buyers" and not insiders_known:
+                continue
             values = {stock.ticker: _input(stock, path) for stock in priced}
             values = {ticker: value for ticker, value in values.items() if value is not None}
             if len(values) < MIN_PEERS:
@@ -121,9 +127,9 @@ def scorecards(stocks: list[StockSnapshot]) -> dict[str, list[Score]]:
     return cards
 
 
-def apply_scorecards(stocks: list[StockSnapshot]) -> None:
+def apply_scorecards(stocks: list[StockSnapshot], insiders_known: bool = True) -> None:
     """Fill every priced stock's ``scorecard`` in place."""
-    cards = scorecards(stocks)
+    cards = scorecards(stocks, insiders_known)
     for stock in stocks:
         card = cards.get(stock.ticker, [])
         # A card with no ranked row (too few stocks with data) is left out.

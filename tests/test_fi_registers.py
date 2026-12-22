@@ -132,6 +132,12 @@ class TestInsiderExport(unittest.TestCase):
         with patch("weekly_close.fi_registers._get", return_value=None):
             self.assertIsNone(fetch_insider_purchases(date(2026, 12, 6)))
 
+    def test_one_timeout_is_tried_again(self):
+        data = export_bytes([export_row()])
+        with patch("weekly_close.fi_registers._get", side_effect=[None, data]) as get:
+            self.assertEqual(len(fetch_insider_purchases(date(2026, 12, 6))), 1)
+        self.assertEqual(get.call_count, 2)
+
     def test_cluster(self):
         def bought(person, issuer="Sweco AB (publ)"):
             return Purchase(issuer, person, "", "2026-12-01", "2026-12-01", 100, 10.0, "SEK")

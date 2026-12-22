@@ -28,6 +28,7 @@ from weekly_close.report.formatting import (
     format_points,
     format_ratio,
     heading_anchor,
+    text_direction,
 )
 from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
 from weekly_close.report.glossary import load_glossary
@@ -78,6 +79,18 @@ def headline(stock: StockSnapshot) -> str:
         if lines:
             return lines[0]
     return QUIET_WEEK
+
+
+def quiet_week(report: WeeklyReport) -> str:
+    """The "Signals this week" line when there are none; says what could not be checked."""
+    kinds = "large moves, new highs or lows, or financial reports"
+    text = f"Nothing stood out among your stocks this week: no {'' if report.insiders_failed else 'insider buying, '}{kinds}."
+    if report.insiders_failed:
+        text += " Insider purchases could not be checked: Finansinspektionen's register did not answer."
+    unchecked = [stock.ticker for stock in report.stocks if not stock.has_prices]
+    if unchecked:
+        text += f" Not checked: {', '.join(unchecked)}."
+    return text
 
 
 def verdict(holds: bool | None) -> str:
@@ -182,6 +195,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         signed_amount=_signed_amount,
         anchor=heading_anchor,
         direction=direction,
+        text_direction=text_direction,
         long_date=long_date,
         short_date=short_date,
         world_change=format_world_change,
@@ -192,6 +206,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         score_text=score_text,
         score_dots=score_dots,
         headline=headline,
+        quiet_week=quiet_week,
         verdict=verdict,
         surprise=surprise_text,
         lens_value=lens_value,
