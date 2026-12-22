@@ -319,7 +319,7 @@ def choose() -> None:
     events = events[events["day"] < CHOOSE_UNTIL]
     results = {name: measure(events[rule(events).astype(bool)]) for name, rule in RULES.items()}
     ranked = dict(sorted(results.items(), key=lambda item: -np.nan_to_num(item[1]["t60"], nan=-99)))
-    print(f"\n## {len(RULES) - 1} rules on 2016-2021, best first\n")
+    print(f"\n## {len(RULES) - 1} rules on purchases before {CHOOSE_UNTIL}, best first\n")
     show(ranked)
     chosen = [name for name, r in ranked.items() if r["t60"] >= 2 and name != "Any purchase"]
     (CACHE / "chosen.json").write_text(json.dumps(chosen, indent=1), encoding="utf-8")
@@ -330,7 +330,7 @@ def check() -> None:
     chosen = json.loads((CACHE / "chosen.json").read_text(encoding="utf-8"))
     events = load_events()
     events = events[events["day"] >= CHECK_FROM]
-    print("\n## The chosen rules on 2022 onwards\n")
+    print(f"\n## The chosen rules from {CHECK_FROM}\n")
     show({name: measure(events[RULES[name](events).astype(bool)]) for name in ["Any purchase", *chosen]})
 
 

@@ -110,8 +110,8 @@ def _top_fifth(model, train: pd.DataFrame, later: pd.DataFrame) -> pd.DataFrame:
 class Twins:
     """Compares a purchase with the shares most alike that evening that had no insider purchase for a month."""
 
-    def __init__(self, events: pd.DataFrame) -> None:
-        self.prices = prices = MatchedPrices()
+    def __init__(self, events: pd.DataFrame, prices: MatchedPrices | None = None) -> None:
+        self.prices = prices = prices or MatchedPrices()
         close = pd.DataFrame(prices.last)
         with np.errstate(invalid="ignore", divide="ignore"):
             daily = close.pct_change(fill_method=None)

@@ -4,6 +4,11 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- **Insider purchases in Norway, Denmark and Finland.** Stocks in Oslo, Copenhagen and Helsinki, such as Protector and Pandora, now show insider purchases in the report and are part of the daily alert, read from the exchanges' announcements. An announcement that is only an attached form is linked to instead ([docs/insider-signals.md](docs/insider-signals.md)).
+- The insider research repeated on Norway, Denmark, Finland and the US ([docs/insider-research.md](docs/insider-research.md)).
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed
