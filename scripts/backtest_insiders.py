@@ -278,8 +278,12 @@ def find_symbols(shares: dict[str, set[str]]) -> dict[str, str | None]:
         quotes = _search(isin)
         if quotes == []:
             for issuer in sorted(issuers):
+                matches = _search(re.sub(r"\s*\(publ\)", "", issuer))
+                if matches is None:  # no answer: left out of the file, so the next run asks again
+                    quotes = None
+                    break
                 quotes = [
-                    q for q in _search(re.sub(r"\s*\(publ\)", "", issuer)) or []
+                    q for q in matches
                     if issuer_key(issuer) in (issuer_key(q.get("longname")), issuer_key(q.get("shortname")))
                 ]
                 if quotes:

@@ -44,6 +44,8 @@ Share programmes and other joint purchases are left out here as in the report. C
 
 So a purchase is a reason to look closer at a company, not a reason to buy.
 
+45 other rules and two models were tested after this. One model did better, too narrowly to build on yet: [insider-research.md](insider-research.md).
+
 **Limits.** Yahoo has no prices for many companies that have left the market, so they are missing; comparing with peers from the same set removes most, not all, of that bias. Dividends are left out on both sides. Shares trading for under 100,000 SEK a day are left out. A profit warning or a share issue at the same time is not taken into account.
 
 Run it again with:
