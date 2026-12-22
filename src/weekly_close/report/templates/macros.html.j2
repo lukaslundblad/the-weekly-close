@@ -1,0 +1,5 @@
+{# Shared by the desktop page, the web edition and the stock sections they include. #}
+{% macro colored(css, text) %}{% if css %}<span class="{{ css }}">{{ text }}</span>{% else %}{{ text }}{% endif %}{% endmacro %}
+{% macro change(value) %}{{ colored(value | signed | text_direction, value | signed) }}{% endmacro %}
+{% macro tip(key) %}{% if beginner is defined and beginner and key in glossary %}<button type="button" class="tip" popovertarget="term-{{ key }}" aria-label="What is {{ glossary[key].name }}?">i</button>{% endif %}{% endmacro %}
+{% macro world_change(value, kind) %}{{ colored(value | world_change(kind) | text_direction, value | world_change(kind)) }}{% endmacro %}

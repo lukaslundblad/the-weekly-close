@@ -1,23 +1,33 @@
-{# The web edition's stock card: the headline, what changed, the scorecard and
-   the week's signals first; everything else folded below. Layout from the
-   stock-card mock-up in the backlog research. #}
+{# The web edition's stock card: the price, what changed, the scorecard;
+   everything else folded below. #}
 {% set in_card = true %}
 <article id="stock-{{ s.ticker | anchor }}" class="card">
 <header class="card-head">
-<h2>{% if s.name %}{{ s.name }} <span class="ticker">· {{ s.ticker }}</span>{% else %}{{ s.ticker }}{% endif %}</h2>
+<div>
+<h2>{{ s.name or s.ticker }}</h2>
+{% if s.name %}<span class="ticker">{{ s.ticker }}</span>{% endif %}
+</div>
 {% if s.has_prices %}
-<p class="card-price"><strong>{{ s.last_close | currency(s.currency) }}</strong> · {{ change(s.performance.one_week) }} this week · {{ change(s.performance.six_months) }} in 6 months</p>
+<p class="card-price"><strong>{{ s.last_close | currency(s.currency) }}</strong><span>{{ change(s.performance.one_week) }} this week · {{ change(s.performance.six_months) }} in 6 months</span></p>
+{% endif %}
+</header>
+{% if s.has_prices %}
 {% set closes = trend_closes.get(s.ticker, []) %}
 {% if closes | length > 1 %}
 <div class="card-trend">{{ closes | sparkline(s.ticker ~ ", daily closes over 6 months", 320, 48) }}</div>
 {% endif %}
-{% endif %}
-</header>
-{% if s.has_prices %}
+<section class="card-block" aria-label="{{ "What changed" if s.signals or s.changes else "Where it stands" }}">
+<h3>{{ "What changed" if s.signals or s.changes else "Where it stands" }}{{ tip("signals_this_week") }}</h3>
 {% set headline = s | headline %}
-<section class="card-block" aria-label="What changed">
-<h3>What changed</h3>
+{% if s.signals | length > 1 %}
+<ul class="signals-list">
+{% for line in s.signals %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% else %}
 <p>{{ headline }}</p>
+{% endif %}
 </section>
 {% set explain = explanations.get(s.ticker, []) if explanations is defined else [] %}
 {% if explain %}
@@ -32,14 +42,12 @@
 {% endif %}
 {% if s.scorecard %}
 <section class="card-block scorecard" aria-label="Scorecard">
-<h3>Scorecard{{ tip("scorecard") }} <span class="hint">rank in your watchlist</span></h3>
+<h3>Scorecard{{ tip("scorecard") }}</h3>
 <dl>
 {% for score in s.scorecard %}
-<dt>{{ score.name }}</dt>
-<dd>{{ score | score_dots }}</dd>
+<div><dt>{{ score.name }}</dt><dd>{{ score | score_dots }}</dd></div>
 {% endfor %}
 </dl>
-<p class="hint">1 is lowest, 5 highest; Risk 5 is the bumpiest ride.</p>
 </section>
 {% endif %}
 {% if s.thesis %}
@@ -71,23 +79,13 @@
 </ul>
 </section>
 {% endif %}
-<section class="card-block" aria-label="Signals this week">
-<h3>Signals this week{{ tip("signals_this_week") }}</h3>
-{% if s.signals %}
-<ul class="signals-list">
-{% for line in s.signals %}
-<li>{{ line }}</li>
-{% endfor %}
-</ul>
-{% else %}
-<p class="hint">Nothing stood out this week.</p>
-{% endif %}
-</section>
 <details class="card-more">
-<summary>Show all metrics, news{% if s.outlook_requested %} and the AI outlook{% endif %}</summary>
+<summary>Show all metrics{% if s.outlook and not s.outlook.rule_based %}, news and the AI outlook{% else %} and news{% endif %}</summary>
 {% include "stock.html.j2" %}
 </details>
+{% elif s.error == "no_prices" %}
+<p>No prices this week.</p>
 {% else %}
-{% include "stock.html.j2" %}
+<p>This stock's data could not be read this week. The other stocks are unaffected.</p>
 {% endif %}
 </article>

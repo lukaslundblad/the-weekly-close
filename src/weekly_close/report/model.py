@@ -208,6 +208,11 @@ class Outlook:
     risks: str = ""
     outlook: str = ""
 
+    @property
+    def rule_based(self) -> bool:
+        """Written by the fallback rules (``llm/client.py``) because no model answered."""
+        return self.summary.startswith("Automated fallback outlook")
+
 
 @dataclass
 class Score:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import dataclass
 from datetime import date
 from functools import cache
 
@@ -33,7 +34,7 @@ from weekly_close.report.formatting import (
 from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
 from weekly_close.report.glossary import load_glossary
 from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
-from weekly_close.report.model import StockSnapshot, WeeklyReport
+from weekly_close.report.model import Event, StockSnapshot, WeeklyReport, WorldMarkets, WorldMove
 from weekly_close.report.sparkline import sparkline_svg
 from weekly_close.world import format_world_change, format_world_last, world_flag
 
@@ -56,7 +57,7 @@ def score_text(score) -> str:
 
 
 def score_dots(score) -> Markup:
-    """A scorecard row as five dots with the score's one filled, and an arrow when it moved."""
+    """A score as five steps filled up to its value, and an arrow when it moved."""
     if score.value is None:
         return Markup('<span class="hint">not ranked</span>')
     label = f"{score.value} of 5"
@@ -65,7 +66,7 @@ def score_dots(score) -> Markup:
         direction_word = "up" if score.value > score.previous else "down"
         label += f", {direction_word} from {score.previous}"
         arrow = f'<span class="move {direction_word}" aria-hidden="true">{"↑" if direction_word == "up" else "↓"}</span>'
-    dots = "".join('<i class="on"></i>' if n == score.value else "<i></i>" for n in range(1, 6))
+    dots = "".join('<i class="on"></i>' if n <= score.value else "<i></i>" for n in range(1, 6))
     return Markup(f'<span class="dots" role="img" aria-label="{escape(label)}">{dots}</span>{arrow}')
 
 
@@ -91,6 +92,114 @@ def quiet_week(report: WeeklyReport) -> str:
     if unchecked:
         text += f" Not checked: {', '.join(unchecked)}."
     return text
+
+
+def summary_parts(line: str) -> tuple[str, str]:
+    """A two-minute summary line as its label and its sentence: "**Markets this week:** ..."."""
+    match = re.match(r"\*\*(.+?):\*\*\s*(.*)", line, re.DOTALL)
+    if match is None:
+        return "", line
+    return match.group(1), match.group(2)[:1].upper() + match.group(2)[1:]
+
+
+def stock_names(report: WeeklyReport) -> dict[str, str]:
+    """Each stock's company name, or its ticker when there is none."""
+    return {stock.ticker: stock.name or stock.ticker for stock in report.stocks}
+
+
+# Stockholm closes at 17:30; the closing auction and Yahoo's delay need a little more.
+MARKET_CLOSED_AFTER = "18:00"
+
+
+def prices_line(report: WeeklyReport) -> str:
+    """When the prices are from; says so when the report was made while the market was still open."""
+    day, clock = report.generated[:10], report.generated[11:16]
+    if day == report.prices_as_of and clock and clock < MARKET_CLOSED_AFTER:
+        return f"Prices at {clock} on {long_date(day)}, before the close"
+    return f"Prices as of {long_date(report.prices_as_of)}"
+
+
+def with_names(text: str, names: dict[str, str]) -> str:
+    """The text with each ticker written as its company name."""
+    for ticker in sorted(names, key=len, reverse=True):
+        text = re.sub(rf"(?<![\w.-]){re.escape(ticker)}(?![\w-])", lambda _, name=names[ticker]: name, text)
+    return text
+
+
+_NEXT_REPORT_RE = re.compile(r"Next report: (\d{4}-\d{2}-\d{2})")
+
+
+def next_reports(report: WeeklyReport, count: int = 4) -> list[Event]:
+    """The stocks' next results days, soonest first, for weeks with nothing in "Coming up"."""
+    events = [
+        Event(match.group(1), stock.ticker, "reports results")
+        for stock in report.stocks
+        for line in stock.earnings
+        if (match := _NEXT_REPORT_RE.match(line)) and match.group(1) >= report.prices_as_of
+    ]
+    return sorted(events, key=lambda event: event.day)[:count]
+
+
+def today_changes(report: WeeklyReport) -> dict[str, float | None]:
+    return {stock.ticker: stock.performance.today for stock in report.stocks}
+
+
+@dataclass(frozen=True)
+class KeyFigure:
+    """One number in the strip at the top of the web edition: a week's change and a line of context."""
+
+    name: str
+    change: float
+    note: str
+
+
+def key_figures(report: WeeklyReport) -> list[KeyFigure]:
+    """The week in four numbers: the two indexes, the watchlist's average and the dollar in kronor."""
+    figures = [
+        KeyFigure(index.name, index.performance.one_week, f"{format_fraction(index.performance.six_months, signed=True)} in 6 months")
+        for index in report.indexes
+        if index.performance is not None and index.performance.one_week is not None
+    ]
+    weeks = [row.one_week for row in report.overview if row.one_week is not None]
+    if weeks:
+        risers = sum(1 for week in weeks if week > 0)
+        figures.append(KeyFigure("Your stocks, average", sum(weeks) / len(weeks), f"{risers} of {len(weeks)} rose"))
+    dollar = next((move for move in report.world.moves if move.symbol == "SEK=X" and move.week is not None), None)
+    if dollar is not None:
+        figures.append(KeyFigure(dollar.name, dollar.week, f"now {format_world_last(dollar)}"))
+    return figures
+
+
+# The web edition's market tables, in two columns. A market in no group is
+# listed under "Other", so a new one in world.py can't go missing.
+MARKET_GROUPS = (
+    (("Stock markets", ("^OMX", "^STOXX", "^GDAXI", "^FTSE", "^GSPC", "^IXIC", "^N225", "^HSI")),),
+    (("Currencies", ("SEK=X", "EURSEK=X")), ("Commodities, rates, volatility", ("BZ=F", "GC=F", "^TNX", "^VIX"))),
+)
+
+
+@dataclass(frozen=True)
+class MarketGroup:
+    name: str
+    moves: list[WorldMove]
+
+
+def market_columns(world: WorldMarkets) -> list[list[MarketGroup]]:
+    """The world markets grouped for two side-by-side columns; groups without data are left out."""
+    by_symbol = {move.symbol: move for move in world.moves}
+    columns = [
+        [
+            MarketGroup(name, moves)
+            for name, symbols in column
+            if (moves := [by_symbol[symbol] for symbol in symbols if symbol in by_symbol])
+        ]
+        for column in MARKET_GROUPS
+    ]
+    grouped = {symbol for column in MARKET_GROUPS for _, symbols in column for symbol in symbols}
+    other = [move for move in world.moves if move.symbol not in grouped]
+    if other:
+        columns[-1].append(MarketGroup("Other", other))
+    return columns
 
 
 def verdict(holds: bool | None) -> str:
@@ -222,6 +331,14 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         score_dots=score_dots,
         headline=headline,
         quiet_week=quiet_week,
+        summary_parts=summary_parts,
+        stock_names=stock_names,
+        today_changes=today_changes,
+        next_reports=next_reports,
+        with_names=with_names,
+        prices_line=prices_line,
+        key_figures=key_figures,
+        market_columns=market_columns,
         verdict=verdict,
         surprise=surprise_text,
         revision=revision_text,
@@ -351,7 +468,6 @@ def render_web_edition(
     context = _beginner_context(report, audience)
     return _env("html").get_template("web.html.j2").render(
         r=report,
-        standouts=_standouts(report),
         style=STYLE + BEGINNER_STYLE if context["beginner"] else STYLE,
         web_style=WEB_STYLE,
         previous=previous,

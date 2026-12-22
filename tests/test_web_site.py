@@ -267,7 +267,7 @@ class TestStockCards(unittest.TestCase):
         card = page[page.index('<article id="stock-abcst" class="card">'):]
         card = card[: card.index("</article>")]
 
-        self.assertIn('ABC AB <span class="ticker">· ABC.ST</span>', card)
+        self.assertIn('<h2>ABC AB</h2>\n<span class="ticker">ABC.ST</span>', card)
         self.assertIn('<svg class="spark up" width="320" height="48"', card)
         # The headline is this week's first signal; the details are folded below.
         self.assertLess(card.index("What changed"), card.index("Scorecard"))
@@ -276,7 +276,8 @@ class TestStockCards(unittest.TestCase):
         self.assertIn('<span class="move up" aria-hidden="true">↑</span>', card)
         self.assertIn('aria-label="2 of 5"', card)
         self.assertIn("not ranked", card)
-        self.assertLess(card.index("Signals this week"), card.index('<details class="card-more">'))
+        # Filled up to the score.
+        self.assertIn('aria-label="2 of 5"><i class="on"></i><i class="on"></i><i></i><i></i><i></i>', card)
         self.assertIn("<h3>Metrics</h3>", card[card.index("<details"):])
         # The full section's own article and heading are not repeated inside the card.
         self.assertEqual(card.count("<article"), 1)
@@ -312,7 +313,61 @@ class TestStockCards(unittest.TestCase):
 
         page = render_web_edition(self._card_report())
         card = page[page.index('<article id="stock-badst" class="card">'):]
-        self.assertIn("Unable to fetch price history.", card[: card.index("</article>")])
+        self.assertIn("No prices this week.", card[: card.index("</article>")])
+
+    def test_two_minute_summary_leads_and_is_never_silently_missing(self):
+        from weekly_close.report.render import render_web_edition
+
+        report = self._card_report()
+        report.week_summary = ["**Best and worst week:** ABC.ST +2.00%, BAD.ST -1.00%."]
+        page = render_web_edition(report)
+        self.assertIn('<dt>Best and worst week</dt><dd>ABC AB <span class="up">+2.00%</span>, BAD.ST', page)
+        self.assertLess(page.index("The week in two minutes"), page.index("Signals this week"))
+        report.week_summary = []
+        self.assertIn("The summary could not be built for this edition.", render_web_edition(report))
+
+    def test_card_leaves_out_missing_metrics_and_a_stand_in_outlook(self):
+        from weekly_close.report.model import Outlook
+        from weekly_close.report.render import render_web_edition
+
+        report = self._card_report()
+        stock = report.stocks[0]
+        stock.metrics.pe_ratio = 12.0
+        stock.outlook_requested = True
+        stock.outlook = Outlook(summary="Automated fallback outlook for ABC.ST: neutral momentum detected.")
+        page = render_web_edition(report)
+        self.assertIn("<li><span>P/E ratio</span><span>12.00</span></li>", page)
+        self.assertNotIn("<li><span>EV/EBIT</span>", page)
+        self.assertRegex(page, "Not available: .*EV/EBIT")
+        self.assertNotIn("AI outlook", page)
+        stock.outlook.summary = "Margins are rising."
+        self.assertIn("<h3>AI outlook</h3>", render_web_edition(report))
+
+    def test_prices_before_the_close_say_so(self):
+        from weekly_close.report.render import prices_line
+
+        report = _report(49)
+        report.generated, report.prices_as_of = "2026-12-22 12:52:10", "2026-12-22"
+        self.assertEqual(prices_line(report), "Prices at 12:52 on Tuesday 22 December 2026, before the close")
+        report.generated = "2026-12-22 19:00:00"
+        self.assertEqual(prices_line(report), "Prices as of Tuesday 22 December 2026")
+
+    def test_every_world_market_has_a_place(self):
+        from weekly_close.report.model import WorldMarkets, WorldMove
+        from weekly_close.report.render import market_columns
+        from weekly_close.world import WORLD_MARKETS
+
+        symbols = [market.symbol for market in WORLD_MARKETS] + ["NEW=X"]
+        world = WorldMarkets(moves=[WorldMove(s, s, "percent", "", 1.0, None, None, None, None) for s in symbols])
+        shown = [move.symbol for column in market_columns(world) for group in column for move in group.moves]
+        self.assertEqual(sorted(shown), sorted(symbols))
+
+    def test_quiet_calendar_names_the_next_reports(self):
+        from weekly_close.report.render import next_reports
+
+        report = _report(49)
+        report.stocks[0].earnings = ["Next report: 2027-01-22 (EPS estimate 2.83)"]
+        self.assertEqual([event.day for event in next_reports(report)], ["2027-01-22"])
 
     def test_desktop_page_keeps_the_full_sections(self):
         page = render_html(self._card_report())

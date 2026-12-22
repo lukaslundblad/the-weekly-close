@@ -7,7 +7,7 @@
 <title>The Weekly Close: dashboard</title>
 <style>{{ style | safe }}</style>
 <style>{{ web_style | safe }}
-.dash-controls { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 16px; }
+.dash-controls { display:flex; flex-wrap:wrap; gap:6px; margin:20px 0 16px; }
 .dash-controls button { font:inherit; font-size:13px; padding:4px 10px; border:1px solid var(--rule); border-radius:4px;
                         background:var(--card); color:var(--muted); cursor:pointer; }
 .dash-controls button[aria-pressed=true] { background:var(--ink); color:var(--card); border-color:var(--ink); }
@@ -17,15 +17,15 @@
 .dash-card .latest { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
 .dash-card .since { font-size:12px; color:var(--muted); }
 .dash-card svg { display:block; width:100%; height:60px; margin-top:6px; }
-.dash-card polyline { fill:none; stroke:var(--up); stroke-width:1.75; vector-effect:non-scaling-stroke; }
-.dash-card circle { fill:var(--up); }
+.dash-card polyline { fill:none; stroke:var(--ink); stroke-width:1.75; vector-effect:non-scaling-stroke; }
+.dash-card circle { fill:var(--ink); }
 </style>
 </head>
 <body>
 <div class="page">
 {% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
 <nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a></nav>
-<header><h1>Dashboard</h1><p><em>Every stock over the {{ data.weeks | length }} stored week{{ "" if data.weeks | length == 1 else "s" }}{% if data.weeks %}, {{ data.weeks[0] }} to {{ data.weeks[-1] }}{% endif %}. Pick a measure.</em></p></header>
+<header class="masthead"><h1>Dashboard</h1><p>Every stock over the {{ data.weeks | length }} stored week{{ "" if data.weeks | length == 1 else "s" }}{% if data.weeks %}, {{ data.weeks[0] }} to {{ data.weeks[-1] }}{% endif %}. Pick a measure.</p></header>
 {% if data.stocks %}
 <div class="dash-controls" role="group" aria-label="Measure">
 {% for m in data.measures %}
