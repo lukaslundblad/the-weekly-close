@@ -14,7 +14,12 @@ def format_fraction(value: float | None, signed: bool = False) -> str:
         v = float(value)
     except (TypeError, ValueError):
         return "N/A"
-    return f"{v * 100:+.2f}%" if signed else f"{v * 100:.2f}%"
+    return drop_zero_sign(f"{v * 100:+.2f}%") if signed else f"{v * 100:.2f}%"
+
+
+def drop_zero_sign(text: str) -> str:
+    """"+0.00%" and "-0 bp" as "0.00%" and "0 bp": a change that rounds to zero has no direction."""
+    return text if any(digit in text for digit in "123456789") else text.lstrip("+-")
 
 
 def format_count(value: float | None) -> str:
@@ -86,6 +91,12 @@ def direction(value: float | None) -> str:
     if v < 0:
         return "down"
     return ""
+
+
+def text_direction(text: str) -> str:
+    """Like `direction`, for a change as it is shown: "-0.3 bp" reads "0 bp", so it gets no colour."""
+    text = drop_zero_sign(str(text))
+    return {"+": "up", "-": "down"}.get(text[:1], "")
 
 
 def format_times(value: float | None) -> str:

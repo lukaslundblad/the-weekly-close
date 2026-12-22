@@ -6,6 +6,8 @@ import math
 
 import pandas as pd
 
+from weekly_close.market_data import six_month_closes
+
 TRADING_DAYS_PER_YEAR = 252
 MIN_POINTS = 20  # fewer closes than this give a meaningless figure
 
@@ -13,7 +15,7 @@ MIN_POINTS = 20  # fewer closes than this give a meaningless figure
 def _closes(history: pd.DataFrame | None) -> pd.Series | None:
     if history is None or "Close" not in history:
         return None
-    closes = history["Close"].dropna()
+    closes = six_month_closes(history)
     closes = closes[closes > 0]
     return closes if len(closes) >= MIN_POINTS else None
 

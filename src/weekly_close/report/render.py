@@ -28,6 +28,7 @@ from weekly_close.report.formatting import (
     format_points,
     format_ratio,
     heading_anchor,
+    text_direction,
 )
 from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
 from weekly_close.report.glossary import load_glossary
@@ -80,6 +81,18 @@ def headline(stock: StockSnapshot) -> str:
     return QUIET_WEEK
 
 
+def quiet_week(report: WeeklyReport) -> str:
+    """The "Signals this week" line when there are none; says what could not be checked."""
+    kinds = "large moves, new highs or lows, or financial reports"
+    text = f"Nothing stood out among your stocks this week: no {'' if report.insiders_failed else 'insider buying, '}{kinds}."
+    if report.insiders_failed:
+        text += " Insider purchases could not be checked: Finansinspektionen's register did not answer."
+    unchecked = [stock.ticker for stock in report.stocks if not stock.has_prices]
+    if unchecked:
+        text += f" Not checked: {', '.join(unchecked)}."
+    return text
+
+
 def verdict(holds: bool | None) -> str:
     """A thesis check's result in one word."""
     return {True: "Holds", False: "Broken"}.get(holds, "Not checked")
@@ -91,7 +104,16 @@ def surprise_text(value: float | None) -> str:
         return "N/A"
     if abs(value) < 0.005:
         return "in line"
+    if abs(value) >= 1:  # an estimate near zero makes the percentage meaningless ("an 808.4% miss")
+        return f"far {'above' if value > 0 else 'below'} it"
     return f"a {abs(value) * 100:.1f}% {'beat' if value > 0 else 'miss'}"
+
+
+def revision_text(change: float) -> str:
+    """How an average estimate moved: "+4.2%", or in words when it started near zero or changed sign."""
+    if abs(change) >= 1:
+        return f"sharply {'up' if change > 0 else 'down'}"
+    return format_fraction(change, signed=True)
 
 
 def lens_value(figure, currency: str | None = None) -> str:
@@ -110,13 +132,19 @@ def nav_gap(value: float) -> str:
 
 def long_date(value: str | date) -> str:
     """"Friday 4 December 2026"."""
-    day = date.fromisoformat(value) if isinstance(value, str) else value
+    try:
+        day = date.fromisoformat(value) if isinstance(value, str) else value
+    except ValueError:
+        return str(value)
     return f"{DAY_NAMES[day.weekday()]} {day.day} {MONTH_NAMES[day.month - 1]} {day.year}"
 
 
 def short_date(value: str | date) -> str:
     """"Thu 10 Dec"."""
-    day = date.fromisoformat(value) if isinstance(value, str) else value
+    try:
+        day = date.fromisoformat(value) if isinstance(value, str) else value
+    except ValueError:
+        return str(value)
     return f"{DAY_NAMES[day.weekday()][:3]} {day.day} {MONTH_NAMES[day.month - 1][:3]}"
 
 
@@ -182,6 +210,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         signed_amount=_signed_amount,
         anchor=heading_anchor,
         direction=direction,
+        text_direction=text_direction,
         long_date=long_date,
         short_date=short_date,
         world_change=format_world_change,
@@ -192,8 +221,10 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         score_text=score_text,
         score_dots=score_dots,
         headline=headline,
+        quiet_week=quiet_week,
         verdict=verdict,
         surprise=surprise_text,
+        revision=revision_text,
         lens_value=lens_value,
         nav_gap=nav_gap,
         lens_name=lambda kind: {"investment": "investment company", "property": "property company"}.get(kind, kind),

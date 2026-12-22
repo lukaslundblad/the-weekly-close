@@ -5,6 +5,7 @@ import time
 
 import threading
 
+import pandas as pd
 import yfinance as yf
 
 from weekly_close import yahoo
@@ -30,13 +31,42 @@ def normalize_ticker(ticker: str) -> str:
     return TICKER_ALIAS_MAP.get(ticker, ticker)
 
 
+PRICE_COLUMNS = ("Open", "High", "Low", "Close", "Volume")
+
+
+def normalize_history(history):
+    """A price table in the one shape the report relies on, or None if it can't be read as one.
+
+    Every price passes through here, whichever call it came from: one plain
+    column per field, numbers only, and no zero, negative or infinite prices.
+    Unusable values become NaN, which the calculations already skip.
+    """
+    if history is None or not isinstance(history, pd.DataFrame) or history.empty:
+        return None
+    history = history.copy()
+    if isinstance(history.columns, pd.MultiIndex):
+        level = next((n for n in range(history.columns.nlevels) if "Close" in history.columns.get_level_values(n)), None)
+        if level is None:
+            return None
+        history.columns = history.columns.get_level_values(level)
+    history = history.loc[:, ~history.columns.duplicated()]
+    if "Close" not in history.columns:
+        return None
+    for column in PRICE_COLUMNS:
+        if column in history.columns:
+            values = pd.to_numeric(history[column], errors="coerce")
+            usable = values.abs() < float("inf")
+            history[column] = values.where(usable if column == "Volume" else usable & (values > 0))
+    return None if history["Close"].dropna().empty else history
+
+
 def _history_is_valid(history):
-    return history is not None and not history.empty and "Close" in history.columns
+    return history is not None
 
 
 def _try_history(symbol: str, period: str, interval: str):
     try:
-        return yahoo.ticker(symbol).history(period=period, interval=interval)
+        return normalize_history(yahoo.ticker(symbol).history(period=period, interval=interval))
     except Exception:
         return None
 
@@ -49,7 +79,8 @@ _download_lock = threading.Lock()
 def _try_download(symbol: str, period: str, interval: str):
     try:
         with _download_lock:
-            return yf.download(symbol, period=period, interval=interval, progress=False, threads=False)
+            history = yf.download(symbol, period=period, interval=interval, progress=False, threads=False)
+        return normalize_history(history)
     except Exception:
         return None
 
@@ -117,6 +148,16 @@ def fetch_stock_data(ticker_symbol: str, days: int):
 
 def fetch_index_data(index_symbol: str, days: int):
     return fetch_stock_data(index_symbol, days)
+
+
+# Trading days in six months. A "180d" request returns 180 *trading* days, over
+# eight months, so everything labelled "6 months" cuts its closes to this.
+SIX_MONTHS_DAYS = 126
+
+
+def six_month_closes(history):
+    """The closes behind every "6 months" figure: the start value and the 126 trading days after it."""
+    return history["Close"].dropna().tail(SIX_MONTHS_DAYS + 1)
 
 
 def calculate_price_change(history, lookback_days: int):
@@ -195,7 +236,7 @@ def summarize_performance(history):
     performance = {
         "today": calculate_price_change(history, 1),
         "one_week": calculate_price_change(history, 5),
-        "six_months": calculate_price_change(history, 126),
+        "six_months": calculate_price_change(history, SIX_MONTHS_DAYS),
     }
     if performance["today"] is None:
         performance["today"] = calculate_intraday_change(history)

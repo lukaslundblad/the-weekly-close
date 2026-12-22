@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from weekly_close.paths import OUTPUT_DIR
+from weekly_close.report.clean import clean
 from weekly_close.report.model import WeeklyReport
 from weekly_close.report.render import render_archive, render_dashboard, render_web_edition
 from weekly_close.web.dashboard import dashboard_data
@@ -147,10 +148,18 @@ def build_site(site_dir: Path = SITE_DIR, audience: str = "standard") -> list[Ed
     site_dir.mkdir(parents=True, exist_ok=True)
     loaded = load_editions(site_dir)
     editions = [edition for edition, _ in loaded]
+    for edition, report in loaded:
+        clean(report, edition.slug)  # stored weeks may predate the checks at collection
     for position, (edition, report) in enumerate(loaded):
         following = editions[position - 1] if position > 0 else None
         previous = editions[position + 1] if position + 1 < len(editions) else None
-        page = render_web_edition(report, previous=previous, following=following, audience=audience)
+        try:
+            page = render_web_edition(report, previous=previous, following=following, audience=audience)
+        except Exception as exc:
+            if position == 0:
+                raise  # Never publish a site without this week's page: fail, so the live site stays as it is.
+            log.warning("could not rebuild %s, its page is left as it was: %r", edition.slug, exc)
+            continue
         (site_dir / edition.slug / "index.html").write_text(page, encoding="utf-8")
     (site_dir / "index.html").write_text(render_archive(editions), encoding="utf-8")
     (site_dir / FEED_NAME).write_text(render_feed(editions, site_url()), encoding="utf-8")

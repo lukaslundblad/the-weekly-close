@@ -34,6 +34,7 @@ class RunSummary:
     no_prices: list[str] = field(default_factory=list)
     sections_failed: list[str] = field(default_factory=list)
     outlooks: Counter = field(default_factory=Counter)
+    parts_failed: list[str] = field(default_factory=list)  # "ABC.ST: press releases"
 
     def text(self, now: float | None = None) -> str:
         elapsed = (time.monotonic() if now is None else now) - self.started
@@ -44,6 +45,8 @@ class RunSummary:
             f"no price data: {', '.join(self.no_prices) or 'none'}",
             f"overview sections failed: {', '.join(self.sections_failed) or 'none'}",
         ]
+        if self.parts_failed:
+            parts.append(f"parts left out: {', '.join(self.parts_failed)}")
         if self.outlooks:
             counts = ", ".join(f"{count} {kind}" for kind, count in sorted(self.outlooks.items()))
             parts.append(f"AI outlook: {counts}")
@@ -85,6 +88,19 @@ def no_prices(ticker: str) -> None:
 
 def section_failed(name: str) -> None:
     _update(lambda s: s.sections_failed.append(name))
+
+
+def part_failed(ticker: str, part: str) -> None:
+    """One part of a stock's section failed; the rest of the stock is in the report."""
+    _update(lambda s: s.parts_failed.append(f"{ticker}: {part}"))
+
+
+def problems() -> list[str]:
+    """Everything recorded as failed so far, each once; empty outside a run."""
+    with _lock:
+        if _current is None:
+            return []
+        return list(dict.fromkeys(_current.stocks_failed + _current.sections_failed + _current.parts_failed))
 
 
 def outlook(kind: str) -> None:

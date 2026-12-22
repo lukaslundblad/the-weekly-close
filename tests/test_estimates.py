@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 
 from weekly_close.estimates import fetch_estimates, latest_surprise_from, revisions_from
-from weekly_close.report.render import surprise_text
+from weekly_close.report.render import revision_text, surprise_text
 
 HISTORY = pd.DataFrame(
     {"epsActual": [1.50, 1.92, None], "epsEstimate": [1.40, 1.76, 1.80], "surprisePercent": [0.07, 0.09, None]},
@@ -42,6 +42,10 @@ class TestSurprise(unittest.TestCase):
         self.assertEqual(surprise_text(-0.031), "a 3.1% miss")
         self.assertEqual(surprise_text(0.001), "in line")
         self.assertEqual(surprise_text(None), "N/A")
+        # An estimate near zero: the percentage says nothing.
+        self.assertEqual(surprise_text(-8.08), "far below it")
+        self.assertEqual(revision_text(-1.52), "sharply down")
+        self.assertEqual(revision_text(0.0853), "+8.53%")
 
 
 class TestRevisions(unittest.TestCase):

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from weekly_close.report.formatting import format_fraction
+
 SECTION_TITLE = "The week in two minutes"
 
 
@@ -21,7 +23,7 @@ class Move:
 
 
 def _pct(value: float) -> str:
-    return f"{value * 100:+.2f}%"
+    return format_fraction(value, signed=True)
 
 
 def _known(moves: list[Move], attribute: str) -> list[Move]:

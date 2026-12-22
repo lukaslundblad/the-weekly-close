@@ -5,7 +5,7 @@
 #}
 {% set up_style = "color:#1F5FA8;font-weight:600" %}
 {% set down_style = "color:#B4530A;font-weight:600" %}
-{% macro change(value) %}{% set css = value | direction %}{% if css == "up" %}<span class="wc-up" style="{{ up_style }}">{{ value | signed }}</span>{% elif css == "down" %}<span class="wc-down" style="{{ down_style }}">{{ value | signed }}</span>{% else %}{{ value | signed }}{% endif %}{% endmacro %}
+{% macro change(value) %}{% set css = value | signed | text_direction %}{% if css == "up" %}<span class="wc-up" style="{{ up_style }}">{{ value | signed }}</span>{% elif css == "down" %}<span class="wc-down" style="{{ down_style }}">{{ value | signed }}</span>{% else %}{{ value | signed }}{% endif %}{% endmacro %}
 {% macro button(url) %}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 4px"><tr><td style="background:#1B1B1B;border-radius:6px">
 <a href="{{ url }}" style="display:inline-block;padding:12px 22px;color:#FFFFFF;font-size:16px;font-weight:600;text-decoration:none">Read the full edition for week {{ r.week }}</a>

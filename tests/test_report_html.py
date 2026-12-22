@@ -4,16 +4,20 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from weekly_close.report.formatting import format_fraction, text_direction
 from weekly_close.report.html import color_changes, main, write_html_report
 from weekly_close.report.model import (
     NewsItem,
     Performance,
+    RateRow,
+    RatesPanel,
     StockSnapshot,
     WeeklyReport,
     WorldMarkets,
     WorldMove,
 )
-from weekly_close.report.render import render_html
+from weekly_close.report.render import quiet_week, render_html
+from weekly_close.world import format_world_change
 
 
 def _report(tickers=("ABC.ST",)) -> WeeklyReport:
@@ -98,6 +102,29 @@ class LeadAndJumpTests(unittest.TestCase):
             color_changes('<a href="/x+1%">up +1.5%</a>'),
             '<a href="/x+1%">up <span class="up">+1.5%</span></a>',
         )
+
+
+class HonestNumbersTests(unittest.TestCase):
+    def test_a_change_that_shows_as_zero_has_no_sign_or_colour(self):
+        self.assertEqual(format_fraction(-0.00001, signed=True), "0.00%")
+        self.assertEqual(format_world_change(-0.001, "points"), "0 bp")
+        for text, css in (("0 bp", ""), ("-0 bp", ""), ("-1 bp", "down"), ("+0.01%", "up"), ("N/A", "")):
+            self.assertEqual(text_direction(text), css)
+
+    def test_a_small_rate_move_is_not_coloured(self):
+        report = _report()
+        report.rates = RatesPanel(rows=[RateRow("Government bond, 2 years", 0.0269, -0.00003, "2026-12-04")])
+        self.assertIn('<td align="right">0 bp</td>', render_html(report))
+
+    def test_a_quiet_week_only_claims_what_was_checked(self):
+        report = _report()
+        self.assertIn("no insider buying", quiet_week(report))
+        report.insiders_failed = True
+        report.stocks.append(StockSnapshot(ticker="BAD.ST", error="ValueError"))
+        text = quiet_week(report)
+        self.assertNotIn("no insider buying", text)
+        self.assertIn("Insider purchases could not be checked", text)
+        self.assertIn("Not checked: BAD.ST.", text)
 
 
 class FileTests(unittest.TestCase):

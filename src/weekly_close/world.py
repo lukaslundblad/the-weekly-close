@@ -16,6 +16,7 @@ from typing import Literal
 import yfinance as yf
 
 from weekly_close import run_summary
+from weekly_close.report.formatting import drop_zero_sign
 from weekly_close.report.model import WorldMarkets, WorldMove
 
 log = logging.getLogger(__name__)
@@ -140,8 +141,8 @@ def format_world_change(value: float | None, kind: str) -> str:
     if value is None:
         return "N/A"
     if kind == "points":
-        return f"{value * 100:+.0f} bp"
-    return f"{value * 100:+.2f}%"
+        return drop_zero_sign(f"{value * 100:+.0f} bp")
+    return drop_zero_sign(f"{value * 100:+.2f}%")
 
 
 def format_world_last(move: WorldMove) -> str:

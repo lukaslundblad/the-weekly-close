@@ -232,15 +232,15 @@ def purchase_from_row(row: dict[str, str]) -> Purchase | None:
 
 
 def _fetch_insider_rows(start: date, end: date) -> list[dict[str, str]] | None:
-    data = _get(
-        INSIDER_EXPORT_URL,
-        {
-            "SearchFunctionType": "Insyn",
-            "Publiceringsdatum.From": start.isoformat(),
-            "Publiceringsdatum.To": end.isoformat(),
-            "button": "export",
-        },
-    )
+    query = {
+        "SearchFunctionType": "Insyn",
+        "Publiceringsdatum.From": start.isoformat(),
+        "Publiceringsdatum.To": end.isoformat(),
+        "button": "export",
+    }
+    data = _get(INSIDER_EXPORT_URL, query)
+    if data is None:  # The register now and then times out once and answers the next request.
+        data = _get(INSIDER_EXPORT_URL, query)
     if data is None:
         return None
     try:

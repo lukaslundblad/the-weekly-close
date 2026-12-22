@@ -7,7 +7,7 @@
   var series = JSON.parse(source.textContent);
   var NS = "http://www.w3.org/2000/svg";
   var W = 600, H = 220, L = 8, R = 64, T = 12, B = 22;
-  var RANGES = [["1M", 21], ["3M", 63], ["6M", 0]];
+  var RANGES = [["1M", 21], ["3M", 63], ["6M", 126]];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   function el(name, attrs, parent) {
