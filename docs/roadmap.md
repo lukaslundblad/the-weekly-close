@@ -1,6 +1,6 @@
 # Roadmap
 
-*Last updated: 2026-12-18*
+*Last updated: 2026-12-22*
 
 **Goal:** a weekly market briefing for a personal watchlist. Free to run, clean to read, useful in 2 minutes or in 15.
 
@@ -19,12 +19,16 @@ Each item is one branch and one pull request. Released changes are listed in the
 
 ## Next
 
-| # | Branch | What it delivers |
-|---|--------|------------------|
-| 7 | (settings) | Turn on the Sunday run: choose the publish target (Cloudflare Pages or GitHub Pages), then the teaser email and phone push can follow it. The code is merged |
-| 6b | `feat/seen-press-releases` | Use the news memory for press releases too, so they are also marked **New** |
+**v0.3.0**, planned for Sunday 2026-12-27, once that morning's automatic run has worked. Goal: the briefing arrives by web page and email every Sunday without a manual run, and says more about insiders and company news. The work is collected on `release/v0.3.0` and reaches `main` in one pull request.
 
-Target for **v0.3.0**: item 7, i.e. the weekly briefing delivered by web page and email every Sunday without a manual run.
+| Item | Status |
+|------|--------|
+| New look for the web edition | In `main` |
+| Protection against unexpected data, and clearer email errors | In `main` |
+| The Sunday run and email switched on (item 7) | On, ready before 09:00; first automatic edition due 2026-12-27 |
+| Scheduled runs kept from being paused by GitHub | On the release branch |
+| Better insider signals, with a daily alert | In progress |
+| Press releases marked **New** (item 6b), and Nasdaq Nordic's free feeds as a news source | In progress |
 
 ## Later / parked
 
@@ -37,4 +41,3 @@ Target for **v0.3.0**: item 7, i.e. the weekly briefing delivered by web page an
 ## Open questions
 
 - **Public watchlist:** the scheduled run reads the watchlist from the private `WEEKLY_CLOSE_WATCHLIST` variable, but a public web edition still shows every stock on it; see the publish target choice.
-- **Scheduled workflow inactivity:** GitHub can pause scheduled workflows in repositories without recent activity; decide how the weekly job keeps itself alive.
