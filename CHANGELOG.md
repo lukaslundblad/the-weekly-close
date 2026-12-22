@@ -19,6 +19,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - "6-month trend", volatility and the largest fall from a high covered over eight months of prices; they now use the same six months as the "6 months" change.
 - An earnings surprise or estimate change measured against an estimate near zero is put in words ("far below it") instead of as "an 808.4% miss".
 - A change that rounds to zero is shown without a sign or colour ("0 bp" for a bond yield was orange, as if it had fallen).
+- A failed email now says which step failed (connecting, logging in or sending) and the error type, instead of only the SMTP message, which for errors like "Connection unexpectedly closed" didn't say where it stopped. A failed Gmail login also names the two settings to check.
 
 ## [0.2.0] - 2026-12-18
 

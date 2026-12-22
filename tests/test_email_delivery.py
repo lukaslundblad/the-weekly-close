@@ -1,4 +1,5 @@
 import os
+import smtplib
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -13,6 +14,7 @@ from weekly_close.email_delivery import (
     build_report_email,
     email_subject,
     main,
+    EmailSendError,
     send_email,
     settings_from_env,
 )
@@ -97,6 +99,35 @@ class SendTests(unittest.TestCase):
         self.assertEqual(factory.call_args.args, ("smtp.gmail.com", 465))
         smtp.login.assert_called_once_with("sender@example.com", "secret")
         smtp.send_message.assert_called_once_with(message)
+
+    def test_failed_login_names_the_step(self):
+        smtp = MagicMock()
+        smtp.login.side_effect = smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+        factory = MagicMock()
+        factory.return_value.__enter__.return_value = smtp
+        with self.assertRaises(EmailSendError) as caught:
+            send_email(MagicMock(), SETTINGS, smtp_factory=factory)
+        text = str(caught.exception)
+        self.assertIn("logging in to smtp.gmail.com", text)
+        self.assertIn("SMTPServerDisconnected: Connection unexpectedly closed", text)
+        self.assertIn("app password", text)
+        smtp.send_message.assert_not_called()
+
+    def test_failed_connection_names_the_step(self):
+        factory = MagicMock(side_effect=OSError("Network is unreachable"))
+        with self.assertRaises(EmailSendError) as caught:
+            send_email(MagicMock(), SETTINGS, smtp_factory=factory)
+        self.assertIn("connecting to smtp.gmail.com:465", str(caught.exception))
+        self.assertNotIn("app password", str(caught.exception))
+
+    def test_failed_send_names_the_step(self):
+        smtp = MagicMock()
+        smtp.send_message.side_effect = smtplib.SMTPDataError(552, b"Message too large")
+        factory = MagicMock()
+        factory.return_value.__enter__.return_value = smtp
+        with self.assertRaises(EmailSendError) as caught:
+            send_email(MagicMock(), SETTINGS, smtp_factory=factory)
+        self.assertIn("sending the message", str(caught.exception))
 
 
 class MainTests(unittest.TestCase):
