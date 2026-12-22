@@ -11,13 +11,13 @@
 - **Against OMXS30:** 1 of your 3 stocks did better than OMXS30 this week.
 - **Over six months:** SWEC-B.ST leads at +15.62%; VOLV-B.ST trails at -7.84%.
 - **No price data this week:** NOPRICE.ST.
-- **Insider cluster buys:** SWEC-B.ST (2 insiders) in the last 14 days.
+- **Insider cluster buys:** SWEC-B.ST (2 insiders) in the last 30 days.
 - **Thesis check:** your rule does not hold this week for SWEC-B.ST.
 
 ## Signals this week
 
 - **SWEC-B.ST:** Insider purchase: CEO Åsa Bergman bought 762.0K SEK of shares on 2 Dec.
-- **SWEC-B.ST:** Cluster buy: 2 insiders bought in the last 14 days.
+- **SWEC-B.ST:** Cluster buy: 2 insiders bought in the last 30 days.
 - **SWEC-B.ST:** Short interest rose from 0.9% to 1.2%.
 - **VOLV-B.ST:** Fell 2.3% this week, 2.2 times its usual weekly move.
 
@@ -162,12 +162,12 @@ Sweco AB provides architecture and engineering consultancy services.
 
 ### Insider purchases
 
-**Cluster buy:** 2 different insiders bought shares in the last 14 days.
+2 insiders, including the CFO, bought shares for 939.6K SEK in the last 30 days. The price has fallen 1.4% since the first of these purchases was published.
 
 - 2026-12-02 · Åsa Bergman (CEO) bought 5,000 shares for 762.0K SEK
 - 2026-11-26 · Jonas Eriksson (CFO) bought 1,200 shares for 177.6K SEK
 
-*Source: Finansinspektionen, purchases published in the last 14 days.*
+*Source: Finansinspektionen, purchases published in the last 30 days.*
 
 ### Short interest
 

@@ -1,0 +1,102 @@
+name: Insider alert
+
+# On weekday evenings, emails new insider purchases in the watchlist's stocks.
+# Sends nothing on other days. Off by default: the schedule does
+# nothing until the repository variable INSIDER_ALERT_ENABLED is "true".
+# Setup: docs/insider-signals.md.
+#
+# Repository variables: INSIDER_ALERT_ENABLED, WEEKLY_CLOSE_WATCHLIST (the
+#   weekly report's), WEEKLY_CLOSE_WEB_URL (optional link in the email).
+# Secrets, the weekly email's: WEEKLY_CLOSE_SMTP_USER, WEEKLY_CLOSE_SMTP_PASSWORD
+#   and WEEKLY_CLOSE_EMAIL_TO.
+
+on:
+  schedule:
+    # GitHub starts scheduled runs late, or not at all, so there are several.
+    # Each one reports only what no earlier run has seen, so it does not matter
+    # which of them start, or on which side of midnight. Cron times are UTC:
+    # 17:23 to 20:23 in Stockholm in winter, an hour later in summer.
+    - cron: "23 16-19 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      send:
+        description: "Send the email and remember it (unchecked: only check)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: insider-alert
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  alert:
+    if: github.event_name == 'workflow_dispatch' || vars.INSIDER_ALERT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read  # download the state an earlier run saved
+    env:
+      TZ: Europe/Stockholm
+      WEEKLY_CLOSE_STATE_PATH: output/alert-state/seen_news.json
+      SEND: ${{ github.event_name == 'schedule' || inputs.send }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Write the watchlist
+        env:
+          WATCHLIST: ${{ vars.WEEKLY_CLOSE_WATCHLIST }}
+        run: |
+          if [ -z "$WATCHLIST" ]; then
+            echo "::error::Set the repository variable WEEKLY_CLOSE_WATCHLIST (one ticker per line)."
+            exit 1
+          fi
+          printf '%s\n' "$WATCHLIST" > watchlist.txt
+
+      - name: Restore what earlier runs have seen
+        # Saved only after a successful check, so the newest one is the right one.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          mkdir -p output/alert-state
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=insider-alert-state&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == env.BRANCH)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name insider-alert-state --dir output/alert-state
+          else
+            echo "No earlier state: only purchases published today count as new." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check for insider purchases
+        env:
+          WEEKLY_CLOSE_SMTP_USER: ${{ secrets.WEEKLY_CLOSE_SMTP_USER }}
+          WEEKLY_CLOSE_SMTP_PASSWORD: ${{ secrets.WEEKLY_CLOSE_SMTP_PASSWORD }}
+          WEEKLY_CLOSE_EMAIL_TO: ${{ secrets.WEEKLY_CLOSE_EMAIL_TO }}
+          WEEKLY_CLOSE_WEB_URL: ${{ vars.WEEKLY_CLOSE_WEB_URL }}
+        run: |
+          if [ "$SEND" = true ]; then
+            uv run python -m weekly_close.insider_alert
+          else
+            uv run python -m weekly_close.insider_alert --dry-run
+          fi
+
+      - name: Remember what was seen
+        if: env.SEND == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: insider-alert-state
+          path: output/alert-state/insider_alerts.json
+          retention-days: 90
+          if-no-files-found: error

@@ -1,0 +1,67 @@
+# Insider purchases: the signal, the test and the daily alert
+
+What the report and the alert show about insiders buying shares, what a backtest says it is worth, and how to turn the alert on.
+
+## What is shown
+
+People in leading positions at Swedish companies report their trades to Finansinspektionen (FI), which publishes them. The report and the alert count **purchases of shares** published in the last 30 days, and leave out:
+
+- sales, gifts, subscriptions in share issues, options and other instruments;
+- trades tied to a share programme, and shares received at no price;
+- reports that were later revised or cancelled.
+
+One insider's purchases on the same day are added up. The stock's section says how many insiders bought, for how much, whether the CFO, CEO, deputy CEO or chair is among them, how far the price is below its 52-week high and how it has moved since the first purchase was published. Purchases published in the last seven days also appear under "Signals this week"; older ones stay in the stock's section only.
+
+There is **no score**, for the reason below.
+
+## Does it work? The backtest
+
+Published research, mostly American, says some purchases tell more than others: several insiders at once, a CFO or CEO, a large amount, a price far below its high, a small company. A score was built on that and tested before being shown.
+
+`scripts/backtest_insiders.py` scores every day a company had a new purchase published, from July 2016 to December 2026, using only what was known that evening. It buys at the next day's open and compares the return with *peers*: the average share of about the same turnover over the same days. Each company counts once per 30 days in each group.
+
+Return against peers after 60 trading days, in 708 shares (t above about 2 means it is unlikely to be chance):
+
+| Purchases | 2016-2021 | 2022-2026 |
+|-----------|-----------|-----------|
+| Called strong by the score | -0.1% (t -0.2) | +1.1% (t 2.3) |
+| Called worth watching | -0.2% (t -0.6) | +1.2% (t 3.8) |
+| Ignored by the score | +1.7% (t 4.6) | +1.9% (t 6.3) |
+| Any purchase | +0.4% (t 1.4) | +1.3% (t 5.2) |
+| 3 or more insiders | +0.1% (t 0.1) | +1.3% (t 2.6) |
+| CFO among the buyers | -0.3% (t -0.4) | +1.8% (t 3.5) |
+| Price 40% or more below its high | -3.3% (t -2.7) | +0.9% (t 1.3) |
+| No purchase: same companies, random days | +0.2% (t 0.9) | +0.1% (t 0.5) |
+
+**What to take from it**
+
+- **The score did not work.** Purchases it called strong did worse than those it ignored, in both periods. It was dropped.
+- **No single factor from the research held up in both periods**, including several insiders buying and the CFO buying. A price far below its high was a *bad* sign in 2016-2021.
+- **Insider purchases as such were a weak good sign**, clearer from 2022 onwards. The effect is about the size of the cost of trading a small Swedish share (often 1 to 3% there and back), and about half of the purchases were followed by a worse return than peers.
+
+So a purchase is a reason to look closer at a company, not a reason to buy.
+
+**Limits.** Yahoo has no prices for many companies that have left the market, so they are missing; comparing with peers from the same set removes most, not all, of that bias. Dividends are left out on both sides. Shares trading for under 100,000 SEK a day are left out. A profit warning or a share issue at the same time is not taken into account.
+
+Run it again with:
+
+```powershell
+uv run python scripts/backtest_insiders.py fetch    # FI's register since July 2016; slow, and can be stopped and resumed
+uv run python scripts/backtest_insiders.py prices   # daily prices from Yahoo
+uv run python scripts/backtest_insiders.py run      # the full tables, as Markdown
+```
+
+## The daily alert
+
+`python -m weekly_close.insider_alert` emails new insider purchases in the watchlist's stocks, so they don't wait for Sunday. It leaves out one insider buying for less than 100,000 SEK, reports a purchase once (also when FI publishes a correction), and sends nothing on days without news. `--dry-run` writes the email to `output/insider_alert.eml` instead.
+
+`.github/workflows/insider-alert.yml` runs it on weekday evenings. It is **off by default**. To turn it on, add the repository variable `INSIDER_ALERT_ENABLED` with the value `true` (Settings > Secrets and variables > Actions > Variables). It uses the weekly report's watchlist and email settings:
+
+| Setting | Kind | Purpose |
+|---------|------|---------|
+| `INSIDER_ALERT_ENABLED` | variable | `true` turns the alert on |
+| `WEEKLY_CLOSE_WATCHLIST` | variable | The watchlist, one ticker per line |
+| `WEEKLY_CLOSE_SMTP_USER`, `WEEKLY_CLOSE_SMTP_PASSWORD`, `WEEKLY_CLOSE_EMAIL_TO` | secrets | The email account and recipients |
+| `WEEKLY_CLOSE_WEB_URL` | variable | Optional; adds a link to the web edition |
+
+GitHub starts scheduled runs late or not at all, so there are four a day. Each reports only what no earlier run has seen, so it doesn't matter which of them run. What has been seen is kept as hashes in the `insider-alert-state` artifact, since a public repository's artifacts can be downloaded by anyone signed in to GitHub. If FI or the mail server doesn't answer, the run fails and the next one tries again. To check that it works, start it by hand under Actions > Insider alert: without *Send* it only checks.

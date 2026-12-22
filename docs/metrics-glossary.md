@@ -101,8 +101,8 @@ From Finansinspektionen (FI), the Swedish financial regulator, which publishes b
 
 | Term | Meaning | Keep in mind |
 |------|---------|--------------|
-| **Insider purchases** | Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published by FI in the last 14 days. Trades tied to share programmes are left out. | Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. Insiders only have to report once their trades pass EUR 20,000 in a year. |
-| **Cluster buy** | Two or more different insiders bought shares in the same 14 days. | The strongest form of the signal, and also highlighted in "The week in two minutes". |
+| **Insider purchases** | Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published by FI in the last 30 days. Trades tied to share programmes are left out, and one insider's purchases on the same day are added up. | Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. The effect is small: in our own test on Swedish shares since 2016 it was a percent or two over the next months, before trading costs. Insiders only have to report once their trades pass EUR 20,000 in a year. |
+| **Cluster buy** | Two or more different insiders bought shares in the same 30 days. | American studies find that this says more than a single buyer. Our own test on Swedish shares since 2016 did not, so read it as a fact, not as a stronger signal. New ones are also listed in "The week in two minutes". |
 | **Short interest** | The share of the company's stock that investors have borrowed and sold, betting the price will fall: the sum of all positions of 0.1% or more reported to FI. The change is on the previous week's report. | Heavily shorted stocks have tended to do worse than lightly shorted ones. Positions below 0.1% need not be reported, so "below 0.1%" can still mean some short selling. |
 
 ## Scorecard and signals
@@ -110,7 +110,7 @@ From Finansinspektionen (FI), the Swedish financial regulator, which publishes b
 | Term | Meaning | Keep in mind |
 |------|---------|--------------|
 | **Scorecard** | Five rows, each 1 to 5, saying where a stock ranks **within your watchlist**: Value (cheaper on EV/EBIT and P/E), Quality (gross profit to assets, ROIC, operating margin), Momentum (12-1 month momentum, 6-month change), Sentiment (insiders buying, low and falling short interest), Risk (volatility and the largest fall from a high; 5 is the bumpiest). "Up from 3" compares with the last stored week. | A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked. A high score is a description, not a reason to buy. |
-| **Signals this week** | Events only: an insider purchase, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days. | A quiet week has none, and that is normal. |
+| **Signals this week** | Events only: an insider purchase published in the last seven days, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days. | A quiet week has none, and that is normal. |
 | **Your thesis** | Your own reason for following the stock, written after `\| thesis:` on its line in `watchlist.txt`, with an optional rule after `watch:` (for example `operating_margin > 6% and pe < 15`) that the report checks every week: Holds, Broken or Not checked. | The report only checks the rule you wrote; it never turns it into a buy or sell call. |
 
 ## Sector lenses

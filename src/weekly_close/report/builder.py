@@ -23,7 +23,7 @@ from weekly_close.company_data import (
     fetch_insider_transactions,
     fetch_ticker_news,
 )
-from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
+from weekly_close.fi_registers import Registers, load_registers, save_registers_state
 from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.history import apply_history
@@ -56,7 +56,6 @@ from weekly_close.report.model import (
     Event,
     IndexSnapshot,
     InsiderBuying,
-    InsiderPurchase,
     InsiderTrade,
     Metrics,
     NewsItem,
@@ -70,6 +69,7 @@ from weekly_close.report.model import (
     WeeklyReport,
     WorldMarkets,
 )
+from weekly_close.report.insiders import insider_buying
 from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
@@ -449,29 +449,15 @@ def _insider_trades(records: list[dict]) -> list[InsiderTrade]:
     ]
 
 
-# Insider purchases shown per stock (the cluster count uses all of them).
-INSIDER_PURCHASES_SHOWN = 5
-
-
-def _insider_buying(summary) -> InsiderBuying | None:
-    if summary is None:
-        return None
-    return InsiderBuying(
-        purchases=[
-            InsiderPurchase(
-                day=p.trade_date,
-                person=p.person,
-                role=p.role,
-                shares=p.shares,
-                price=p.price,
-                currency=p.currency,
-                value=p.value,
-            )
-            for p in summary.purchases[:INSIDER_PURCHASES_SHOWN]
-        ],
-        people=summary.people,
-        cluster=summary.cluster,
-        window_days=INSIDER_WINDOW_DAYS,
+def _insider_buying(summary, history, metrics: dict, today: date) -> InsiderBuying | None:
+    """The stock's insider purchases, set against its price."""
+    closes = history["Close"].dropna()
+    return insider_buying(
+        summary,
+        today,
+        price=float(closes.iloc[-1]),
+        high=metrics.get("fifty_two_week_high"),
+        closes={day.date().isoformat(): float(close) for day, close in closes.items()},
     )
 
 
@@ -574,7 +560,9 @@ def collect_stock(
     stock.name = search_name
     if registers is not None:
         stock.insider_buying = part(
-            "insider purchases", lambda: _insider_buying(registers.insiders(snapshot.get("name"))), None
+            "insider purchases",
+            lambda: _insider_buying(registers.insiders(snapshot.get("name")), history, metrics, registers.today),
+            None,
         )
         stock.short_interest = part(
             "short interest", lambda: _short_interest(registers.short_interest(ticker, snapshot.get("name"))), None
@@ -868,7 +856,7 @@ def collect_registers() -> Registers:
 
 def _cluster_lines(stocks: list[StockSnapshot]) -> list[str]:
     """The summary line naming stocks where several insiders bought."""
-    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.cluster]
+    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.new_cluster]
     if not clustered:
         return []
     clusters = [(stock.ticker, stock.insider_buying.people) for stock in clustered]
