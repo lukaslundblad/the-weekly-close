@@ -11,6 +11,8 @@ name: Insider alert
 #   and WEEKLY_CLOSE_EMAIL_TO.
 
 on:
+  push:
+    branches: [ci/try-insider-alert]
   schedule:
     # GitHub starts scheduled runs late, or not at all, so there are several.
     # Each one reports only what no earlier run has seen, so it does not matter
@@ -33,7 +35,7 @@ permissions:
 
 jobs:
   alert:
-    if: github.event_name == 'workflow_dispatch' || vars.INSIDER_ALERT_ENABLED == 'true'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || vars.INSIDER_ALERT_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
