@@ -163,7 +163,7 @@ class InsiderTrade:
 
 @dataclass
 class InsiderPurchase:
-    """One purchase of shares from Finansinspektionen's insider register."""
+    """One purchase of shares by an insider, as the register or exchange published it."""
 
     day: str  # trade date, ISO
     person: str
@@ -172,7 +172,7 @@ class InsiderPurchase:
     price: float | None
     currency: str | None
     value: float | None  # shares x price, in ``currency``
-    published: str | None = None  # when FI published it, ISO; None: older reports
+    published: str | None = None  # when it was published, ISO; None: older reports
     related: bool = False  # bought by a relative or company of the insider
 
 
@@ -188,11 +188,21 @@ class InsiderBuying:
     below_high: float | None = None  # how far the price is below its 52-week high, a fraction
     since_published: float | None = None  # price change since the first of them was published
     is_new: bool = True  # one of them was published in the last seven days
+    source: str = "Finansinspektionen"
 
     @property
     def new_cluster(self) -> bool:
         """Several insiders bought and at least one purchase is this week's news."""
         return self.cluster and self.is_new
+
+
+@dataclass
+class InsiderNotice:
+    """An announcement of insiders' trades whose content is only in an attached form."""
+
+    day: str  # when it was published, ISO
+    source: str  # the exchange
+    link: str
 
 
 @dataclass
@@ -318,6 +328,7 @@ class StockSnapshot:
     ownership: Ownership | None = None
     insider_trades: list[InsiderTrade] = field(default_factory=list)
     insider_buying: InsiderBuying | None = None  # None: no purchases, or the register was unavailable
+    insider_notice: InsiderNotice | None = None  # an announcement that could not be read, only linked to
     short_interest: ShortInterest | None = None
     analysts: AnalystRatings | None = None
     earnings: list[str] = field(default_factory=list)
@@ -354,6 +365,7 @@ class WeeklyReport:
     overview_missing: list[str] = field(default_factory=list)
     stocks: list[StockSnapshot] = field(default_factory=list)
     insiders_failed: bool = False  # the insider register did not answer: no purchases is then unknown, not none
+    insider_sources_failed: list[str] = field(default_factory=list)  # exchanges abroad that did not answer
     # What could not be fetched or read this run, for the reader: "Coming up", "ABC.ST: news".
     problems: list[str] = field(default_factory=list)
     schema_version: int = SCHEMA_VERSION

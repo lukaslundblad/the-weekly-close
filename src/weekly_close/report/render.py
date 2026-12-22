@@ -86,9 +86,10 @@ def headline(stock: StockSnapshot) -> str:
 def quiet_week(report: WeeklyReport) -> str:
     """The "Signals this week" line when there are none; says what could not be checked."""
     kinds = "large moves, new highs or lows, or financial reports"
-    text = f"Nothing stood out among your stocks this week: no {'' if report.insiders_failed else 'insider buying, '}{kinds}."
-    if report.insiders_failed:
-        text += " Insider purchases could not be checked: Finansinspektionen's register did not answer."
+    silent = (["Finansinspektionen's register"] if report.insiders_failed else []) + report.insider_sources_failed
+    text = f"Nothing stood out among your stocks this week: no {'' if silent else 'insider buying, '}{kinds}."
+    if silent:
+        text += f" Insider purchases could not be checked: {' and '.join(silent)} did not answer."
     unchecked = [stock.ticker for stock in report.stocks if not stock.has_prices]
     if unchecked:
         text += f" Not checked: {', '.join(unchecked)}."
@@ -530,12 +531,14 @@ INSIDER_NOTE = "A reason to look closer, never a call to buy. Not investment adv
 def render_insider_alert_html(alerts: list, today: date, web_url: str | None = None) -> str:
     """The daily insider alert (``insider_alert.py``) as an HTML email."""
     return _env("html").get_template("insider_alert.html.j2").render(
-        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE,
+        sources=", ".join(sorted({alert.buying.source for alert in alerts})),
     )
 
 
 def render_insider_alert_text(alerts: list, today: date, web_url: str | None = None) -> str:
     """The alert as plain text, for mail apps that don't show HTML."""
     return _env("md").get_template("insider_alert.txt.j2").render(
-        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE,
+        sources=", ".join(sorted({alert.buying.source for alert in alerts})),
     )

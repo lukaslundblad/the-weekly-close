@@ -38,6 +38,7 @@ from weekly_close.market_data import (
 )
 from weekly_close import run_summary, yahoo
 from weekly_close.rates import fetch_rates
+from weekly_close.nordic_insiders import NordicInsiders, exchange_of
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.news.yahoo_press import fetch_yahoo_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
@@ -56,6 +57,7 @@ from weekly_close.report.model import (
     Event,
     IndexSnapshot,
     InsiderBuying,
+    InsiderNotice,
     InsiderTrade,
     Metrics,
     NewsItem,
@@ -449,16 +451,26 @@ def _insider_trades(records: list[dict]) -> list[InsiderTrade]:
     ]
 
 
-def _insider_buying(summary, history, metrics: dict, today: date) -> InsiderBuying | None:
+def _insider_buying(summary, history, metrics: dict, today: date, ticker: str) -> InsiderBuying | None:
     """The stock's insider purchases, set against its price."""
     closes = history["Close"].dropna()
+    exchange = exchange_of(ticker)
     return insider_buying(
         summary,
         today,
         price=float(closes.iloc[-1]),
         high=metrics.get("fifty_two_week_high"),
         closes={day.date().isoformat(): float(close) for day, close in closes.items()},
+        source=exchange.name if exchange else "Finansinspektionen",
     )
+
+
+def _insider_notice(registers: Registers, ticker: str) -> InsiderNotice | None:
+    """The stock's newest announcement of insiders' trades that only a person can read."""
+    unread, exchange = registers.abroad.unread.get(ticker) if registers.abroad else None, exchange_of(ticker)
+    if unread is None or exchange is None:
+        return None
+    return InsiderNotice(day=unread.published, source=exchange.name, link=unread.link)
 
 
 def _short_interest(summary) -> ShortInterest | None:
@@ -561,9 +573,12 @@ def collect_stock(
     if registers is not None:
         stock.insider_buying = part(
             "insider purchases",
-            lambda: _insider_buying(registers.insiders(snapshot.get("name")), history, metrics, registers.today),
+            lambda: _insider_buying(
+                registers.insiders(snapshot.get("name"), ticker), history, metrics, registers.today, ticker
+            ),
             None,
         )
+        stock.insider_notice = _insider_notice(registers, ticker)
         stock.short_interest = part(
             "short interest", lambda: _short_interest(registers.short_interest(ticker, snapshot.get("name"))), None
         )
@@ -811,8 +826,11 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     # Everything below reads the collected data, so it is made safe to read first.
     clean(report)
     report.week_summary.extend(_cluster_lines(report.stocks))
+    report.insider_sources_failed = sorted(registers.abroad.failed) if registers.abroad else []
+    for name in report.insider_sources_failed:
+        run_summary.section_failed(f"insider announcements from {name}")
     report.insiders_failed = registers.purchases is None
-    _step("Scorecard", lambda: apply_scorecards(report.stocks, insiders_known=not report.insiders_failed))
+    _step("Scorecard", lambda: apply_scorecards(report.stocks, insiders_known=not (report.insiders_failed or report.insider_sources_failed)))
     for stock in report.stocks:
         _step(f"{stock.ticker} signals", lambda stock=stock: apply_signals([stock], report.prices_as_of))
     _step("Theses", lambda: apply_theses(report.stocks))
@@ -847,6 +865,7 @@ def apply_theses(stocks: list[StockSnapshot]) -> None:
 def collect_registers() -> Registers:
     """This run's Finansinspektionen data; a failing register only drops its sections."""
     registers = load_registers(date.today())
+    registers.abroad = NordicInsiders(registers.today)
     if registers.purchases is None:
         run_summary.section_failed("FI insider register")
     if registers.shorts is None:

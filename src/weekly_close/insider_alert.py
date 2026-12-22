@@ -16,6 +16,10 @@ compare with and counts only today's purchases as new. A stock Yahoo gives no
 name for can't be matched to the register; what was new that day is kept as
 unchecked for it, and counts as new once the name is there.
 
+Stocks in Oslo, Copenhagen and Helsinki are checked against the exchange's
+announcements (``nordic_insiders.py``). The numbers of all of them are
+remembered, not only the watchlist's.
+
 Uses the email settings of ``email_delivery.py``. Run it with
 ``python -m weekly_close.insider_alert [--dry-run]``; ``--dry-run`` writes
 the email to ``output/insider_alert.eml`` and remembers nothing.
@@ -51,7 +55,9 @@ from weekly_close.fi_registers import (
     Purchase,
     fetch_insider_purchases,
     summarize_purchases,
+    summary_of,
 )
+from weekly_close.nordic_insiders import EXCHANGES, NordicInsiders, exchange_of
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.insiders import insider_buying
 from weekly_close.report.model import InsiderBuying
@@ -92,6 +98,8 @@ def alert_state_path() -> Path:
 
 def purchase_id(purchase: Purchase) -> str:
     """A short hash: the state is kept as a workflow artifact and should not list anyone's watchlist."""
+    if purchase.source_id:
+        return purchase.source_id  # announced abroad: the exchange's own number
     return hashlib.sha256(purchase.key.encode("utf-8")).hexdigest()[:16]
 
 
@@ -147,35 +155,56 @@ def worth_an_email(buying: InsiderBuying) -> bool:
 
 
 def find_alerts(
-    entries: list[Entry], purchases: list[Purchase], state: State | None, today: date
+    entries: list[Entry],
+    purchases: list[Purchase],
+    state: State | None,
+    today: date,
+    abroad: NordicInsiders,
 ) -> tuple[list[Alert], dict[int, set[str]]]:
     """The watchlist's stocks with a purchase not seen before, the most insiders first, and what is left unchecked."""
 
-    def new_ids(place: int) -> set[str]:
-        if state is None:
-            return {purchase_id(p) for p in purchases if p.published == today.isoformat()}
+    def new_ids(place: int, published: dict[str, str], source: str = "") -> set[str]:
+        """The ids not seen before; from a source never asked before, only today's."""
+        if state is None or (source and not any(key.startswith(source) for key in state.seen)):
+            return {key for key, day in published.items() if day == today.isoformat()}
         waiting = state.unchecked.get(place, set())
-        return {key for key in map(purchase_id, purchases) if key not in state.seen or key in waiting}
+        return {key for key in published if key not in state.seen or key in waiting}
+
+    register = {purchase_id(p): p.published for p in purchases}
 
     alerts = []
-    unchecked = {}
+    unchecked: dict[int, set[str]] = {}
+    unreadable: dict[int, set[str]] = {}
     for place, entry in enumerate(entries):
         info = yahoo.info(entry.ticker)
         if not (info.get("longName") or info.get("shortName")):
             info = {**yahoo.chart_info(entry.ticker), **info}
         # The same name the weekly report matches on; the watchlist's own is the fallback.
         names = [name for name in (info.get("longName"), info.get("shortName"), entry.name) if name]
-        new = new_ids(place)
+        exchange = exchange_of(entry.ticker)
+        if exchange is None:
+            new = new_ids(place, register)
+        else:
+            new = new_ids(place, {a.id: a.published for a in abroad.announcements(exchange) or []}, exchange.source)
         if not names:
             unchecked[place] = new
             continue
-        summary: InsiderSummary | None = next(
-            (found for name in names if (found := summarize_purchases(purchases, name))), None
-        )
+        summary: InsiderSummary | None
+        if exchange is None:
+            summary = next((found for name in names if (found := summarize_purchases(purchases, name))), None)
+        else:
+            announced = abroad.purchases(entry.ticker, names)
+            if announced is None:  # its announcements could not be read: all the new ones are tried again
+                unreadable[place] = new
+                continue
+            summary = summary_of(announced)
         if summary is None or not any(purchase_id(p) in new for p in summary.purchases):
             continue
         price = info.get("currentPrice") or info.get("regularMarketPrice") or info.get("previousClose")
-        buying = insider_buying(summary, today, price=price, high=info.get("fiftyTwoWeekHigh"))
+        buying = insider_buying(
+            summary, today, price=price, high=info.get("fiftyTwoWeekHigh"),
+            source=exchange.name if exchange else "Finansinspektionen",
+        )
         if buying is not None and worth_an_email(buying):
             alerts.append(Alert(entry.ticker, entry.name or names[0], buying, price, info.get("currency")))
     if unchecked:
@@ -184,7 +213,12 @@ def find_alerts(
         log.warning(
             "%d stock(s) on the watchlist could not be checked: no company name. Trying again next run.", len(unchecked)
         )
-    return sorted(alerts, key=lambda alert: (-alert.buying.people, alert.ticker)), unchecked
+    return sorted(alerts, key=lambda alert: (-alert.buying.people, alert.ticker)), unchecked | unreadable
+
+
+def _announced(abroad: NordicInsiders) -> dict[str, str]:
+    """Every announcement on every exchange abroad, whichever the watchlist needs, so that the state does not tell."""
+    return {a.id: a.published for exchange in EXCHANGES.values() for a in abroad.announcements(exchange) or []}
 
 
 def build_alert_email(
@@ -220,8 +254,9 @@ def run(
         raise AlertError("Finansinspektionen's insider register did not answer")
     path = alert_state_path()
     state = load_state(path)
+    abroad = NordicInsiders(today)
     with yahoo.run_cache():
-        alerts, unchecked = find_alerts(entries, purchases, state, today)
+        alerts, unchecked = find_alerts(entries, purchases, state, today, abroad)
     if alerts:
         message = build_alert_email(alerts, settings, today, web_url)
         if dry_run:
@@ -233,7 +268,11 @@ def run(
             send(message, settings)
     if not dry_run:
         # Keep the first day a purchase was seen; FI's corrections keep the same id.
-        seen = {**{purchase_id(p): p.published for p in purchases}, **(state.seen if state else {})}
+        seen = {
+            **{purchase_id(p): p.published for p in purchases},
+            **(_announced(abroad) if any(exchange_of(entry.ticker) for entry in entries) else {}),
+            **(state.seen if state else {}),
+        }
         save_state(path, State(seen, unchecked), today)
     return len(alerts)
 

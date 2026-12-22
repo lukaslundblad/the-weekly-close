@@ -36,9 +36,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 from xml.etree import ElementTree
 
 from weekly_close.seen_news import state_path as seen_news_path
+
+if TYPE_CHECKING:
+    from weekly_close.nordic_insiders import NordicInsiders
 
 log = logging.getLogger(__name__)
 
@@ -197,6 +201,7 @@ class Purchase:
     currency: str | None
     related: bool = False  # bought by a relative or company of the insider, not the insider
     isin: str | None = None
+    source_id: str | None = None  # the announcement it was read from, outside Sweden
 
     @property
     def value(self) -> float | None:
@@ -385,10 +390,12 @@ def summarize_purchases(purchases: list[Purchase], company_name: str | None) -> 
     key = issuer_key(company_name)
     if key is None:
         return None
-    own = [p for p in purchases if issuer_key(p.issuer) == key]
-    if not own:
-        return None
-    return InsiderSummary(purchases=own, people=len({person_key(p.person) for p in own}))
+    return summary_of([p for p in purchases if issuer_key(p.issuer) == key])
+
+
+def summary_of(own: list[Purchase]) -> InsiderSummary | None:
+    """One company's purchases summed up; None when there are none."""
+    return InsiderSummary(purchases=own, people=len({person_key(p.person) for p in own})) if own else None
 
 
 # --- Short interest ----------------------------------------------------------
@@ -770,9 +777,13 @@ class Registers:
     purchases: list[Purchase] | None = None  # None: the insider register failed
     shorts: dict[str, ShortPosition] | None = None  # None: the short register failed
     history: ShortHistory = field(default_factory=ShortHistory)
+    abroad: NordicInsiders | None = None  # Norway, Denmark and Finland, asked when a stock needs them
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
-    def insiders(self, company_name: str | None) -> InsiderSummary | None:
+    def insiders(self, company_name: str | None, ticker: str = "") -> InsiderSummary | None:
+        """The company's insider purchases, from the source that covers the ticker's exchange."""
+        if self.abroad is not None and self.abroad.covers(ticker):
+            return summary_of(self.abroad.purchases(ticker, [company_name]) or [])
         if self.purchases is None:
             return None
         return summarize_purchases(self.purchases, company_name)
