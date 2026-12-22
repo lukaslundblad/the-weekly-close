@@ -1,8 +1,21 @@
 import unittest
+from datetime import datetime, UTC
 from unittest.mock import MagicMock, patch
 
 from weekly_close import company_data
 from weekly_close.company_data import fetch_ticker_news
+
+
+NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
+
+
+def article(title, published="2026-12-20T08:00:00Z", **content):
+    """One item in the shape yfinance returns (Ticker._parse_news_asset)."""
+    return {"id": title, "content": {
+        "id": title, "contentType": "STORY", "title": title, "pubDate": published,
+        "provider": {"displayName": "Reuters", "url": "https://reuters.com"},
+        "canonicalUrl": {"url": f"https://a/{title}"}, "clickThroughUrl": None, **content,
+    }}
 
 
 class TickerNewsTests(unittest.TestCase):
@@ -22,6 +35,29 @@ class TickerNewsTests(unittest.TestCase):
         items = fetch_ticker_news("ABC", max_items=4)
         self.assertEqual([item["title"] for item in items], ["First", "Second"])
         self.assertEqual(items[1]["publisher"], "unknown")
+
+    @patch("weekly_close.yahoo.yf.Ticker")
+    def test_items_nested_under_content_are_read(self, ticker_class):
+        ticker_class.return_value.get_news.return_value = [
+            article("One"),
+            article("Two", provider=None, canonicalUrl=None, clickThroughUrl={"url": "https://click"}),
+            article("Three", provider="text", canonicalUrl="text"),
+            article(None),
+            {"id": "x", "content": None},
+        ]
+        items = fetch_ticker_news("ABC", now=NOW)
+        self.assertEqual(
+            [(item["title"], item["publisher"], item["link"]) for item in items],
+            [("One", "Reuters", "https://a/One"), ("Two", "unknown", "https://click"), ("Three", "unknown", "")],
+        )
+
+    @patch("weekly_close.yahoo.yf.Ticker")
+    def test_old_items_are_left_out_before_the_limit(self, ticker_class):
+        ticker_class.return_value.get_news.return_value = [
+            article("Old", "2026-09-01T08:00:00Z"), article("Undated", None), article("Fresh"), article("Extra"),
+        ]
+        items = fetch_ticker_news("ABC", max_items=2, now=NOW)
+        self.assertEqual([item["title"] for item in items], ["Undated", "Fresh"])
 
     @patch("weekly_close.yahoo.yf.Ticker")
     def test_one_request_when_the_feed_is_empty(self, ticker_class):

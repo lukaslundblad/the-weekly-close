@@ -5,6 +5,7 @@ stock has one ``yf.Ticker`` and its ``.info`` is fetched only once.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, UTC
 from typing import Any
 
 from weekly_close import yahoo
@@ -63,38 +64,71 @@ def _is_service_down(error: Exception) -> bool:
     return "down" in str(error).lower()
 
 
-def fetch_ticker_news(ticker_symbol: str, max_items: int = 5) -> list[dict[str, str]]:
+# "Recent news" leaves out dated items older than this. Yahoo's feed for a
+# smaller Nordic stock can reach back months.
+NEWS_MAX_AGE_DAYS = 30
+
+
+def _text(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _news_item(item: Any) -> dict[str, str] | None:
+    """Title, publisher, link and publish time from one yfinance news item.
+
+    yfinance nests the article under ``content`` (``provider.displayName``,
+    ``canonicalUrl.url``); older versions had ``title``, ``publisher`` and
+    ``link`` at the top level. Both are read.
+    """
+    if not isinstance(item, dict):
+        return None
+    nested = item.get("content")
+    if not isinstance(nested, dict):
+        title, publisher, link, published = item.get("title"), item.get("publisher"), item.get("link"), None
+    else:
+        provider = nested.get("provider")
+        publisher = provider.get("displayName") if isinstance(provider, dict) else None
+        urls = (nested.get("canonicalUrl"), nested.get("clickThroughUrl"))
+        link = next((url["url"] for url in urls if isinstance(url, dict) and _text(url.get("url"))), None)
+        title, published = nested.get("title"), nested.get("pubDate")
+    if not _text(title):
+        return None
+    return {
+        "title": _text(title),
+        "publisher": _text(publisher) or "unknown",
+        "link": _text(link),
+        "published": _text(published),
+    }
+
+
+def _is_old(item: dict[str, str], now: datetime) -> bool:
+    try:
+        published = datetime.fromisoformat(item["published"])
+    except ValueError:
+        return False  # no usable date: keep it
+    if published.tzinfo is None:
+        published = published.replace(tzinfo=UTC)
+    return now - published > timedelta(days=NEWS_MAX_AGE_DAYS)
+
+
+def fetch_ticker_news(ticker_symbol: str, max_items: int = 5, now: datetime | None = None) -> list[dict[str, str]]:
+    """The stock's latest news on Yahoo, newest first; empty when there is none."""
     global _news_service_down
     if _news_service_down:
         return []
     ticker = yahoo.ticker(ticker_symbol)
-    news_items = []
-
-    def add_items(items):
-        for item in items[:max_items]:
-            if not isinstance(item, dict):
-                continue
-            title = (item.get("title") or "").strip()
-            if not title:
-                continue
-            news_items.append({
-                "title": title,
-                "publisher": (item.get("publisher") or "unknown").strip() or "unknown",
-                "link": (item.get("link") or "").strip(),
-                "providerPublishTime": item.get("providerPublishTime"),
-            })
-
     # One request: in yfinance, ``Ticker.news`` is the same call as ``get_news()``,
     # so a second attempt only doubled the wait when the feed was empty.
     try:
         news = ticker.get_news() if hasattr(ticker, "get_news") else getattr(ticker, "news", None)
-        if news:
-            add_items(news)
     except Exception as exc:
         if _is_service_down(exc):
             _news_service_down = True
+        return []
 
-    return news_items
+    now = now or datetime.now(UTC)
+    items = [item for item in map(_news_item, news or []) if item and not _is_old(item, now)]
+    return items[:max_items]
 
 
 def fetch_basic_ownership_info(ticker_symbol: str) -> dict[str, str]:
