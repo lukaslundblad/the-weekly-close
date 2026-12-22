@@ -60,6 +60,15 @@ class TickerNewsTests(unittest.TestCase):
         self.assertEqual([item["title"] for item in items], ["Undated", "Fresh"])
 
     @patch("weekly_close.yahoo.yf.Ticker")
+    def test_old_items_in_the_older_shape_are_left_out(self, ticker_class):
+        ticker_class.return_value.get_news.return_value = [
+            {"title": "Old", "providerPublishTime": datetime(2026, 9, 1, tzinfo=UTC).timestamp()},
+            {"title": "Fresh", "providerPublishTime": datetime(2026, 12, 20, tzinfo=UTC).timestamp()},
+            {"title": "Odd date", "providerPublishTime": "x"},
+        ]
+        self.assertEqual([item["title"] for item in fetch_ticker_news("ABC", now=NOW)], ["Fresh", "Odd date"])
+
+    @patch("weekly_close.yahoo.yf.Ticker")
     def test_one_request_when_the_feed_is_empty(self, ticker_class):
         ticker_class.return_value.get_news.return_value = []
         self.assertEqual(fetch_ticker_news("ABC"), [])

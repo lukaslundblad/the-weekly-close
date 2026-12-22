@@ -73,6 +73,13 @@ def _text(value: Any) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _from_epoch(seconds: Any) -> str | None:
+    try:
+        return datetime.fromtimestamp(seconds, UTC).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
 def _news_item(item: Any) -> dict[str, str] | None:
     """Title, publisher, link and publish time from one yfinance news item.
 
@@ -84,7 +91,8 @@ def _news_item(item: Any) -> dict[str, str] | None:
         return None
     nested = item.get("content")
     if not isinstance(nested, dict):
-        title, publisher, link, published = item.get("title"), item.get("publisher"), item.get("link"), None
+        title, publisher, link = item.get("title"), item.get("publisher"), item.get("link")
+        published = _from_epoch(item.get("providerPublishTime"))
     else:
         provider = nested.get("provider")
         publisher = provider.get("displayName") if isinstance(provider, dict) else None
