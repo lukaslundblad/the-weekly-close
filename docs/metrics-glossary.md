@@ -130,4 +130,4 @@ Shown only for investment companies, property companies and banks, when the AI o
 
 ## AI outlook
 
-The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead.
+The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook*, and its first lines as *AI summary* on the web edition's stock cards. It can be wrong. When the model is unavailable, a short rule-based summary is shown instead.

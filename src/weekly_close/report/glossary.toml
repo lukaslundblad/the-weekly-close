@@ -380,4 +380,4 @@ keep_in_mind = "The main profitability measure for banks."
 
 [[section]]
 name = "AI outlook"
-text = "The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead."
+text = "The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook*, and its first lines as *AI summary* on the web edition's stock cards. It can be wrong. When the model is unavailable, a short rule-based summary is shown instead."

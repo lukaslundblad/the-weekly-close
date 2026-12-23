@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from weekly_close.certificates import use_system_certificates
-from weekly_close.llm.client import LLMUnavailableError, answer_question, is_llm_enabled
+from weekly_close.llm.client import LLMUnavailableError, answer_question, check_llm, is_llm_enabled
 from weekly_close.paths import DB_PATH, OUTPUT_DIR
 from weekly_close.report.builder import (
     LEGACY_REPORT_FILE_PREFIX,
@@ -230,6 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     commands.add_parser("open", help="open the newest report's web page in your browser")
+    commands.add_parser("check-ai", help="check that the Gemini key works")
     commands.add_parser("list", help="show the watchlist")
 
     add = commands.add_parser("add", help="add a ticker to the watchlist")
@@ -261,6 +262,10 @@ def run_command(args: argparse.Namespace, connection: sqlite3.Connection) -> int
         return 0
     if args.command == "open":
         return open_in_browser()
+    if args.command == "check-ai":
+        works, message = check_llm()
+        print(message)
+        return 0 if works else 1
     if args.command == "list":
         for entry in load_watchlist(connection=connection):
             print(f"{entry.ticker}\t{entry.name}" if entry.name else entry.ticker)

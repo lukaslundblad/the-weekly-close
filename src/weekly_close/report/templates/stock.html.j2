@@ -229,7 +229,7 @@
 {% if s.outlook_requested and not (card and s.outlook and s.outlook.rule_based) %}
 <h3>AI outlook</h3>
 {% if s.outlook %}
-{% if s.outlook.summary %}
+{% if s.outlook.summary and not card %}
 <p><strong>Summary:</strong> {{ s.outlook.summary }}</p>
 {% endif %}
 {% for label, text in [("Strengths", s.outlook.strengths), ("Risks", s.outlook.risks), ("Outlook", s.outlook.outlook)] if text %}

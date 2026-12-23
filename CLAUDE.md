@@ -32,7 +32,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 
 | Path (in `src/weekly_close/`) | Role |
 |------|------|
-| `cli.py` | Interactive menu and one-off commands (`report [--open]`, `open`, `list`, `add`, `remove`); `run()` is the `weekly-close` entry point |
+| `cli.py` | Interactive menu and one-off commands (`report [--open]`, `open`, `check-ai`, `list`, `add`, `remove`); `run()` is the `weekly-close` entry point |
 | `market_data.py` | Prices, metrics (incl. currency), performance via yfinance. Performance values are **fractions** (0.02 = 2%) |
 | `yahoo.py` | One `yf.Ticker` and `.info` per symbol inside `run_cache()` (the report run); every yfinance call goes through it. Tests patch `weekly_close.yahoo.yf.Ticker` |
 | `fi_registers.py` | Finansinspektionen's insider register (CSV export) and net short positions (the table on FI's register page, the aggregate file as fallback), fetched once per run for all issuers and matched to stocks by company name (`issuer_key`); insider purchases of the last 30 days with cluster buys, short interest with the weekly change (state in `short_interest.json` next to the seen-news file). Network functions return `None` instead of raising |
@@ -42,7 +42,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
 | `news/yahoo_press.py` | Press releases from Yahoo's newswire list, asked only when Cision has no recent ones; keeps those that name the company up front |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
-| `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, `v1beta`, one retry when busy), AI outlook as structured JSON (`OUTLOOK_SCHEMA`; `generate_ai_outlook` returns a dict), rule-based fallback; the API key is read at call time |
+| `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, `v1beta`, spaced out for the free tier's 15 requests a minute, one retry when busy), `check_llm` behind `weekly-close check-ai`, AI outlook as structured JSON (`OUTLOOK_SCHEMA`; `generate_ai_outlook` returns a dict), rule-based fallback; the API key is read at call time |
 | `report/builder.py` | Collects the run into a `WeeklyReport` (fetching, computing, charts; stocks in parallel) and saves `.json`, `.md` and `.html`; `generate_weekly_report` is the run. No wording or layout here |
 | `report/model.py` | The report as data: `WeeklyReport`, `StockSnapshot` and friends (dataclasses, JSON round trip). Changes are fractions, dates ISO strings, missing values `None` |
 | `report/clean.py` | `clean()` checks a report against the model's types before it is scored, saved and drawn: unusable values become missing. In `builder.py`, `_stage` (sections), `_part` (parts of a stock) and `_step` (work on collected data) keep one failure from spreading; wrap new sources in them. `tests/test_unexpected_data.py` feeds odd answers to every source: add new ones to its lists |
@@ -111,7 +111,7 @@ CI: one workflow, `.github/workflows/ci.yml` (`uv sync --locked`, entry point ch
 
 ## Gotchas
 
-- The Gemini key and `LLM_PROVIDER` are read at call time: tests set them with `patch.dict(os.environ, {"GOOGLE_API_KEY": ..., "GEMINI_API_KEY": ""})` (an empty value counts as unset). Patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`, and `weekly_close.llm.client.time.sleep` to skip the busy-retry pause. Run tests with the key unset too: CI has no key.
+- The Gemini key and `LLM_PROVIDER` are read at call time: tests set them with `patch.dict(os.environ, {"GOOGLE_API_KEY": ..., "GEMINI_API_KEY": ""})` (an empty value counts as unset). Patch `weekly_close.llm.client.LLM_ERROR_LOG` to keep logs out of `output/`, and `weekly_close.llm.client.time.sleep` to skip the busy-retry pause and the spacing between requests. Run tests with the key unset too: CI has no key.
 - The Markdown report is checked byte for byte against `tests/data/golden_report.md`, built from fixed offline data (`tests/report_fixture.py`). After an intended change to the report text, regenerate it with `uv run python tests/report_fixture.py` and review the diff.
 - `docs/metrics-glossary.md` is generated: edit `report/glossary.toml`, then run `uv run python -m weekly_close.report.glossary`; a test fails while they differ. A new metric needs a glossary entry and a `tip("key")` in `stock.html.j2`; a test fails when a `tip` key has no plain definition.
 - Templates use `trim_blocks`/`lstrip_blocks`: a line ending in a `{% ... %}` tag loses its newline, so blank lines in `.md.j2` templates are deliberate.

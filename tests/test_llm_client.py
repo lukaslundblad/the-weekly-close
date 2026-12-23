@@ -39,6 +39,9 @@ class LLMClientTests(unittest.TestCase):
         sleep = patch("weekly_close.llm.client.time.sleep")
         self.sleep_mock = sleep.start()
         self.addCleanup(sleep.stop)
+        turn = patch("weekly_close.llm.client._wait_for_turn")
+        turn.start()
+        self.addCleanup(turn.stop)
 
     def test_generate_ai_outlook_uses_gemini_backend(self) -> None:
         with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}):
@@ -118,7 +121,7 @@ class LLMClientTests(unittest.TestCase):
                 side_effect=ConnectionResetError("connection reset by peer"),
             ):
                 with self.assertRaises(LLMUnavailableError):
-                    _call_gemini("prompt", system_prompt="sys", max_tokens=10, temperature=0.0)
+                    _call_gemini("prompt", system_prompt="sys", max_tokens=10)
 
     def test_generate_ai_outlook_reraises_non_transient_errors(self) -> None:
         with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}):
@@ -135,6 +138,9 @@ class ProviderSettingTests(unittest.TestCase):
         sleep = patch("weekly_close.llm.client.time.sleep")
         self.sleep_mock = sleep.start()
         self.addCleanup(sleep.stop)
+        turn = patch("weekly_close.llm.client._wait_for_turn")
+        turn.start()
+        self.addCleanup(turn.stop)
 
     def test_busy_gemini_is_retried_once(self) -> None:
         with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}),                 patch.dict(os.environ, {"LLM_PROVIDER": "gemini"}):
@@ -147,6 +153,42 @@ class ProviderSettingTests(unittest.TestCase):
         self.assertEqual(result["Risks"], "Risks text.")
         self.assertEqual(mock_call.call_count, 2)
         self.sleep_mock.assert_called_once()
+
+    def _ask_with_errors(self, *results):
+        env = {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": "", "LLM_PROVIDER": ""}
+        with patch.dict(os.environ, env), \
+                patch("weekly_close.llm.client._call_gemini", side_effect=results) as mock_call:
+            try:
+                answer = answer_question("Why?", "context")
+            except LLMUnavailableError:
+                answer = None
+        return answer, mock_call.call_count
+
+    def test_too_many_requests_waits_as_long_as_google_asks(self) -> None:
+        busy = LLMUnavailableError('HTTP 429: {"status": "RESOURCE_EXHAUSTED", "retryDelay": "12s"}')
+        self.assertEqual(self._ask_with_errors(busy, "answer"), ("answer", 2))
+        self.sleep_mock.assert_called_once_with(13.0)
+
+    def test_a_long_or_unnamed_wait_is_capped(self) -> None:
+        for detail in ('"retryDelay": "3000s"', "no delay given"):
+            self.sleep_mock.reset_mock()
+            self._ask_with_errors(LLMUnavailableError(f"HTTP 429: {detail}"), "answer")
+            self.sleep_mock.assert_called_once_with(40)
+
+    def test_a_used_up_day_is_not_retried(self) -> None:
+        spent = LLMUnavailableError('HTTP 429: {"quotaId": "GenerateRequestsPerDayPerProject", "retryDelay": "9s"}')
+        self.assertEqual(self._ask_with_errors(spent), (None, 1))
+        self.sleep_mock.assert_not_called()
+
+    def test_used_up_quota_gives_the_rule_based_outlook(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch("weekly_close.llm.client.LLM_ERROR_LOG", Path(tmp) / "error.txt"), \
+                patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": "", "LLM_PROVIDER": ""}), \
+                patch("weekly_close.llm.client._call_gemini", side_effect=LLMUnavailableError("HTTP 429: PerDay")), \
+                self.assertLogs("weekly_close.llm.client", level="WARNING") as logs:
+            result = generate_ai_outlook(*OUTLOOK_ARGS)
+        self.assertIn("Automated fallback outlook", result["Summary"])
+        self.assertIn("free Gemini limit is used up", logs.output[0])
 
     def test_other_errors_are_not_retried(self) -> None:
         with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": ""}),                 patch.dict(os.environ, {"LLM_PROVIDER": ""}):
@@ -187,11 +229,73 @@ class ProviderSettingTests(unittest.TestCase):
         ).encode("utf-8")
         with patch.dict(os.environ, {"GOOGLE_API_KEY": "secret-key", "GEMINI_API_KEY": ""}):
             with patch("weekly_close.llm.client.urllib.request.urlopen", return_value=response) as urlopen:
-                self.assertEqual(_call_gemini("p", system_prompt="s", max_tokens=5, temperature=0.0), "hi")
+                self.assertEqual(_call_gemini("p", system_prompt="s", max_tokens=5), "hi")
 
         request = urlopen.call_args[0][0]
         self.assertNotIn("secret-key", request.full_url)
         self.assertEqual(request.get_header("X-goog-api-key"), "secret-key")
+
+
+class PacingTests(unittest.TestCase):
+    def test_requests_are_spaced_out(self) -> None:
+        from weekly_close.llm import client
+
+        with patch.object(client, "_next_turn", 0.0), \
+                patch("weekly_close.llm.client.time.monotonic", return_value=100.0), \
+                patch("weekly_close.llm.client.time.sleep") as sleep:
+            for _ in range(3):
+                client._wait_for_turn()
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [4.5, 9.0])
+        self.assertLess(60 / client._SECONDS_BETWEEN_REQUESTS, 15)  # the free tier's limit per minute
+
+
+class CheckTests(unittest.TestCase):
+    """`weekly-close check-ai`: does the key work, and if not, why, in plain words."""
+
+    def check(self, error: str | None = None, **env: str) -> tuple[bool, str]:
+        from weekly_close.llm.client import check_llm
+
+        settings = {"GOOGLE_API_KEY": "", "GEMINI_API_KEY": "secret-key", "LLM_PROVIDER": "", **env}
+        with patch.dict(os.environ, settings), \
+                patch("weekly_close.llm.client._wait_for_turn"), \
+                patch("weekly_close.llm.client.time.sleep"), \
+                patch("weekly_close.llm.client._call_gemini",
+                      side_effect=LLMUnavailableError(error) if error else None, return_value="OK"):
+            return check_llm()
+
+    def test_a_working_key(self) -> None:
+        works, message = self.check()
+        self.assertTrue(works)
+        self.assertIn("The Gemini key works", message)
+
+    def test_reasons_it_does_not_work(self) -> None:
+        for error, expected in (
+            ('HTTP 400: {"message": "API key not valid.", "reason": "API_KEY_INVALID"}', "does not recognise"),
+            ('HTTP 403: {"status": "PERMISSION_DENIED"}', "blocked or restricted"),
+            ("HTTP 404: model not found", "no longer offers"),
+            ("HTTP 429: RESOURCE_EXHAUSTED", "free Gemini limit is used up"),
+            ("HTTP 503: overloaded", "busy"),
+            ("HTTP 400: something\nelse", "Gemini could not be used: HTTP 400: something else"),
+        ):
+            with self.subTest(error=error):
+                works, message = self.check(error)
+                self.assertFalse(works)
+                self.assertIn(expected, message)
+                self.assertNotIn("\n", message)  # GitHub shows one line per warning
+
+    def test_without_a_key_or_turned_off(self) -> None:
+        self.assertIn("No Gemini key is set", self.check(GEMINI_API_KEY="")[1])
+        self.assertIn("turned off", self.check(LLM_PROVIDER="none")[1])
+
+    def test_http_errors_carry_their_status(self) -> None:
+        import io
+        import urllib.error
+
+        error = urllib.error.HTTPError("https://example.com", 403, "Forbidden", None, io.BytesIO(b"denied"))
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "secret-key"}), \
+                patch("weekly_close.llm.client.urllib.request.urlopen", side_effect=error), \
+                self.assertRaisesRegex(LLMUnavailableError, "HTTP 403: denied"):
+            _call_gemini("p", system_prompt="s", max_tokens=5)
 
 
 class GeminiRequestTests(unittest.TestCase):
@@ -199,7 +303,7 @@ class GeminiRequestTests(unittest.TestCase):
         from weekly_close.llm.client import GEMINI_URL, _gemini_payload
 
         payload = _gemini_payload(
-            "task", system_prompt="be careful", max_tokens=10, temperature=0.1, response_schema=OUTLOOK_SCHEMA
+            "task", system_prompt="be careful", max_tokens=10, response_schema=OUTLOOK_SCHEMA
         )
         self.assertEqual(payload["systemInstruction"], {"parts": [{"text": "be careful"}]})
         self.assertEqual(payload["contents"][0]["parts"][0]["text"], "task")
@@ -210,7 +314,7 @@ class GeminiRequestTests(unittest.TestCase):
     def test_plain_request_has_no_schema(self) -> None:
         from weekly_close.llm.client import _gemini_payload
 
-        payload = _gemini_payload("q", system_prompt="s", max_tokens=10, temperature=0.1)
+        payload = _gemini_payload("q", system_prompt="s", max_tokens=10)
         self.assertNotIn("responseJsonSchema", payload["generationConfig"])
 
 
@@ -276,6 +380,25 @@ class OutlookPromptUnitTests(unittest.TestCase):
         self.assertIn("- Held by insiders: unavailable", prompt)
         self.assertNotIn("Major holders", prompt)
         self.assertNotIn("None", prompt)
+
+    def test_company_and_dates_let_the_model_tell_new_from_old(self) -> None:
+        import datetime as dt
+
+        prompt = self.build(
+            company="Sweco AB",
+            today=dt.date(2026, 12, 27),
+            news=[
+                {"title": "Sweco wins contract", "publisher": "Reuters", "published": "2026-12-22T07:00:00Z"},
+                {"title": "Undated", "publisher": "DI"},
+            ],
+        )
+        self.assertIn("outlook for Sweco AB (SWEC-B.ST).\nToday is 2026-12-27.", prompt)
+        self.assertIn("- Sweco wins contract (Reuters, 2026-12-22)", prompt)
+        self.assertIn("- Undated (DI)", prompt)
+
+    def test_releases_fit_next_to_a_full_news_list(self) -> None:
+        news = [{"title": f"Item {number}", "publisher": "P"} for number in range(8)]
+        self.assertIn("- Item 7 (P)", self.build(news=news))
 
     def test_unknown_metrics_are_kept(self) -> None:
         prompt = self.build(metrics={"free_cash_flow_note": "positive"})
