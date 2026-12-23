@@ -7,6 +7,8 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
+from test_insider_forms import form, pdf
+
 from weekly_close import insider_alert, nordic_insiders
 from weekly_close.email_delivery import EmailSettings
 from weekly_close.fi_registers import Registers, summary_of
@@ -16,6 +18,7 @@ from weekly_close.report.insiders import insider_buying
 from weekly_close.watchlist import Entry
 
 TODAY = date(2026, 12, 22)
+ATTACHMENT = [{"mimetype": "application/pdf", "fileName": "Form.pdf", "attachmentUrl": "https://attachment.example/form"}]
 SENTENCE = (
     "Board member Kari Nordmann in Testfjord ASA has on 21 December 2026 bought 2,000 shares in Testfjord ASA "
     "at a price of NOK 105.50 per share. After this Kari Nordmann holds 12,000 shares."
@@ -75,8 +78,8 @@ class Exchanges:
             first = "NordicMainMarkets" in url
             return json.dumps({"results": {"item": self.items if first else []}}).encode()
         body = self.texts.get(url.rsplit("=", 1)[-1].rsplit("/", 1)[-1])
-        if body is None:
-            return None
+        if body is None or isinstance(body, bytes):
+            return body
         if "newsreader" in url:
             return json.dumps({"data": {"message": {"body": body}}}).encode()
         return f"<html><p>Managers' Transactions</p><p>{body.replace(chr(10), '</p><p>')}</p></html>".encode()
@@ -135,7 +138,32 @@ class TestNordicInsiders(unittest.TestCase):
     def test_an_attached_form_is_linked_to_instead_of_passed_over(self):
         _, source = self.source(messages=[oslo(1)], texts={"1": "Please see the attached form."})
         self.assertEqual(source.purchases("TEST.OL", [None]), [])
-        self.assertEqual(source.unread["TEST.OL"].link, "https://newsweb.oslobors.no/message/1")
+        self.assertEqual(source.unread["TEST.OL"][0].link, "https://newsweb.oslobors.no/message/1")
+
+    def test_a_form_attached_as_a_pdf_is_read(self):
+        attached = pdf(form([("DKK 905.50", "100")], ["100 shares", "DKK 90,550"]))
+        items = [nasdaq(attachment=ATTACHMENT)]
+        _, source = self.source(items=items, texts={"7": "Please see the attached form.", "form": attached})
+        (p,) = source.purchases("PROEVE.CO", ["Prøvesmykker A/S"])
+        self.assertEqual((p.person, p.role, p.shares, p.price, p.currency), ("Per Test", "CFO", 100, 905.5, "DKK"))
+        self.assertEqual(source.unread, {})
+
+    def test_the_attached_form_goes_before_the_text(self):
+        sold = pdf(form([("DKK 905.50", "100")], ["100 shares", "DKK 90,550"], nature="Sale of shares"))
+        items = [nasdaq(attachment=ATTACHMENT)]
+        _, source = self.source(items=items, texts={"7": FORM, "form": sold})
+        self.assertEqual(source.purchases("PROEVE.CO", ["Prøvesmykker A/S"]), [])
+
+    def test_a_pdf_without_text_is_linked_to(self):
+        items = [nasdaq(attachment=ATTACHMENT)]
+        _, source = self.source(items=items, texts={"7": "Please see the attached form.", "form": pdf([])})
+        self.assertEqual(source.purchases("PROEVE.CO", ["Prøvesmykker A/S"]), [])
+        self.assertEqual([item.id for item in source.unread["PROEVE.CO"]], ["nasdaq-7"])
+
+    def test_a_pdf_that_does_not_load_is_unknown(self):
+        _, source = self.source(items=[nasdaq(attachment=ATTACHMENT)], texts={"7": "Please see the attached form."})
+        self.assertIsNone(source.purchases("PROEVE.CO", ["Prøvesmykker A/S"]))
+        self.assertEqual(source.failed, {"Nasdaq Copenhagen"})
 
     def test_registers_ask_the_exchange_for_its_own_stocks_only(self):
         _, source = self.source(messages=[oslo(1)], texts={"1": SENTENCE})
@@ -213,6 +241,19 @@ class TestAlertAbroad(unittest.TestCase):
     def test_the_first_run_abroad_skips_old_purchases(self):
         old = Exchanges(messages=[oslo(1, published="2026-12-10T10:00:00Z")], texts={"1": SENTENCE})
         self.assertEqual(self.run_alert(old), 0)
+
+    def test_an_announcement_that_cant_be_read_is_linked_to_once(self):
+        exchanges = Exchanges(messages=[oslo(1)], texts={"1": "Please see the attached form."})
+        self.assertEqual(self.run_alert(exchanges), 1)
+        self.assertEqual(self.sent[0]["Subject"], "Insider announcement to read: Testfjord")
+        for kind in ("plain", "html"):
+            self.assertIn("https://newsweb.oslobors.no/message/1", self.sent[0].get_body((kind,)).get_content())
+        self.assertNotIn("bought shares", self.sent[0].get_body(("plain",)).get_content())
+        self.assertEqual(self.run_alert(exchanges, date(2026, 12, 23)), 0)
+
+    def test_a_sale_is_not_linked_to(self):
+        exchanges = Exchanges(messages=[oslo(1)], texts={"1": "Per Test has sold shares. Please see the attached form."})
+        self.assertEqual(self.run_alert(exchanges), 0)
 
     def test_a_text_that_does_not_load_is_tried_again(self):
         self.assertEqual(self.run_alert(Exchanges(messages=[oslo(1)])), 0)

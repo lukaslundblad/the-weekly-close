@@ -544,14 +544,14 @@ INSIDER_NOTE = "A reason to look closer, never a call to buy. Not investment adv
 def render_insider_alert_html(alerts: list, today: date, web_url: str | None = None) -> str:
     """The daily insider alert (``insider_alert.py``) as an HTML email."""
     return _env("html").get_template("insider_alert.html.j2").render(
-        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE,
-        sources=", ".join(sorted({alert.buying.source for alert in alerts})),
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE, bought=any(alert.buying for alert in alerts),
+        sources=", ".join(sorted({alert.source for alert in alerts})),
     )
 
 
 def render_insider_alert_text(alerts: list, today: date, web_url: str | None = None) -> str:
     """The alert as plain text, for mail apps that don't show HTML."""
     return _env("md").get_template("insider_alert.txt.j2").render(
-        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE,
-        sources=", ".join(sorted({alert.buying.source for alert in alerts})),
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE, bought=any(alert.buying for alert in alerts),
+        sources=", ".join(sorted({alert.source for alert in alerts})),
     )

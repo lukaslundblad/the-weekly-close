@@ -4,7 +4,8 @@ There is no register to export as in Sweden (``fi_registers.py``), but every
 trade is published as an announcement: on Oslo Børs' NewsWeb, and in Nasdaq's
 company news for Copenhagen and Helsinki. For a stock on one of them this
 lists the exchange's announcements of managers' transactions, once per run,
-and reads the ones from that company (``insider_notices.py``).
+and reads the ones from that company (``insider_notices.py``). Danish
+companies often attach the form as a PDF instead (``insider_forms.py``).
 
 Nothing here raises: a source that does not answer gives ``None`` and is
 listed in ``failed``, so that unknown never looks like no purchases.
@@ -31,7 +32,16 @@ from weekly_close.fi_registers import (
     issuer_key,
     person_key,
 )
-from weekly_close.insider_notices import Notice, looks_norwegian, only_attached, purchases_from_notice
+from weekly_close.insider_forms import read_forms
+from weekly_close.insider_notices import (
+    FormTrade,
+    Notice,
+    looks_norwegian,
+    only_attached,
+    only_sales,
+    purchases_from_forms,
+    purchases_from_notice,
+)
 
 log = logging.getLogger(__name__)
 
@@ -79,6 +89,7 @@ class Announcement:
     published: str  # ISO date
     title: str
     url: str  # where its text is fetched
+    forms: tuple[str, ...] = ()  # the PDFs attached to it; only from Nasdaq
 
     @property
     def link(self) -> str:
@@ -129,6 +140,14 @@ def list_newsweb(first: date, last: date) -> list[Announcement] | None:
     ]
 
 
+def _pdfs(attachments) -> tuple[str, ...]:
+    """The addresses of the PDFs among an announcement's attachments."""
+    return tuple(
+        str(a["attachmentUrl"]) for a in (attachments if isinstance(attachments, list) else [])
+        if isinstance(a, dict) and a.get("mimetype") == "application/pdf" and a.get("attachmentUrl")
+    )
+
+
 def list_nasdaq(first: date, last: date, city: str) -> list[Announcement] | None:
     """Nasdaq's announcements of managers' transactions in one city, in English where there is a choice."""
 
@@ -139,7 +158,7 @@ def list_nasdaq(first: date, last: date, city: str) -> list[Announcement] | None
     for name in NASDAQ_LISTS:
         for page in range(NASDAQ_MAX_PAGES):
             query = urllib.parse.urlencode({
-                "type": "json", "showAttachments": "false", "showCnsSpecific": "true", "showCompany": "true",
+                "type": "json", "showAttachments": "true", "showCnsSpecific": "true", "showCompany": "true",
                 "countResults": "false", "globalGroup": "exchangeNotice", "globalName": name, "displayLanguage": "en",
                 "timeZone": "CET", "dateMask": "yyyy-MM-dd HH:mm:ss", "cnscategory": NASDAQ_MANAGERS,
                 "fromDate": stamp(first), "toDate": stamp(last + timedelta(days=1)), "dir": "DESC",
@@ -158,6 +177,7 @@ def list_nasdaq(first: date, last: date, city: str) -> list[Announcement] | None
                 found.append(Announcement(
                     id=f"nasdaq-{m.get('disclosureId')}", company=str(m.get("company") or ""), symbol="",
                     published=str(m.get("published") or "")[:10], title=str(m.get("headline") or ""), url=str(m["messageUrl"]),
+                    forms=_pdfs(m.get("attachment")),
                 ))
             if len(items) < NASDAQ_PAGE:
                 break
@@ -188,6 +208,17 @@ def _text(announcement: Announcement) -> str | None:
     return None if data is None else nasdaq_body(page_text(data.decode("utf-8", errors="replace")))
 
 
+def _attached_trades(announcement: Announcement) -> list[FormTrade] | None:
+    """The trades in the forms attached to an announcement; None when one of them could not be fetched."""
+    trades: list[FormTrade] = []
+    for url in announcement.forms:
+        data = _get(url)
+        if data is None:
+            return None
+        trades += read_forms(data)
+    return trades
+
+
 def _without_repeats(purchases: Iterable[Purchase]) -> list[Purchase]:
     """Each purchase once: many are announced in the local language and in English, or corrected."""
     kept: dict[tuple, Purchase] = {}
@@ -203,7 +234,7 @@ class NordicInsiders:
         self.today = today
         self.first = today - timedelta(days=days - 1)
         self.failed: set[str] = set()  # names of exchanges that did not answer
-        self.unread: dict[str, Announcement] = {}  # ticker -> its newest announcement that is only an attached form
+        self.unread: dict[str, list[Announcement]] = {}  # ticker -> its announcements that only a person can read
         self._lists: dict[str, list[Announcement] | None] = {}
         self._lock = threading.Lock()
 
@@ -254,8 +285,17 @@ class NordicInsiders:
             notice = Notice(
                 item.company, item.published, item.title, text, "no" if looks_norwegian(text) else "en", exchange.currency
             )
-            bought = purchases_from_notice(notice)
-            if not bought and only_attached(text) and (ticker not in self.unread or self.unread[ticker].published < item.published):
-                self.unread[ticker] = item
+            bought: list[Purchase] = []
+            missed = True
+            trades: list[FormTrade] | None = []
+            if item.forms:  # the forms first: they are exact, and say when a purchase only moved shares
+                trades = self._guard(exchange, partial(_attached_trades, item))
+                if trades is None:
+                    return None
+                bought, missed = purchases_from_forms(notice, trades)
+            if missed and not bought:
+                bought = purchases_from_notice(notice)
+            if missed and not bought and (only_attached(text) or trades) and not only_sales(text):
+                self.unread.setdefault(ticker, []).append(item)
             found += [replace(p, source_id=item.id) for p in bought]
         return drop_joint_purchases(_without_repeats(found))

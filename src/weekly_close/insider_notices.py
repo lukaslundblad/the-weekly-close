@@ -29,8 +29,8 @@ ROLES = (
     (r"\bc[a-z]o\b|evp|svp|vice president|executive|manager|management|head of|direktør|leder|chief", "Senior executive"),
 )
 
-_NUMBER = r"\d{1,3}(?:[ .,’'\u00a0]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
-_CURRENCY = r"NOK|DKK|EUR|SEK|USD|CAD|GBP|kroner|kr\.?|€"
+NUMBER = r"\d{1,3}(?:[ .,’'\u00a0]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
+CURRENCY = r"NOK|DKK|EUR|SEK|USD|CAD|GBP|kroner|kr\.?|€"
 _CURRENCIES = {"kroner": None, "kr": None, "kr.": None, "€": "EUR"}
 # English and Norwegian or Danish words (source text) that mean a trade is not the insider's own purchase in the market.
 _NOT_A_CHOICE = re.compile(
@@ -38,26 +38,26 @@ _NOT_A_CHOICE = re.compile(
     r"\bfees?\b|honorar|matching|employee|ansatte|warrant|tegningsrett|subscri|tegnet|tegning|rights issue|emisjon|"
     r"private placement|rettet|offering|\bipo\b|børsnotering|allocat|allokert|allott|loan|lån|lend|lent|forward|terminkontrakt|futures?\b|swap|"
     r"dividend|utbytte|gift|gave|arv\b|inherit|merger|fusjon|demerger|bonds?\b|obligasjon|convert|konverter|exercise|utøv|"
-    r"internal|intern\b|between .{0,40}companies|tender offer|tilbud|buy-?back|tilbakekjøp",
+    r"vesting|vested|salary|gross pay|bruttoløn|medarbejder(?:aktie|obligation|ordning)|internal|intern\b|between .{0,40}companies|tender offer|tilbud|buy-?back|tilbakekjøp",
     re.IGNORECASE,
 )
 _SHARES = r"(?:[\w\-/&.’']+ ){0,6}?(?:[\w&.]+-)?(?:shares|share|aksjer|aksje|aktier|aktie|egenkapitalbevis|equity certificates|sdrs?|depositary receipts)"
 _BOUGHT = re.compile(
     r"(?:purchased?|purchase of|acquired|acquisition of|bought|buys|buying|kjøpt|kjøpte|kjøp av|ervervet|erhvervet|købt|køb af)"
-    rf"(?P<gap>[^.;]{{0,90}}?)\b(?P<shares>{_NUMBER}) (?={_SHARES}\b)",
+    rf"(?P<gap>[^.;]{{0,90}}?)\b(?P<shares>{NUMBER}) (?={_SHARES}\b)",
     re.IGNORECASE,
 )
 _PER_SHARE = re.compile(
     r"(?:average |gjennomsnittlig |gjennomsnitts|gennemsnitlig )?(?:share ?price|price|kurs|pris|at|for|til|av|of|à|a)[^\d;]{0,45}?"
-    rf"(?:(?P<c1>{_CURRENCY}) ?(?P<p1>{_NUMBER})|(?P<p2>{_NUMBER}),?-? ?(?P<c2>{_CURRENCY})(?!\w))"
+    rf"(?:(?P<c1>{CURRENCY}) ?(?P<p1>{NUMBER})|(?P<p2>{NUMBER}),?-? ?(?P<c2>{CURRENCY})(?!\w))"
     # "til kurs 7,08", without a currency
-    rf"|(?:kurs|snittkurs|gjennomsnittskurs|share price|average price)(?: (?:på|of|av))? (?P<p3>{_NUMBER})",
+    rf"|(?:kurs|snittkurs|gjennomsnittskurs|share price|average price)(?: (?:på|of|av))? (?P<p3>{NUMBER})",
     re.IGNORECASE,
 )
 UNNAMED = "Unnamed insider"
 _NOT_A_NAME = re.compile(r"\b(?:isin|shares?|reason|name|related|position|status|issuer|a/s|holding a)\b|\d{3}", re.IGNORECASE)
 _ATTACHED = re.compile(r"attach|enclosed|vedlagt|vedlegg|vedhæft|vedlagte", re.IGNORECASE)
-_SOME_SHARES = re.compile(rf"(?:{_NUMBER}) {_SHARES}\b|{_CURRENCY} ?\d", re.IGNORECASE)
+_SOME_SHARES = re.compile(rf"(?:{NUMBER}) {_SHARES}\b|{CURRENCY} ?\d", re.IGNORECASE)
 _TOTAL = re.compile(r"total|samlet|aggregate|altogether|tilsammen|amount|consideration", re.IGNORECASE)
 _PER = re.compile(r"\s*(?:per|pr\.?|each)\b", re.IGNORECASE)
 _NAME = re.compile(
@@ -89,6 +89,20 @@ class Notice:
     text: str
     language: str = "en"  # "no" and "da" write decimals with a comma
     currency: str | None = None  # what "kr" means here
+
+
+@dataclass(frozen=True)
+class FormTrade:
+    """One trade in a form that was read field by field (``insider_forms.py``), as written there."""
+
+    person: str
+    position: str
+    instrument: str
+    nature: str
+    shares: float | None  # None when the prices and volumes could not be read safely
+    price: float | None
+    currency: str | None
+    day: str | None  # ISO date
 
 
 _LOCAL_WORDS = re.compile(r"\b(?:og|av|af|aksjer|aktier|har|til|kurs)\b")
@@ -159,17 +173,17 @@ _FIELD_POSITION = re.compile(
     r"(?:Position|Stilling)(?: ?/ ?(?:status|title|rolle|stilling))?\s*:?\s*(?P<value>[^\n]+?)(?=\s*(?:\n|$|Name:|Issuer|b\)|Initial))", re.IGNORECASE
 )
 _LOT = (
-    rf"Volume:?\s*(?P<volume>{_NUMBER})[^\S\n]*(?:shares)?,?\s*LABEL:?\s*(?:(?P<c1>{_CURRENCY}) ?)?"
-    rf"(?P<price>{_NUMBER})\s*(?P<c2>{_CURRENCY}|Euro)?"
+    rf"Volume:?\s*(?P<volume>{NUMBER})[^\S\n]*(?:shares)?,?\s*LABEL:?\s*(?:(?P<c1>{CURRENCY}) ?)?"
+    rf"(?P<price>{NUMBER})\s*(?P<c2>{CURRENCY}|Euro)?"
 )
 _AVERAGE = re.compile(_LOT.replace("LABEL", "(?:Volume weighted )?average price"), re.IGNORECASE)
 _FILL = re.compile(_LOT.replace("LABEL", "(?:Unit )?price"), re.IGNORECASE)
-_KRT = re.compile(rf"Gjennomsnittlig pris per enhet\s*:\s*(?P<price>{_NUMBER})\s.*?Aggregert volum\s*:\s*(?P<volume>{_NUMBER})", re.IGNORECASE | re.DOTALL)
+_KRT = re.compile(rf"Gjennomsnittlig pris per enhet\s*:\s*(?P<price>{NUMBER})\s.*?Aggregert volum\s*:\s*(?P<volume>{NUMBER})", re.IGNORECASE | re.DOTALL)
 _KRT_CURRENCY = re.compile(r"Valuta\s*:\s*([A-Z]{3})")
-_AMOUNT = re.compile(rf"(?<!\w)(?P<c1>{_CURRENCY})[:\s]{{0,3}}(?P<p1>{_NUMBER})|(?P<p2>{_NUMBER}) ?(?P<c2>{_CURRENCY})(?!\w)", re.IGNORECASE)
-_COUNT = re.compile(rf"(?<![\w.,-])(?P<count>{_NUMBER})(?![\w.,-])")
+_AMOUNT = re.compile(rf"(?<!\w)(?P<c1>{CURRENCY})[:\s]{{0,3}}(?P<p1>{NUMBER})|(?P<p2>{NUMBER}) ?(?P<c2>{CURRENCY})(?!\w)", re.IGNORECASE)
+_COUNT = re.compile(rf"(?<![\w.,-])(?P<count>{NUMBER})(?![\w.,-])")
 _FORM_DATE = re.compile(r"(?:Transaction date|Date of (?:the )?transactions?|Angi dato|Dato for transaktionen)\s*:?\s*(?P<value>[^\n]{6,30})", re.IGNORECASE)
-_BUY = re.compile(r"^\W*(?:market |share |on-market |open market )?(?:acquisition|acquired|purchase|buy|bought|kjøp|køb)", re.IGNORECASE)
+_BUY = re.compile(r"^\W*(?:market |share |on-market |open market )?(?:acquisition|acquired|purchase|buy|bought|kjøp|køb|erhverv)", re.IGNORECASE)
 _LINKED = re.compile(r"linked to (?:a )?(?:stock|share) option|knyttet til utøvelse av et aksjeopsjonsprogram\? : Ja", re.IGNORECASE)
 _OTHER_INSTRUMENT = re.compile(r"Instrument(?: type)?\s*:\s*(?!share\b|shares\b|aksje|equity)\w|Type of instrument:\s*(?!share|equity)\w", re.IGNORECASE)
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -179,7 +193,7 @@ def iso_day(text: str) -> str | None:
     """"2026-12-21", "21.12.2026", "8 December 2016" or "December 8, 2016" as an ISO date."""
     if match := re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})", text):
         year, month, day = map(int, match.groups())
-    elif match := re.search(r"(\d{1,2})[./](\d{1,2})[./](\d{4})", text):
+    elif match := re.search(r"(\d{1,2})[./-](\d{1,2})[./-](\d{4})", text):
         day, month, year = map(int, match.groups())
     elif match := re.search(r"(\d{1,2})\.?(?:st|nd|rd|th)? ([A-Za-z]{3})[a-z]*,? (\d{4})", text):
         day, name, year = int(match[1]), match[2].lower(), int(match[3])
@@ -299,6 +313,15 @@ def only_attached(text: str) -> bool:
     return bool(_ATTACHED.search(text)) and not _SOME_SHARES.search(text)
 
 
+_SOLD = re.compile(r"\b(?:sells?|sold|sales?|salg|sælger|solgt|selger)\b", re.IGNORECASE)
+_MAYBE_BOUGHT = re.compile(r"purchase|\b(?:buy|bought|køb|købt|kjøp|kjøpt)\b(?!-?back)|acqui|erhverv", re.IGNORECASE)
+
+
+def only_sales(text: str) -> bool:
+    """Whether the notice speaks of selling and not of buying."""
+    return bool(_SOLD.search(text)) and not _MAYBE_BOUGHT.search(text)
+
+
 def settle_price(purchase: Purchase, market_price: float | None) -> Purchase:
     """The price per share when a form gave the total in its place, told apart by the share's price."""
     if not purchase.price or not market_price or market_price <= 0:
@@ -307,6 +330,47 @@ def settle_price(purchase: Purchase, market_price: float | None) -> Purchase:
     if abs(math.log(each / market_price)) < abs(math.log(purchase.price / market_price)):
         return replace(purchase, price=each)
     return purchase
+
+
+# --- Forms read field by field --------------------------------------------------
+
+# In the description of the instrument: something other than the company's shares.
+_NOT_SHARES = re.compile(
+    r"option|warrant|\brsu|\bpsu|restricted|performance|bond|obligation|\bnotes?\b|capital securit|future|swap|%", re.IGNORECASE
+)
+_CLOSE = re.compile(
+    r"clos(?:e|ely)[ -]|associated (?:person|with)|related|owned|controlled|nærtstående|nær tilknytning|ejet|kontrolleret", re.IGNORECASE
+)
+
+
+_OWNER = re.compile(r"\s*(?:\([^)]*(?:\)|$)|(?:,|\b(?:owned|controlled|ejet|kontrolleret)\b).*)", re.IGNORECASE)
+_SALE = re.compile(r"^\W*(?:sale|sell|sold|salg|transfer|afhænd)", re.IGNORECASE)
+
+
+def purchases_from_forms(notice: Notice, trades: list[FormTrade]) -> tuple[list[Purchase], bool]:
+    """The purchases of shares among a notice's trades, and whether some of it could not be read."""
+    purchases = []
+    missed = not trades
+    sold = {trade.shares for trade in trades if _SALE.match(trade.nature) and trade.shares}
+    for trade in trades:
+        described = bool(re.search(r"[^\W\d_]{3}", trade.nature))
+        if described and (
+            not _BUY.match(trade.nature) or _NOT_A_CHOICE.search(trade.nature) or _NOT_SHARES.search(trade.instrument) or trade.price == 0
+            or trade.shares in sold  # moved between an insider's own companies
+        ):
+            continue
+        if not described or not trade.shares or not trade.price:
+            missed = True
+            continue
+        person = _OWNER.sub("", trade.person)
+        named = bool(person) and issuer_key(person) != issuer_key(notice.company)
+        purchases.append(Purchase(
+            issuer=notice.company, person=(person.title() if person.isupper() else person) if named else UNNAMED,
+            role=role_in(trade.position), published=notice.published, trade_date=min(trade.day or notice.published, notice.published),
+            shares=trade.shares, price=trade.price, currency=_currency(trade.currency, notice),
+            related=bool(_LEGAL.search(person) or _CLOSE.search(trade.position)),
+        ))
+    return purchases, missed
 
 
 # --- Sentences ------------------------------------------------------------------

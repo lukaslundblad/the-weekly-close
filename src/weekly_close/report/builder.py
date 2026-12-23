@@ -469,9 +469,10 @@ def _insider_buying(summary, history, metrics: dict, today: date, ticker: str) -
 
 def _insider_notice(registers: Registers, ticker: str) -> InsiderNotice | None:
     """The stock's newest announcement of insiders' trades that only a person can read."""
-    unread, exchange = registers.abroad.unread.get(ticker) if registers.abroad else None, exchange_of(ticker)
-    if unread is None or exchange is None:
+    waiting, exchange = registers.abroad.unread.get(ticker) if registers.abroad else None, exchange_of(ticker)
+    if not waiting or exchange is None:
         return None
+    unread = max(waiting, key=lambda item: item.published)
     return InsiderNotice(day=unread.published, source=exchange.name, link=unread.link)
 
 

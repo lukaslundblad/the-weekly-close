@@ -23,7 +23,8 @@ Reading text is less certain than a register, so:
 
 - a trade it can't make sense of is left out, never guessed;
 - some Danish forms give the total where the price per share belongs; the share's own price tells which it is;
-- many Danish companies publish the trade only as an attached PDF, which is not read. The stock's section then links to the announcement. The alert does not mention those;
+- many Danish companies publish the trade only as an attached PDF. `insider_forms.py` reads the form in it, and uses a trade only when its prices and volumes agree with the form's own total. When an insider sells the same number of shares as another buys in the same announcement, the shares only moved between their own companies, and it is left out;
+- what still can't be read, such as a scanned page, is linked to, in the stock's section and in the alert, since it may be a purchase or a sale;
 - an exchange that does not answer is named under "Signals this week".
 
 Other countries are not covered; for US shares on the watchlist, Yahoo's short list of insider trades is still shown.

@@ -18,7 +18,8 @@ unchecked for it, and counts as new once the name is there.
 
 Stocks in Oslo, Copenhagen and Helsinki are checked against the exchange's
 announcements (``nordic_insiders.py``). The numbers of all of them are
-remembered, not only the watchlist's.
+remembered, not only the watchlist's. A new announcement that can't be read,
+such as a scanned form, is linked to, since it can be a purchase.
 
 Uses the email settings of ``email_delivery.py``. Run it with
 ``python -m weekly_close.insider_alert [--dry-run]``; ``--dry-run`` writes
@@ -60,7 +61,7 @@ from weekly_close.fi_registers import (
 from weekly_close.nordic_insiders import EXCHANGES, NordicInsiders, exchange_of
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.insiders import insider_buying
-from weekly_close.report.model import InsiderBuying
+from weekly_close.report.model import InsiderBuying, InsiderNotice
 from weekly_close.report.render import render_insider_alert_html, render_insider_alert_text
 from weekly_close.seen_news import state_path as seen_news_path
 from weekly_close.watchlist import Entry, load_watchlist
@@ -79,13 +80,18 @@ MIN_ALONE_SEK = 100_000
 
 @dataclass(frozen=True)
 class Alert:
-    """One stock with a new insider purchase."""
+    """One stock with a new insider purchase, or a new announcement that only a person can read."""
 
     ticker: str
     name: str
-    buying: InsiderBuying
+    buying: InsiderBuying | None
     price: float | None
     currency: str | None
+    unread: tuple[InsiderNotice, ...] = ()
+
+    @property
+    def source(self) -> str:
+        return self.buying.source if self.buying else self.unread[0].source
 
 
 class AlertError(Exception):
@@ -198,22 +204,29 @@ def find_alerts(
                 unreadable[place] = new
                 continue
             summary = summary_of(announced)
-        if summary is None or not any(purchase_id(p) in new for p in summary.purchases):
+        unread = () if exchange is None else tuple(
+            InsiderNotice(day=item.published, source=exchange.name, link=item.link)
+            for item in abroad.unread.get(entry.ticker, []) if item.id in new
+        )
+        fresh = summary is not None and any(purchase_id(p) in new for p in summary.purchases)
+        if not fresh and not unread:
             continue
         price = info.get("currentPrice") or info.get("regularMarketPrice") or info.get("previousClose")
         buying = insider_buying(
             summary, today, price=price, high=info.get("fiftyTwoWeekHigh"),
             source=exchange.name if exchange else "Finansinspektionen",
-        )
-        if buying is not None and worth_an_email(buying):
-            alerts.append(Alert(entry.ticker, entry.name or names[0], buying, price, info.get("currency")))
+        ) if fresh else None
+        if buying is not None and not worth_an_email(buying):
+            buying = None
+        if buying is not None or unread:
+            alerts.append(Alert(entry.ticker, entry.name or names[0], buying, price, info.get("currency"), unread))
     if unchecked:
         if len(unchecked) == len(entries):
             raise AlertError("no company names: Yahoo did not answer and the watchlist has none")
         log.warning(
             "%d stock(s) on the watchlist could not be checked: no company name. Trying again next run.", len(unchecked)
         )
-    return sorted(alerts, key=lambda alert: (-alert.buying.people, alert.ticker)), unchecked | unreadable
+    return sorted(alerts, key=lambda alert: (-alert.buying.people if alert.buying else 0, alert.ticker)), unchecked | unreadable
 
 
 def _announced(abroad: NordicInsiders) -> dict[str, str]:
@@ -225,8 +238,10 @@ def build_alert_email(
     alerts: list[Alert], settings: EmailSettings, today: date, web_url: str | None = None
 ) -> EmailMessage:
     message = EmailMessage()
-    names = ", ".join(alert.name for alert in alerts[:3]) + (f" and {len(alerts) - 3} more" if len(alerts) > 3 else "")
-    message["Subject"] = f"Insiders bought shares: {names}"
+    bought = [alert for alert in alerts if alert.buying]
+    named = bought or alerts
+    names = ", ".join(alert.name for alert in named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
+    message["Subject"] = f"{'Insiders bought shares' if bought else 'Insider announcement to read'}: {names}"
     message["From"] = settings.user
     message["To"] = ", ".join(settings.recipients)
     message.set_content(render_insider_alert_text(alerts, today, web_url))

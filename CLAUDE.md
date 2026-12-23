@@ -65,7 +65,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `seen_news.py` | Which news items and press releases earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `email_delivery.py` | Emails a report over SMTP with SSL: the HTML teaser (`email.html.j2` / `email.txt.j2`) from the report's `.json`, linking to `WEEKLY_CLOSE_WEB_URL/YYYY-WW/`; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
 | `insider_alert.py` | Daily email of new insider purchases in watchlist stocks ([docs](docs/insider-signals.md)); `insider_alerts.json` next to the seen-news file holds hashes of what was seen; `--dry-run`. Run by `.github/workflows/insider-alert.yml`, off unless `INSIDER_ALERT_ENABLED` is `true` |
-| `nordic_insiders.py`, `insider_notices.py` | Insider purchases for `.OL`, `.CO` and `.HE` tickers: the first lists the exchanges' announcements (NewsWeb, Nasdaq) once per run and picks the company's, the second turns an announcement's text into `Purchase` objects (pure functions). Reached through `Registers.insiders(name, ticker)`; tests patch `nordic_insiders._get` |
+| `nordic_insiders.py`, `insider_notices.py` | Insider purchases for `.OL`, `.CO` and `.HE` tickers: the first lists the exchanges' announcements (NewsWeb, Nasdaq) once per run and picks the company's, the second turns an announcement's text into `Purchase` objects (pure functions). `insider_forms.py` reads the EU form out of the PDFs Danish companies attach, by where the text stands on the page. Reached through `Registers.insiders(name, ticker)`; tests patch `nordic_insiders._get` |
 | `us_cfo.py` | The list of American CFO purchases outside the watchlist: reads every Form 4 of the last seven days from the SEC in a background thread started by `collect_report` (minutes; at most 7 requests a second), keeps the days in `us_filings.json` next to the seen-news file, then picks CFOs and asks Yahoo for prices. Off without `SEC_CONTACT`. Tests patch `weekly_close.us_cfo.start` |
 | `report/insiders.py` | One company's insider purchases as data and as a sentence, shared by the report and the alert. Facts only: no score passed the backtest (`scripts/backtest_insiders.py`) |
 | `push.py` | Optional ntfy phone push of the week's flagged moves (`WEEKLY_CLOSE_NTFY_TOPIC`); one message per report, none in a quiet week; `--dry-run` |
@@ -80,7 +80,7 @@ Outside the package: `tests/` (`unittest`, file names mirror modules; must pass 
 ## Commands
 
 ```powershell
-uv sync                                         # install (add --extra pdf for PDF extraction)
+uv sync                                         # install
 uv run weekly-close                             # run the CLI (or: uv run python -m weekly_close)
 uv run weekly-close report --no-outlook          # one-off report, prints its path (see --help)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
