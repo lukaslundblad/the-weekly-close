@@ -545,8 +545,8 @@ def _build_outlook_prompt(
 
     if news:
         lines.append("")
-        # Yahoo's list mixes in other companies' news and valuation blogs; the first
-        # real run gave Investor "leadership transitions" from a Berkshire headline.
+        # Yahoo's list mixes in other companies' news and valuation blogs, such as a
+        # Berkshire Hathaway headline under Investor.
         lines.append(
             "News headlines (some are about other companies or the whole sector: never apply what they "
             "say about others to this company; headlines calling a stock cheap or expensive are opinions, "
@@ -572,8 +572,8 @@ def _build_outlook_prompt(
         "Fill in Summary, Strengths, Risks and Outlook as plain text. Summary stands alone at the top "
         "of the stock's card: one or two short sentences, at most 40 words, on what matters most for "
         "the company right now, leading with news from the last two weeks if there is any. The price "
-        "and the metrics are shown next to it, so say what they mean and leave their figures out, also "
-        "spelled out. Without news about the company, sum up what stands out in its numbers. "
+        "and the metrics are shown next to it, so say what they mean and leave their figures out. "
+        "Write any other number or year with digits, never in words. Without news about the company, sum up what stands out in its numbers. "
         "Strengths, Risks and Outlook are a few short sentences each; Risks needs at least two. "
         "Never mention that data is unavailable; leave the subject out instead."
     )
