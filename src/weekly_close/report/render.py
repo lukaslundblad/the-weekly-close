@@ -86,10 +86,10 @@ def headline(stock: StockSnapshot) -> str:
 def quiet_week(report: WeeklyReport) -> str:
     """The "Signals this week" line when there are none; says what could not be checked."""
     kinds = "large moves, new highs or lows, or financial reports"
-    silent = (["Finansinspektionen's register"] if report.insiders_failed else []) + report.insider_sources_failed
+    silent = report.insiders_failed
     text = f"Nothing stood out among your stocks this week: no {'' if silent else 'insider buying, '}{kinds}."
     if silent:
-        text += f" Insider purchases could not be checked: {' and '.join(silent)} did not answer."
+        text += " Insider purchases could not be checked: Finansinspektionen's register did not answer."
     unchecked = [stock.ticker for stock in report.stocks if not stock.has_prices]
     if unchecked:
         text += f" Not checked: {', '.join(unchecked)}."

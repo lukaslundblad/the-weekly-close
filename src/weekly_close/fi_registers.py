@@ -36,13 +36,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
 from xml.etree import ElementTree
 
 from weekly_close.seen_news import state_path as seen_news_path
-
-if TYPE_CHECKING:
-    from weekly_close.nordic_insiders import NordicInsiders
 
 log = logging.getLogger(__name__)
 
@@ -777,13 +773,9 @@ class Registers:
     purchases: list[Purchase] | None = None  # None: the insider register failed
     shorts: dict[str, ShortPosition] | None = None  # None: the short register failed
     history: ShortHistory = field(default_factory=ShortHistory)
-    abroad: NordicInsiders | None = None  # Norway, Denmark and Finland, asked when a stock needs them
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
-    def insiders(self, company_name: str | None, ticker: str = "") -> InsiderSummary | None:
-        """The company's insider purchases, from the source that covers the ticker's exchange."""
-        if self.abroad is not None and self.abroad.covers(ticker):
-            return summary_of(self.abroad.purchases(ticker, [company_name]) or [])
+    def insiders(self, company_name: str | None) -> InsiderSummary | None:
         if self.purchases is None:
             return None
         return summarize_purchases(self.purchases, company_name)

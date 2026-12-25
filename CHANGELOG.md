@@ -6,7 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
-- **Insider purchases in Norway, Denmark and Finland.** Stocks in Oslo, Copenhagen and Helsinki, such as Protector and Pandora, now show insider purchases in the report and are part of the daily alert, read from the exchanges' announcements. Forms that Danish companies attach as a PDF are read too; what can't be read, such as a scanned page, is linked to in the report and the alert ([docs/insider-signals.md](docs/insider-signals.md)).
+- **Insider purchases in Norway, Denmark and Finland, in the daily alert.** Stocks in Oslo, Copenhagen and Helsinki, such as Protector and Pandora, are now part of the insider alert, read from the exchanges' announcements and from the forms Danish companies attach as PDFs. What can't be read, such as a scanned page, is linked to. They are not in the report, which is on the web: Oslo Børs allows private use only ([docs/insider-signals.md](docs/insider-signals.md)).
 - **American finance chiefs buying:** a short weekly list of American companies, outside your own stocks, whose CFO bought shares in the last seven days, with how well that has worked and how uncertain it is. Needs an email address the SEC can see; the Sunday run uses the one the report is sent from (`WEEKLY_CLOSE_SMTP_USER`) ([docs/insider-signals.md](docs/insider-signals.md)).
 - Press releases published as PDFs are read without installing anything extra (`pdfminer.six` is now always installed).
 - The insider research repeated on Norway, Denmark, Finland and the US ([docs/insider-research.md](docs/insider-research.md)).

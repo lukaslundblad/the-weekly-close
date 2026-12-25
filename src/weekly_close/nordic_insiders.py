@@ -238,10 +238,6 @@ class NordicInsiders:
         self._lists: dict[str, list[Announcement] | None] = {}
         self._lock = threading.Lock()
 
-    @staticmethod
-    def covers(ticker: str) -> bool:
-        return exchange_of(ticker) is not None
-
     def announcements(self, exchange: Exchange) -> list[Announcement] | None:
         """The exchange's announcements in the window, newest first; None when it did not answer."""
         with self._lock:

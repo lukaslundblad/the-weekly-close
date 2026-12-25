@@ -19,7 +19,9 @@ unchecked for it, and counts as new once the name is there.
 Stocks in Oslo, Copenhagen and Helsinki are checked against the exchange's
 announcements (``nordic_insiders.py``). The numbers of all of them are
 remembered, not only the watchlist's. A new announcement that can't be read,
-such as a scanned form, is linked to, since it can be a purchase.
+such as a scanned form, is linked to, since it can be a purchase. Only this
+email shows them: Oslo Børs allows its announcements for private use only,
+and the report is published on the web.
 
 Uses the email settings of ``email_delivery.py``. Run it with
 ``python -m weekly_close.insider_alert [--dry-run]``; ``--dry-run`` writes
@@ -61,7 +63,7 @@ from weekly_close.fi_registers import (
 from weekly_close.nordic_insiders import EXCHANGES, NordicInsiders, exchange_of
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.insiders import insider_buying
-from weekly_close.report.model import InsiderBuying, InsiderNotice
+from weekly_close.report.model import InsiderBuying
 from weekly_close.report.render import render_insider_alert_html, render_insider_alert_text
 from weekly_close.seen_news import state_path as seen_news_path
 from weekly_close.watchlist import Entry, load_watchlist
@@ -76,6 +78,15 @@ KEEP_DAYS = 3 * INSIDER_WINDOW_DAYS
 
 # One insider buying for less than this in the window is left to the weekly report.
 MIN_ALONE_SEK = 100_000
+
+
+@dataclass(frozen=True)
+class InsiderNotice:
+    """An announcement of insiders' trades that only a person can read."""
+
+    day: str  # when it was published, ISO
+    source: str  # the exchange
+    link: str
 
 
 @dataclass(frozen=True)

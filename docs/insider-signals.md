@@ -4,7 +4,7 @@ What the report and the alert show about insiders buying shares, what a backtest
 
 ## What is shown
 
-People in leading positions report their trades in their own company. In Sweden, Finansinspektionen (FI) publishes them in a register. In Norway, Denmark and Finland each trade is an announcement on the exchange ([below](#norway-denmark-and-finland)). The report and the alert count **purchases of shares** published in the last 30 days, and leave out:
+People in leading positions report their trades in their own company. In Sweden, Finansinspektionen (FI) publishes them in a register. In Norway, Denmark and Finland each trade is an announcement on the exchange ([below](#norway-denmark-and-finland)). The report covers Sweden and the alert all four. Both count **purchases of shares** published in the last 30 days, and leave out:
 
 - sales, gifts, subscriptions in share issues, options and other instruments;
 - trades tied to a share programme, and shares received at no price;
@@ -17,15 +17,15 @@ There is **no score**, for the reason below.
 
 ### Norway, Denmark and Finland
 
-For a ticker ending in `.OL`, `.CO` or `.HE`, the purchases come from Oslo Børs' NewsWeb or Nasdaq's company news, both free and open. `nordic_insiders.py` lists an exchange's announcements of managers' transactions once per run and `insider_notices.py` reads the ones from that company: the standard EU form, Norway's KRT-1500 form, and sentences such as "has today acquired 1,351 shares at a price of NOK 458.50 per share". The same things are left out as in Sweden.
+For a ticker ending in `.OL`, `.CO` or `.HE`, the purchases come from Oslo Børs' NewsWeb or Nasdaq's company news, both free to read. **They are only in the daily alert, not in the report:** Oslo Børs' [copyright notice](https://newsweb.oslobors.no/disclaimer) allows private use only, and the report is published on the web, while the email goes to you alone. Nasdaq's [general terms](https://www.nasdaq.com/legal) allow personal use but forbid automated collection; they don't say whether the company news service is covered. `nordic_insiders.py` lists an exchange's announcements of managers' transactions once per run and `insider_notices.py` reads the ones from that company: the standard EU form, Norway's KRT-1500 form, and sentences such as "has today acquired 1,351 shares at a price of NOK 458.50 per share". The same things are left out as in Sweden.
 
 Reading text is less certain than a register, so:
 
 - a trade it can't make sense of is left out, never guessed;
 - some Danish forms give the total where the price per share belongs; the share's own price tells which it is;
 - many Danish companies publish the trade only as an attached PDF. `insider_forms.py` reads the form in it, and uses a trade only when its prices and volumes agree with the form's own total. When an insider sells the same number of shares as another buys in the same announcement, the shares only moved between their own companies, and it is left out;
-- what still can't be read, such as a scanned page, is linked to, in the stock's section and in the alert, since it may be a purchase or a sale;
-- an exchange that does not answer is named under "Signals this week".
+- what still can't be read, such as a scanned page, is linked to in the alert, since it may be a purchase or a sale;
+- an exchange that does not answer is asked again on the next run.
 
 Other countries are not covered; for US shares on the watchlist, Yahoo's short list of insider trades is still shown.
 

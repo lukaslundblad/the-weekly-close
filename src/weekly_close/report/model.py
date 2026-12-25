@@ -197,15 +197,6 @@ class InsiderBuying:
 
 
 @dataclass
-class InsiderNotice:
-    """An announcement of insiders' trades whose content is only in an attached form."""
-
-    day: str  # when it was published, ISO
-    source: str  # the exchange
-    link: str
-
-
-@dataclass
 class CfoPurchase:
     """An American company whose CFO bought its shares; amounts in USD."""
 
@@ -352,7 +343,6 @@ class StockSnapshot:
     ownership: Ownership | None = None
     insider_trades: list[InsiderTrade] = field(default_factory=list)
     insider_buying: InsiderBuying | None = None  # None: no purchases, or the register was unavailable
-    insider_notice: InsiderNotice | None = None  # an announcement that could not be read, only linked to
     short_interest: ShortInterest | None = None
     analysts: AnalystRatings | None = None
     earnings: list[str] = field(default_factory=list)
@@ -389,7 +379,6 @@ class WeeklyReport:
     overview_missing: list[str] = field(default_factory=list)
     stocks: list[StockSnapshot] = field(default_factory=list)
     insiders_failed: bool = False  # the insider register did not answer: no purchases is then unknown, not none
-    insider_sources_failed: list[str] = field(default_factory=list)  # exchanges abroad that did not answer
     us_cfo: UsCfoList | None = None  # None: not set up
     # What could not be fetched or read this run, for the reader: "Coming up", "ABC.ST: news".
     problems: list[str] = field(default_factory=list)

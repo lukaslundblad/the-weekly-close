@@ -11,7 +11,7 @@ from test_insider_forms import form, pdf
 
 from weekly_close import insider_alert, nordic_insiders
 from weekly_close.email_delivery import EmailSettings
-from weekly_close.fi_registers import Registers, summary_of
+from weekly_close.fi_registers import summary_of
 from weekly_close.insider_notices import Notice, only_attached, purchases_from_notice, settle_price
 from weekly_close.nordic_insiders import NordicInsiders, exchange_of
 from weekly_close.report.insiders import insider_buying
@@ -164,12 +164,6 @@ class TestNordicInsiders(unittest.TestCase):
         _, source = self.source(items=[nasdaq(attachment=ATTACHMENT)], texts={"7": "Please see the attached form."})
         self.assertIsNone(source.purchases("PROEVE.CO", ["Prøvesmykker A/S"]))
         self.assertEqual(source.failed, {"Nasdaq Copenhagen"})
-
-    def test_registers_ask_the_exchange_for_its_own_stocks_only(self):
-        _, source = self.source(messages=[oslo(1)], texts={"1": SENTENCE})
-        registers = Registers(today=TODAY, purchases=[], abroad=source)
-        self.assertEqual(registers.insiders("Testfjord ASA", "TEST.OL").people, 1)
-        self.assertIsNone(registers.insiders("Testfjord ASA", "TEST.ST"))
 
 
 class TestNotices(unittest.TestCase):
