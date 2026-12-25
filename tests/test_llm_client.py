@@ -396,6 +396,10 @@ class OutlookPromptUnitTests(unittest.TestCase):
         self.assertIn("- Sweco wins contract (Reuters, 2026-12-22)", prompt)
         self.assertIn("- Undated (DI)", prompt)
 
+    def test_headlines_about_other_companies_are_not_applied(self) -> None:
+        prompt = self.build(news=[{"title": "Berkshire Hathaway and succession", "publisher": "P"}])
+        self.assertIn("never apply what they say about others to this company", prompt)
+
     def test_releases_fit_next_to_a_full_news_list(self) -> None:
         news = [{"title": f"Item {number}", "publisher": "P"} for number in range(8)]
         self.assertIn("- Item 7 (P)", self.build(news=news))
