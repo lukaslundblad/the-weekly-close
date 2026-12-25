@@ -40,7 +40,8 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `estimates.py` | Latest earnings surprise and analyst estimate revisions from yfinance (pure `*_from` functions plus `fetch_estimates`, which never raises and returns None without data) |
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
-| `news/yahoo_press.py` | Press releases from Yahoo's newswire list, asked only when Cision has no recent ones; keeps those that name the company up front |
+| `news/company_pages.py` | Press releases from a company's own investor pages, for the few listed in `COMPANY_PAGES`; asked after Cision and before Yahoo |
+| `news/yahoo_press.py` | Press releases from Yahoo's newswire list, asked only when neither has recent ones; keeps those that name the company up front |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
 | `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, `v1beta`, one retry when busy), AI outlook as structured JSON (`OUTLOOK_SCHEMA`; `generate_ai_outlook` returns a dict), rule-based fallback; the API key is read at call time |
 | `report/builder.py` | Collects the run into a `WeeklyReport` (fetching, computing, charts; stocks in parallel) and saves `.json`, `.md` and `.html`; `generate_weekly_report` is the run. No wording or layout here |

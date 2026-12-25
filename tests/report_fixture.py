@@ -247,6 +247,7 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in NEWS.get(t, [])]))
         enter(_section_patch("fetch_company_snapshot", side_effect=lambda t: dict(SNAPSHOTS.get(t, {}))))
         enter(_section_patch("fetch_company_press_releases", side_effect=_press))
+        enter(_section_patch("fetch_company_page_releases", return_value=[]))
         enter(_section_patch("fetch_yahoo_press_releases", return_value=[]))
         enter(_section_patch("fetch_basic_ownership_info", side_effect=lambda t: dict(OWNERSHIP.get(t, {}))))
         enter(_section_patch("fetch_insider_transactions", side_effect=lambda t, max_items=5: INSIDERS.get(t, [])))

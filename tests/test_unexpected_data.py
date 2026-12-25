@@ -39,7 +39,8 @@ ODD_ANSWERS = {
 # Every function the report gets outside data from.
 STOCK_SOURCES = (
     "fetch_stock_metrics", "fetch_fundamentals", "fetch_momentum", "fetch_ticker_news", "fetch_company_snapshot",
-    "fetch_company_press_releases", "fetch_yahoo_press_releases", "fetch_basic_ownership_info",
+    "fetch_company_press_releases", "fetch_yahoo_press_releases", "fetch_company_page_releases",
+    "fetch_basic_ownership_info",
     "fetch_insider_transactions",
     "fetch_analyst_recommendations", "fetch_earnings_calendar", "fetch_estimates", "generate_ai_outlook",
 )
@@ -73,7 +74,7 @@ class UnexpectedDataTests(unittest.TestCase):
         quiet.update(
             fetch_stock_metrics={"currency": "SEK"}, fetch_company_snapshot={"name": "ABC AB"}, fetch_momentum=0.1,
             fetch_estimates=None, fetch_ticker_news=[], fetch_company_press_releases=[],
-            fetch_yahoo_press_releases=[], fetch_insider_transactions=[], fetch_analyst_recommendations=[], fetch_earnings_calendar=[],
+            fetch_yahoo_press_releases=[], fetch_company_page_releases=[], fetch_insider_transactions=[], fetch_analyst_recommendations=[], fetch_earnings_calendar=[],
             generate_ai_outlook={"Summary": "s", "Strengths": "", "Risks": "", "Outlook": ""},
             collect_registers=Registers(today=date(2026, 12, 6)), load_watchlist=[], save_seen=None,
         )

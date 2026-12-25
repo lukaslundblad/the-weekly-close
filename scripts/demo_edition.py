@@ -86,6 +86,7 @@ def run(now: dt.datetime) -> str:
         sp("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in fx.NEWS.get(t, [])]),
         sp("fetch_company_snapshot", side_effect=lambda t: dict(fx.SNAPSHOTS.get(t, {}))),
         sp("fetch_company_press_releases", side_effect=fx._press),
+        sp("fetch_company_page_releases", return_value=[]),
         sp("fetch_yahoo_press_releases", return_value=[]),
         sp("fetch_basic_ownership_info", side_effect=lambda t: dict(fx.OWNERSHIP.get(t, {}))),
         sp("fetch_insider_transactions", side_effect=lambda t, max_items=5: fx.INSIDERS.get(t, [])),

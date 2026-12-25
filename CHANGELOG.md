@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Press releases for Swedencare and Protector Forsikring, read from the companies' own investor pages. Protector's routine notices of insider trades and bond interest are left out.
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed
