@@ -24,6 +24,8 @@ from email.utils import parsedate_to_datetime
 import re
 import unicodedata
 
+from weekly_close.news.buybacks import merge_buyback_notices
+
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _SCRIPT_STYLE_RE = re.compile(r"<(script|style)[\s\S]*?</\1>", re.IGNORECASE)
@@ -252,7 +254,7 @@ def _classify_announcement(title: str | None) -> str:
 def _attach_content(item: dict[str, Any], timeout: int) -> None:
     """Add the release's extracted text as ``content`` when it can be fetched."""
     link = item.get('link')
-    if not link:
+    if not link or item.get('content'):
         return
     try:
         if _is_pdf_url(link):
@@ -278,7 +280,8 @@ def fetch_company_press_releases(
     that matches the name (see `filter_by_issuer`). `ticker` is a last-resort
     search term; Cision rarely matches ticker symbols. Each item is classified
     (``type``) and, with `fetch_content`, gets its extracted text (``content``),
-    which costs one or more requests per item.
+    which costs one or more requests per item. Weekly share buyback notices
+    are combined into one item with a total (see `news/buybacks.py`).
     """
     if not company_name:
         return []
@@ -293,6 +296,7 @@ def fetch_company_press_releases(
 
     items = _dedupe_by_link_pubdate(items)
     items.sort(key=lambda it: it.get('pubDate') or '', reverse=True)
+    items = merge_buyback_notices(items, lambda link: fetch_article_text(link, timeout=timeout))
     items = items[:max_items]
 
     for it in items:

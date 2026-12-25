@@ -105,22 +105,24 @@ def issuer_key(name: str | None) -> str | None:
     return " ".join(words) or None
 
 
-# FI's role titles (Swedish source text) in English; the first matching part wins,
-# and an unknown title is shown as FI wrote it.
+# FI's role titles (Swedish source text) in English, most telling first: someone
+# listed as both board member and CFO is shown as CFO. An unknown title is shown
+# as FI wrote it.
 ROLE_NAMES = (
     ("vice verkställande", "Deputy CEO"),
     ("vice vd", "Deputy CEO"),
     ("verkställande direktör", "CEO"),
     ("vd", "CEO"),
-    ("styrelseordförande", "Chair"),
-    ("ordförande", "Chair"),
-    ("styrelseledamot", "Board member"),
-    ("styrelsesuppleant", "Deputy board member"),
     ("ekonomichef", "CFO"),
     ("finanschef", "CFO"),
     ("finansdirektör", "CFO"),
-    ("annan medlem", "Senior executive"),
+    ("styrelseordförande", "Chair"),
+    ("ordförande", "Chair"),
     ("annan ledande", "Senior executive"),
+    ("styrelseledamot", "Board member"),
+    ("styrelsesuppleant", "Deputy board member"),
+    ("arbetstagarrepresentant", "Employee representative"),
+    ("annan medlem", "Senior executive"),
     ("annan befattning", "Other insider"),
 )
 

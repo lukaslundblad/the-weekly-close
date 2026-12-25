@@ -18,6 +18,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - "The week in two minutes" no longer disappears when one stock's prices can't be read: that stock is listed under "No price data this week" and the rest of the summary stays. The cause is fixed too: prices fetched through the fallback download came in a different table shape, which also made that stock's own section fail.
 - "Signals this week" no longer says there was no insider buying when Finansinspektionen's register did not answer, names stocks that could not be checked, and makes clear it is about your stocks, not the world markets. A register timeout is tried once more, and an unavailable register no longer pulls the Sentiment score towards the middle.
 - "6-month trend", volatility and the largest fall from a high covered over eight months of prices; they now use the same six months as the "6 months" change.
+- Weekly share buyback notices no longer fill a stock's press releases and push out real news: those from the last 30 days are one line with the shares and the amount added up.
+- Employee representatives in Finansinspektionen's insider register are no longer shown with their Swedish title.
 - An earnings surprise or estimate change measured against an estimate near zero is put in words ("far below it") instead of as "an 808.4% miss".
 - Insider roles from Finansinspektionen are in English again (its no-break spaces hid them from the translation, and made long roles run off a phone screen), and an invitation to a results presentation is no longer listed as a published report.
 - A change that rounds to zero is shown without a sign or colour ("0 bp" for a bond yield was orange, as if it had fallen).

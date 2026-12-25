@@ -77,6 +77,9 @@ class TestNames(unittest.TestCase):
         self.assertEqual(english_role("Styrelseordförande"), "Chair")
         self.assertEqual(english_role("Styrelseledamot/suppleant"), "Board member")
         self.assertEqual(english_role("Ekonomichef/finanschef/finansdirektör"), "CFO")
+        self.assertEqual(
+            english_role("Arbetstagarrepresentant i styrelsen eller arbetstagarsuppleant"), "Employee representative"
+        )
         self.assertEqual(english_role("Head of Investor Relations"), "Head of Investor Relations")
         self.assertEqual(english_role(""), "")
 
