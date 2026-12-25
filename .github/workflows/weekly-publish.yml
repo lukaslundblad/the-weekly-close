@@ -175,6 +175,19 @@ jobs:
           report=$(uv run weekly-close report)
           echo "path=$report" >> "$GITHUB_OUTPUT"
 
+      - name: Print the AI texts (test branch only)
+        run: |
+          python3 - <<'PY'
+          import glob, json
+          for s in json.load(open(sorted(glob.glob("output/weekly_close_*.json"))[-1]))["stocks"]:
+              p = s["performance"] or {}
+              print("##", s["ticker"], s["name"], p.get("one_week"), p.get("six_months"), s["signals"])
+              print("news", [n["title"] for n in s["news"]], "press", [(x["day"], x["title"]) for x in s["press_releases"]])
+              print("metrics", {k: v for k, v in s["metrics"].items() if v is not None})
+              for k, v in (s["outlook"] or {}).items(): print("*", k, ":", v)
+              print("lens", s["sector_lens"])
+          PY
+
       - name: Build the web edition
         env:
           # Optional repository variable: "beginner" adds plain-language notes and definitions.
