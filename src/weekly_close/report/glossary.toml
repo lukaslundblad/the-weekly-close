@@ -322,7 +322,7 @@ name = "Scorecard and signals"
 key = "scorecard"
 name = "Scorecard"
 meaning = "Five rows, each 1 to 5, saying where a stock ranks **within your watchlist**: Value (cheaper on EV/EBIT and P/E), Quality (gross profit to assets, ROIC, operating margin), Momentum (12-1 month momentum, 6-month change), Sentiment (insiders buying, low and falling short interest), Risk (volatility and the largest fall from a high; 5 is the bumpiest). \"Up from 3\" compares with the last stored week."
-keep_in_mind = "A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked. A high score is a description, not a reason to buy."
+keep_in_mind = "A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked. A high score is a description, not a reason to buy: tested on Swedish shares since 2016, the 5s in a list of ten did better than the 1s only about half the time ([the test](scorecard-test.md))."
 plain = "Five quick grades from 1 to 5 that compare this share with the other shares on your list. Value is how cheap it is, Quality how profitable, Momentum how well the price has gone, Sentiment whether insiders buy, Risk how bumpy the price is."
 
 [[section.term]]

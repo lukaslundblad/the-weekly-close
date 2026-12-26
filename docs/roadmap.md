@@ -26,6 +26,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 |------|---------------|
 | Dividends | Built: what each stock pays, when, and whether it grows |
 | Similar companies | Built: price, margin and growth next to companies in the same business |
+| Test of the scorecard | Done: [what the 1 to 5 scores have been worth](scorecard-test.md) |
 | AI texts on the stock cards | A free Gemini key as the `GEMINI_API_KEY` secret; the code is there |
 | Press releases for companies on neither Cision nor Yahoo | A free personal feed from MFN, see below |
 
