@@ -19,6 +19,13 @@ from weekly_close.fi_registers import Registers
 from weekly_close.report.model import AnalystRatings, Outlook, PressRelease, StockSnapshot, WorldMarkets
 
 
+def setUpModule():
+    # A machine with SEC_CONTACT set would otherwise read a week of filings from the SEC.
+    off = patch("weekly_close.us_cfo.start", return_value=None)
+    off.start()
+    unittest.addModuleCleanup(off.stop)
+
+
 class TestFormatting(unittest.TestCase):
     def test_format_currency_uses_the_stock_currency(self):
         self.assertEqual(format_currency(1234.5, "SEK"), "1,234.50 SEK")

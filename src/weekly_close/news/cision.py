@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import urllib.request
 import urllib.parse
+from datetime import date
 import xml.etree.ElementTree as ET
 from typing import Any
 from email.utils import parsedate_to_datetime
@@ -244,8 +245,27 @@ def _is_financial_report(title: str | None) -> bool:
     return any(kw in title_lower for kw in ENGLISH_REPORT_KEYWORDS + SWEDISH_REPORT_KEYWORDS)
 
 
-def _classify_announcement(title: str | None) -> str:
-    """Classify announcement type: 'FinancialReport', 'News', or 'Other'."""
+_DATED_QUARTER_RE = re.compile(r'\bq([1-4])\s*(20\d\d)\b', re.IGNORECASE)
+
+
+def _without_coming_quarters(title: str, published: str | None) -> str:
+    """The title without quarters that had not ended when it was published.
+
+    "Expects a significant increase in Q1 2027", published in December 2026, is
+    a forecast, not a report on that quarter.
+    """
+    def keep(match: re.Match[str]) -> str:
+        quarter, year = int(match[1]), int(match[2])
+        next_quarter = date(year + quarter // 4, quarter % 4 * 3 + 1, 1)
+        return match[0] if next_quarter.isoformat() <= published[:10] else ' '
+
+    return _DATED_QUARTER_RE.sub(keep, title) if published else title
+
+
+def _classify_announcement(title: str | None, published: str | None = None) -> str:
+    """Classify announcement type: 'FinancialReport' or 'News'."""
+    if title:
+        title = _without_coming_quarters(title, published)
     if _is_financial_report(title):
         return 'FinancialReport'
     return 'News'
@@ -300,7 +320,7 @@ def fetch_company_press_releases(
     items = items[:max_items]
 
     for it in items:
-        it['type'] = _classify_announcement(it.get('title'))
+        it['type'] = _classify_announcement(it.get('title'), it.get('pubDate'))
         if fetch_content:
             _attach_content(it, timeout)
     return items

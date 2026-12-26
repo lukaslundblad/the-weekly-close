@@ -114,7 +114,7 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 ### Press releases
 
 {% for pr in s.press_releases %}
-- {% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{{ pr.day }} · {% if pr.link %}[{{ pr.title }}]({{ pr.link }}){% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} *(financial report)*{% endif %}
+- {% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{% if pr.is_new %}**New** · {% endif %}{{ pr.day }} · {% if pr.link %}[{{ pr.title }}]({{ pr.link }}){% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} *(financial report)*{% endif %}
 
 {% endfor %}
 
@@ -152,16 +152,17 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% if s.insider_buying %}
 ### Insider purchases
 
-{% if s.insider_buying.cluster %}
-**Cluster buy:** {{ s.insider_buying.people }} different insiders bought shares in the last {{ s.insider_buying.window_days }} days.
+{{ s.insider_buying | buying_text }}
 
-{% endif %}
 {% for p in s.insider_buying.purchases %}
-- {{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}
+- {{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}{% if p.related %}, through a relative or own company{% endif %}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}
 
 {% endfor %}
+{% if s.insider_buying.count > s.insider_buying.purchases | length %}
+- and {{ s.insider_buying.count - s.insider_buying.purchases | length }} more
+{% endif %}
 
-*Source: Finansinspektionen, purchases published in the last {{ s.insider_buying.window_days }} days.*
+*Source: {{ s.insider_buying.source }}, purchases published in the last {{ s.insider_buying.window_days }} days.*
 
 {% endif %}
 {% if s.short_interest %}

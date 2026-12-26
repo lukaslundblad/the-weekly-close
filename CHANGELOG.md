@@ -4,16 +4,37 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- **Insider purchases in Norway, Denmark and Finland, in the daily alert.** Stocks in Oslo, Copenhagen and Helsinki, such as Protector and Pandora, are now part of the insider alert, read from the exchanges' announcements and from the forms Danish companies attach as PDFs. What can't be read, such as a scanned page, is linked to. They are not in the report, which is on the web: Oslo Børs allows private use only ([docs/insider-signals.md](docs/insider-signals.md)).
+- **American finance chiefs buying:** a short weekly list of American companies, outside your own stocks, whose CFO bought shares in the last seven days, with how well that has worked and how uncertain it is. Needs an email address the SEC can see; the Sunday run uses the one the report is sent from (`WEEKLY_CLOSE_SMTP_USER`) ([docs/insider-signals.md](docs/insider-signals.md)).
+- Press releases published as PDFs are read without installing anything extra (`pdfminer.six` is now always installed).
+- The insider research repeated on Norway, Denmark, Finland and the US ([docs/insider-research.md](docs/insider-research.md)).
+
+## [0.3.0] - 2026-12-27
+
 ### Changed
 
 - New look for the web edition: the week in four numbers, "The week in two minutes" next to signals and coming dates, your stocks by company name in one table, world markets and Swedish rates in one section, and compact stock cards. It fits a phone without scrolling sideways. Missing metrics are listed in one line instead of as rows of "N/A", weeks without events show the next results days, and prices fetched before the market closed are marked as such. The archive and dashboard follow the same style.
+- Insider purchases cover the last 30 days instead of 14, with one insider's purchases on the same day added up. "Signals this week", the two-minute summary and the phone push only mention those published in the last seven days.
 
 ### Added
 
+- Press releases for companies that don't publish on Cision, such as BTS Group and Pandora, from Yahoo Finance's newswire list. Only releases that name the company up front are kept, and one sent through two newswires shows once.
+- Press releases that no earlier report showed are marked **New**, like news items already were. The first report after this change marks none, since every release would count as new.
+- **Insider alert:** a daily email when insiders buy shares in a stock on the watchlist, so it doesn't wait for Sunday. Nothing is sent on days without news. Off until the repository variable `INSIDER_ALERT_ENABLED` is `true` ([docs/insider-signals.md](docs/insider-signals.md)).
+- Insider purchases say more: how many insiders bought and for how much in total, whether the CFO, CEO or chair is among them, how far the price is below its 52-week high and how it has moved since the first purchase was published.
+- A backtest of insider purchases on Finansinspektionen's register since 2016 (`scripts/backtest_insiders.py`). A score built on published research did not pick better purchases on Swedish data, so the report shows facts and no score.
 - Unexpected data can no longer take down more than the part it belongs to. Prices are checked and put in one shape as they arrive; each part of a stock (news, metrics, press releases, ...), each stock and each section fails on its own; and before anything is drawn, every value is checked against the type the report expects, so text, NaN or "Infinity" where a number should be becomes "N/A". The end of the report lists what is missing. If the new week's page itself can't be built, the publish run fails and the live site stays as it was.
+
+### Development
+
+- The new `Keep schedules alive` workflow stops GitHub from pausing the Sunday run after 60 days without activity in the repository.
 
 ### Fixed
 
+- A press release about a coming quarter ("expects an increase in Q1 2027") is no longer listed as a financial report.
+- "Recent news" shows news again. yfinance changed the shape of its news items, so every one was dropped and the section was missing for all stocks. News older than 30 days is left out.
 - Weeks with a holiday: "1 week" counts from the last close of the week before (it was five trading days back, so Christmas week reached into the week before it), and the report is dated on the last day with prices instead of on the holiday.
 - The Sunday edition is ready before 09:00 Stockholm time. GitHub started the single scheduled run up to 15 hours late, so the workflow now has a start every hour during the night and publishes once.
 - "The week in two minutes" no longer disappears when one stock's prices can't be read: that stock is listed under "No price data this week" and the rest of the summary stays. The cause is fixed too: prices fetched through the fallback download came in a different table shape, which also made that stock's own section fail.
@@ -23,6 +44,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Employee representatives in Finansinspektionen's insider register are no longer shown with their Swedish title.
 - An earnings surprise or estimate change measured against an estimate near zero is put in words ("far below it") instead of as "an 808.4% miss".
 - Insider roles from Finansinspektionen are in English again (its no-break spaces hid them from the translation, and made long roles run off a phone screen), and an invitation to a results presentation is no longer listed as a published report.
+- An insider listed with and without a middle name no longer counts as two people, a board member who is also CFO is shown as CFO, and shares received for free no longer count as a purchase.
+- Share programmes no longer look like several insiders choosing to buy: purchases made by three or more insiders on the same day at the same price are left out, since companies often report them without marking the programme.
+- A stock Yahoo gives no company details for keeps its name and currency, and is still matched to Finansinspektionen's registers: both then come from Yahoo's price chart. The insider alert checks a stock again on the next run if that fails too, instead of missing its purchases.
 - A change that rounds to zero is shown without a sign or colour ("0 bp" for a bond yield was orange, as if it had fallen).
 - A failed email now says which step failed (connecting, logging in or sending) and the error type, instead of only the SMTP message, which for errors like "Connection unexpectedly closed" didn't say where it stopped. A failed Gmail login also names the two settings to check.
 

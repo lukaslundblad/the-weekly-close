@@ -23,7 +23,7 @@ from weekly_close.company_data import (
     fetch_insider_transactions,
     fetch_ticker_news,
 )
-from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
+from weekly_close.fi_registers import Registers, load_registers, save_registers_state
 from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.history import apply_history
@@ -39,6 +39,7 @@ from weekly_close.market_data import (
 from weekly_close import run_summary, yahoo
 from weekly_close.rates import fetch_rates
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
+from weekly_close.news.yahoo_press import fetch_yahoo_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.report.formatting import (  # noqa: F401  (re-exported for callers and tests)
@@ -55,7 +56,7 @@ from weekly_close.report.model import (
     Event,
     IndexSnapshot,
     InsiderBuying,
-    InsiderPurchase,
+    UsCfoList,
     InsiderTrade,
     Metrics,
     NewsItem,
@@ -69,6 +70,7 @@ from weekly_close.report.model import (
     WeeklyReport,
     WorldMarkets,
 )
+from weekly_close.report.insiders import insider_buying
 from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
@@ -79,6 +81,7 @@ from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcomin
 from weekly_close.sectors import classify as classify_sector, extract_lens
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
+from weekly_close import us_cfo
 from weekly_close.thesis import check as check_thesis
 from weekly_close.watchlist import load_watchlist
 from weekly_close.world import fetch_world_markets
@@ -156,6 +159,22 @@ def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRel
         )
         for published, release in shown
     ], note
+
+
+def mark_new_releases(
+    ticker: str, releases: list[PressRelease], note: str | None, seen: SeenNews | None = None
+) -> None:
+    """Mark the releases no earlier report showed, and remember them all.
+
+    With a ``note`` the one release shown is an old one, there so the section
+    isn't empty: it is remembered but never marked as new.
+    """
+    if seen is None:
+        return
+    items = [{"title": release.title, "link": release.link, "day": release.day} for release in releases]
+    for release, item in zip(releases, items, strict=True):
+        release.is_new = note is None and seen.is_new_release(ticker, item)
+    seen.remember_releases(ticker, items, date.today())
 
 
 INDEX_LABELS = {"swedish": "Sweden", "us": "United States"}
@@ -440,29 +459,15 @@ def _insider_trades(records: list[dict]) -> list[InsiderTrade]:
     ]
 
 
-# Insider purchases shown per stock (the cluster count uses all of them).
-INSIDER_PURCHASES_SHOWN = 5
-
-
-def _insider_buying(summary) -> InsiderBuying | None:
-    if summary is None:
-        return None
-    return InsiderBuying(
-        purchases=[
-            InsiderPurchase(
-                day=p.trade_date,
-                person=p.person,
-                role=p.role,
-                shares=p.shares,
-                price=p.price,
-                currency=p.currency,
-                value=p.value,
-            )
-            for p in summary.purchases[:INSIDER_PURCHASES_SHOWN]
-        ],
-        people=summary.people,
-        cluster=summary.cluster,
-        window_days=INSIDER_WINDOW_DAYS,
+def _insider_buying(summary, history, metrics: dict, today: date) -> InsiderBuying | None:
+    """The stock's insider purchases, set against its price."""
+    closes = history["Close"].dropna()
+    return insider_buying(
+        summary,
+        today,
+        price=float(closes.iloc[-1]),
+        high=metrics.get("fifty_two_week_high"),
+        closes={day.date().isoformat(): float(close) for day, close in closes.items()},
     )
 
 
@@ -549,14 +554,25 @@ def collect_stock(
         if search_name
         else []
     )
+    if search_name and not part("press releases", lambda: select_press_releases(press_releases)[0], []):
+        # Not on Cision, or no longer (its search still finds releases from
+        # years ago): Yahoo has what the company sent through a newswire.
+        press_releases = part(
+            "press releases",
+            lambda: fetch_yahoo_press_releases(search_name, ticker, max_items=PRESS_RELEASE_FETCH_LIMIT),
+            [],
+        )
     stock.press_releases, stock.press_note = part(
         "press releases", lambda: select_press_releases(press_releases), ([], None)
     )
+    part("press releases", lambda: mark_new_releases(ticker, stock.press_releases, stock.press_note, seen), None)
     stock.company = part("company profile", lambda: _company(snapshot), Company())
     stock.name = search_name
     if registers is not None:
         stock.insider_buying = part(
-            "insider purchases", lambda: _insider_buying(registers.insiders(snapshot.get("name"))), None
+            "insider purchases",
+            lambda: _insider_buying(registers.insiders(snapshot.get("name")), history, metrics, registers.today),
+            None,
         )
         stock.short_interest = part(
             "short interest", lambda: _short_interest(registers.short_interest(ticker, snapshot.get("name"))), None
@@ -674,9 +690,10 @@ STOCK_WORKERS = 4
 PREFETCH_SECONDS_PER_STOCK = 90
 STOCK_SECONDS = 300
 STAGE_SECONDS = 180
+US_CFO_SECONDS = us_cfo.WAIT_SECONDS + 120  # the filings, then a price for each company
 
 
-def _stage(label: str, fn, fallback):
+def _stage(label: str, fn, fallback, timeout: float | None = None):
     """Run one overview stage with a progress line and a time limit.
 
     A stage that runs out of time is counted as failed in the run summary and
@@ -689,7 +706,7 @@ def _stage(label: str, fn, fallback):
         return fallback()
 
     try:
-        return call_with_deadline(fn, timeout=STAGE_SECONDS, on_timeout=timed_out, name=label)
+        return call_with_deadline(fn, timeout=timeout or STAGE_SECONDS, on_timeout=timed_out, name=label)
     except Exception as exc:
         log.warning("%s failed: %r", label, exc)
         run_summary.section_failed(label)
@@ -767,6 +784,7 @@ def new_report(generated: datetime) -> WeeklyReport:
 def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyReport:
     """Everything the report shows, as data. Never raises for a failing source."""
     log.info("Prices for %d stock(s)...", len(tickers))
+    filings = us_cfo.start(date.today())  # takes minutes, so it runs beside everything below
     prefetch_prices(tickers)
     generated = datetime.now()
     report = new_report(generated)
@@ -807,6 +825,10 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
         on_timeout=_stock_timed_out,
     )
     _save_seen_safely(seen)
+    if filings is not None:
+        report.us_cfo = _stage(
+            "US finance chiefs", lambda: collect_us_cfo(filings), lambda: UsCfoList(failed=True), timeout=US_CFO_SECONDS
+        )
     _step("Short interest state", lambda: save_registers_state(registers))
     # Everything below reads the collected data, so it is made safe to read first.
     clean(report)
@@ -854,9 +876,17 @@ def collect_registers() -> Registers:
     return registers
 
 
+def collect_us_cfo(filings: us_cfo.Reading) -> UsCfoList:
+    """The week's American CFO purchases, once the filings are read."""
+    found = filings.result()
+    if found.failed:
+        run_summary.section_failed("US finance chiefs")
+    return found
+
+
 def _cluster_lines(stocks: list[StockSnapshot]) -> list[str]:
     """The summary line naming stocks where several insiders bought."""
-    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.cluster]
+    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.new_cluster]
     if not clustered:
         return []
     clusters = [(stock.ticker, stock.insider_buying.people) for stock in clustered]

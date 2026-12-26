@@ -35,12 +35,13 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `cli.py` | Interactive menu and one-off commands (`report [--open]`, `open`, `list`, `add`, `remove`); `run()` is the `weekly-close` entry point |
 | `market_data.py` | Prices, metrics (incl. currency), performance via yfinance. Performance values are **fractions** (0.02 = 2%) |
 | `yahoo.py` | One `yf.Ticker` and `.info` per symbol inside `run_cache()` (the report run); every yfinance call goes through it. Tests patch `weekly_close.yahoo.yf.Ticker` |
-| `fi_registers.py` | Finansinspektionen's insider register (CSV export) and net short positions (the table on FI's register page, the aggregate file as fallback), fetched once per run for all issuers and matched to stocks by company name (`issuer_key`); insider purchases with cluster buys, short interest with the weekly change (state in `short_interest.json` next to the seen-news file). Network functions return `None` instead of raising |
+| `fi_registers.py` | Finansinspektionen's insider register (CSV export) and net short positions (the table on FI's register page, the aggregate file as fallback), fetched once per run for all issuers and matched to stocks by company name (`issuer_key`); insider purchases of the last 30 days with cluster buys, short interest with the weekly change (state in `short_interest.json` next to the seen-news file). Network functions return `None` instead of raising |
 | `fundamentals.py` | EV/EBIT, gross profit to assets, ROIC, operating margin trend and the balance sheet measures (Piotroski F-score, net debt / EBITDA, interest cover, FCF yield, dividend cover) from yfinance's yearly statements, and 12-1 month momentum from a 13-month price history. Pure `*_from` functions plus `fetch_fundamentals` / `fetch_momentum`, which never raise |
 | `estimates.py` | Latest earnings surprise and analyst estimate revisions from yfinance (pure `*_from` functions plus `fetch_estimates`, which never raises and returns None without data) |
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/buybacks.py` | Combines a company's weekly share buyback notices into one release with the total bought |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
+| `news/yahoo_press.py` | Press releases from Yahoo's newswire list, asked only when Cision has no recent ones; keeps those that name the company up front |
 | `news/nasdaq_stockholm.py` | Mostly placeholders (parked) |
 | `llm/client.py` | `LLM_PROVIDER` setting and `LLMProvider` interface, prompt building, Gemini call (raw `urllib`, `v1beta`, one retry when busy), AI outlook as structured JSON (`OUTLOOK_SCHEMA`; `generate_ai_outlook` returns a dict), rule-based fallback; the API key is read at call time |
 | `report/builder.py` | Collects the run into a `WeeklyReport` (fetching, computing, charts; stocks in parallel) and saves `.json`, `.md` and `.html`; `generate_weekly_report` is the run. No wording or layout here |
@@ -62,8 +63,12 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/glossary.py`, `report/glossary.toml` | The glossary as data (term, meaning, keep in mind, plain definition); generates `docs/metrics-glossary.md` |
 | `report/html.py` | Page style (`STYLE`) and the command that rebuilds a report's HTML page from its `.json` |
 | `history.py` | Each week's numbers per stock (`history/YYYY-WW.json` next to the seen-news file) and the "What changed since week N" lines from the newest earlier week; `apply_history` runs in `save_report_files` and never raises |
-| `seen_news.py` | Which news items earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
+| `seen_news.py` | Which news items and press releases earlier reports showed (JSON state file, `WEEKLY_CLOSE_STATE_PATH`), so reports mark what is new |
 | `email_delivery.py` | Emails a report over SMTP with SSL: the HTML teaser (`email.html.j2` / `email.txt.j2`) from the report's `.json`, linking to `WEEKLY_CLOSE_WEB_URL/YYYY-WW/`; settings from `WEEKLY_CLOSE_SMTP_*` / `WEEKLY_CLOSE_EMAIL_TO`; `--dry-run` writes `.eml` |
+| `insider_alert.py` | Daily email of new insider purchases in watchlist stocks ([docs](docs/insider-signals.md)); `insider_alerts.json` next to the seen-news file holds hashes of what was seen; `--dry-run`. Run by `.github/workflows/insider-alert.yml`, off unless `INSIDER_ALERT_ENABLED` is `true` |
+| `nordic_insiders.py`, `insider_notices.py` | Insider purchases for `.OL`, `.CO` and `.HE` tickers: the first lists the exchanges' announcements (NewsWeb, Nasdaq) once per run and picks the company's, the second turns an announcement's text into `Purchase` objects (pure functions). `insider_forms.py` reads the EU form out of the PDFs Danish companies attach, by where the text stands on the page. Used by `insider_alert.py` only, never the report: Oslo Børs allows private use only and the report is public. Tests patch `nordic_insiders._get` |
+| `us_cfo.py` | The list of American CFO purchases outside the watchlist: reads every Form 4 of the last seven days from the SEC in a background thread started by `collect_report` (minutes; at most 7 requests a second), keeps the days in `us_filings.json` next to the seen-news file, then picks CFOs and asks Yahoo for prices. Off without `SEC_CONTACT`. Tests patch `weekly_close.us_cfo.start` |
+| `report/insiders.py` | One company's insider purchases as data and as a sentence, shared by the report and the alert. Facts only: no score passed the backtest (`scripts/backtest_insiders.py`) |
 | `push.py` | Optional ntfy phone push of the week's flagged moves (`WEEKLY_CLOSE_NTFY_TOPIC`); one message per report, none in a quiet week; `--dry-run` |
 | `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search`. A line may end with `| thesis: ...; watch: ...` |
 | `thesis.py` | Thesis tracker: parses the watch rule (`operating_margin > 6% and pe < 15`) and checks it against a stock each week (pure functions) |
@@ -76,7 +81,7 @@ Outside the package: `tests/` (`unittest`, file names mirror modules; must pass 
 ## Commands
 
 ```powershell
-uv sync                                         # install (add --extra pdf for PDF extraction)
+uv sync                                         # install
 uv run weekly-close                             # run the CLI (or: uv run python -m weekly_close)
 uv run weekly-close report --no-outlook          # one-off report, prints its path (see --help)
 uv run python -m unittest discover -s tests     # tests (CI runs the same)
@@ -95,6 +100,7 @@ Env vars:
 - `WEEKLY_CLOSE_NO_LLM_CACHE=1`: skip the 24-hour outlook cache in `output/llm_cache.json`, e.g. while changing the prompt.
 - `WEEKLY_CLOSE_AUDIENCE=standard|beginner` (default `standard`; `report --beginner` does the same): beginner mode for the Markdown and HTML.
 - `WEEKLY_CLOSE_STATE_PATH`: where the seen-news memory is kept (default `output/seen_news.json`). Last week's short interest (`short_interest.json`) and the weekly history (`history/`) are kept in the same folder.
+- `SEC_CONTACT`: email address the SEC asks automated readers for; turns on the list of American CFO purchases. The Sunday run uses `WEEKLY_CLOSE_SMTP_USER` for it. Sent to sec.gov only; never log it.
 - `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. `WEEKLY_CLOSE_WEB_URL`: the web edition's root, which the email links to. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 - `WEEKLY_CLOSE_SITE_NOTICE`: a banner line on every web edition page (the public demo says its prices are sample data); unset, no banner.
 - `WEEKLY_CLOSE_NTFY_TOPIC` (and optional `WEEKLY_CLOSE_NTFY_SERVER`, `WEEKLY_CLOSE_EDITION_URL`): phone push. Never post from tests: `send` takes a `post` function to mock.

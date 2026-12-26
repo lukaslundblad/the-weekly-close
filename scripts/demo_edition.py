@@ -48,10 +48,20 @@ REPORT_TEXT = ("Interim report January-September 2026. Adjusted net asset value 
 fx.PRESS["Investor AB"] = [{"title": "Investor interim report January-September 2026",
     "link": "https://news.cision.com/investor/r/q3", "pubDate": "2026-10-17T07:00:00+00:00",
     "type": "FinancialReport", "content": REPORT_TEXT}]
+from weekly_close.report.model import CfoPurchase, UsCfoList  # noqa: E402
 from weekly_close.watchlist import Entry  # noqa: E402
 fx.WATCHLIST.extend([Entry("INVE-B.ST", "Investor AB", None, None), Entry("ATCO-A.ST", "Atlas Copco AB", None, None)])
 TICKERS = ["SWEC-B.ST", "VOLV-B.ST", "INVE-B.ST", "ATCO-A.ST", "NOPRICE.ST", "BROKEN.ST"]
 LENS_ANSWER = json.dumps({"nav_per_share": {"value": 333, "quote": "Adjusted net asset value amounted to SEK 1,020 bn (SEK 333 per share) on September 30, 2026."}})
+
+
+def us_purchases() -> UsCfoList:
+    """Two invented American companies, so the list outside the watchlist shows."""
+    link = "https://www.sec.gov/edgar/search/"
+    return UsCfoList(count=2, purchases=[
+        CfoPurchase("DEMOH", "Demo Harbor Foods, Inc.", "Packaged Foods", "2026-12-03", 412_500.0, 27.5, 28.1, link),
+        CfoPurchase("DEMOT", "Demo Timber Corp.", "Lumber & Wood Production", "2026-12-01", 96_400.0, 12.05, 11.8, link),
+    ])
 
 
 def run(now: dt.datetime) -> str:
@@ -81,11 +91,13 @@ def run(now: dt.datetime) -> str:
         sp("fetch_index_data", side_effect=lambda s, days: fx.HISTORIES.get(s)),
         sp("fetch_stock_metrics", side_effect=fx._metrics),
         sp("collect_registers", side_effect=fx._registers),
+        patch("weekly_close.us_cfo.start", return_value=MagicMock(**{"result.side_effect": us_purchases})),
         sp("fetch_fundamentals", side_effect=lambda t: dict(fx.FUNDAMENTALS.get(t, {}))),
         sp("fetch_momentum", side_effect=lambda t: fx.MOMENTUM.get(t)),
         sp("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in fx.NEWS.get(t, [])]),
         sp("fetch_company_snapshot", side_effect=lambda t: dict(fx.SNAPSHOTS.get(t, {}))),
         sp("fetch_company_press_releases", side_effect=fx._press),
+        sp("fetch_yahoo_press_releases", return_value=[]),
         sp("fetch_basic_ownership_info", side_effect=lambda t: dict(fx.OWNERSHIP.get(t, {}))),
         sp("fetch_insider_transactions", side_effect=lambda t, max_items=5: fx.INSIDERS.get(t, [])),
         sp("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: fx.ANALYSTS.get(t, [])),

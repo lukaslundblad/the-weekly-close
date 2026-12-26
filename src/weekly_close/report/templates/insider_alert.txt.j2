@@ -1,0 +1,27 @@
+{{ "Insiders bought shares" if bought else "Insider announcement to read" }}, {{ today | long_date }}
+{% for a in alerts %}
+
+{{ a.name | upper }} ({{ a.ticker }}{% if a.price is not none %}, {{ a.price | currency(a.currency) }}{% endif %})
+{% if a.buying %}
+
+{{ a.buying | buying_text }}
+
+{% for p in a.buying.purchases %}
+- {{ p.day | short_date }}: {{ p.person }}{% if p.role %} ({{ p.role }}{% if p.related %}, through a relative or own company{% endif %}){% endif %}, {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}
+
+{% endfor %}
+{% if a.buying.count > a.buying.purchases | length %}
+- and {{ a.buying.count - a.buying.purchases | length }} more
+{% endif %}
+{% endif %}
+{% for n in a.unread %}
+
+An announcement of insiders' trades from {{ n.day | short_date }} could not be read, so it may be a purchase or a sale. Read it at {{ n.source }}: {{ n.link }}
+{% endfor %}
+{% endfor %}
+{% if web_url %}
+
+The Weekly Close: {{ web_url }}
+{% endif %}
+
+{{ insider_note }} Source: {{ sources }}.
