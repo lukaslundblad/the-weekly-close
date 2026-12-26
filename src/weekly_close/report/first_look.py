@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from weekly_close.report.formatting import format_compact
 from weekly_close.report.model import BusinessYear, FirstLook
@@ -37,53 +38,52 @@ def _join(words: list[str]) -> str:
     return " and ".join(filter(None, [", ".join(words[:-1]), words[-1]]))
 
 
-def _ends(look: FirstLook, value) -> tuple[BusinessYear, BusinessYear] | None:
-    """The first and last year with ``value``, when there are two."""
-    known = [year for year in look.years if value(year) is not None]
-    return (known[0], known[-1]) if len(known) > 1 else None
+def _known(look: FirstLook, value: Callable[[BusinessYear], float | None]) -> list[tuple[int, float]]:
+    """The years that have ``value``, with it, oldest first."""
+    return [(year.year, number) for year in look.years if (number := value(year)) is not None]
 
 
 def sales_line(look: FirstLook) -> str | None:
-    ends = _ends(look, lambda y: y.sales)
-    if ends is None or ends[0].sales <= 0 or ends[1].sales <= 0:
+    known = _known(look, lambda y: y.sales)
+    if len(known) < 2 or known[0][1] <= 0 or known[-1][1] <= 0:
         return None
-    first, last = ends
-    now, before = format_compact(last.sales, look.currency), format_compact(first.sales)
-    change = last.sales / first.sales - 1
+    (first, before), (last, now) = known[0], known[-1]
+    change = now / before - 1
     if abs(change) < SAME:
-        return f"Sales were {now} in {last.year}, about the same as in {first.year}."
-    yearly = (last.sales / first.sales) ** (1 / (last.year - first.year)) - 1 if last.year > first.year else change
-    pace = f", about {abs(yearly) * 100:.0f}% a year" if last.year - first.year > 1 and abs(yearly) >= 0.01 else ""
-    return f"Sales {'grew' if change > 0 else 'fell'} from {before} in {first.year} to {now} in {last.year}{pace}."
+        return f"Sales were {format_compact(now, look.currency)} in {last}, about the same as in {first}."
+    yearly = (now / before) ** (1 / (last - first)) - 1 if last - first > 1 else 0.0
+    pace = f", about {abs(yearly) * 100:.0f}% a year" if abs(yearly) >= 0.01 else ""
+    return (f"Sales {'grew' if change > 0 else 'fell'} from {format_compact(before)} in {first} "
+            f"to {format_compact(now, look.currency)} in {last}{pace}.")
 
 
 def margin_text(look: FirstLook) -> str | None:
-    ends = _ends(look, margin)
-    if ends is None:
+    known = _known(look, margin)
+    if len(known) < 2:
         return None
-    first, last = ends
-    return f"The operating margin was {margin(last) * 100:.1f}% in {last.year}, against {margin(first) * 100:.1f}% in {first.year}."
+    (first, before), (last, now) = known[0], known[-1]
+    return f"The operating margin was {now * 100:.1f}% in {last}, against {before * 100:.1f}% in {first}."
 
 
 def profit_line(look: FirstLook) -> str | None:
     """Net profit, for companies whose sales say little; and years with a loss for all."""
-    known = [year for year in look.years if year.net_profit is not None]
+    known = _known(look, lambda y: y.net_profit)
     if not known:
         return None
-    losses = [str(year.year) for year in known if year.net_profit < 0]
+    losses = [str(year) for year, profit in known if profit < 0]
     if len(losses) == len(known) > 1:
         return f"It made a loss every year from {losses[0]} to {losses[-1]}."
     lost = f"It made a loss in {_join(losses)}." if losses else ""
-    if _ends(look, lambda y: y.sales) is not None or len(known) < 2:
+    if len(_known(look, lambda y: y.sales)) > 1 or len(known) < 2:
         return lost or None
-    first, last = known[0], known[-1]
-    if last.net_profit <= 0:
+    (first, before), (last, now) = known[0], known[-1]
+    if now <= 0:
         return lost
-    if first.net_profit <= 0:
-        return f"Net profit was {format_compact(last.net_profit, look.currency)} in {last.year}. {lost}".strip()
-    verb = "about the same as" if abs(last.net_profit / first.net_profit - 1) < SAME else "against"
-    text = f"Net profit was {format_compact(last.net_profit, look.currency)} in {last.year}, {verb} {format_compact(first.net_profit)} in {first.year}."
-    return f"{text} {lost}".strip()
+    text = f"Net profit was {format_compact(now, look.currency)} in {last}"
+    if before <= 0:
+        return f"{text}. {lost}".strip()
+    verb = "about the same as" if abs(now / before - 1) < SAME else "against"
+    return f"{text}, {verb} {format_compact(before)} in {first}. {lost}".strip()
 
 
 def shares_line(look: FirstLook) -> str | None:

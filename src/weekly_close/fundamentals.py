@@ -96,12 +96,11 @@ def sales_values(statement: pd.DataFrame | None) -> list[float | None]:
     than twice its sales. Gross profit plus cost of sales is the real total.
     """
     total = statement_values(statement, ("Total Revenue",))
-    if total:
-        return total
     gross, cost = statement_values(statement, GROSS_PROFIT_ROWS), statement_values(statement, COST_OF_SALES_ROWS)
     if gross and cost:
-        return [g + c if g is not None and c is not None else None for g, c in zip(gross, cost, strict=True)]
-    return statement_values(statement, ("Operating Revenue",))
+        added = [g + c if g is not None and c is not None else None for g, c in zip(gross, cost, strict=True)]
+        return [t if t is not None else a for t, a in zip(total, added, strict=True)] if total else added
+    return total or statement_values(statement, ("Operating Revenue",))
 
 
 def _sortable(columns) -> bool:

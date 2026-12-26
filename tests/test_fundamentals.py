@@ -61,6 +61,8 @@ class TestStatementValues(unittest.TestCase):
                           "Cost Of Revenue": [58.8, 44.5, 35.8]})
         self.assertEqual(sales_values(novo), [250.3 + 58.8, 245.9 + 44.5, None])
         self.assertEqual(sales_values(novo.loc[["Operating Revenue"]]), [729.4, 680.6, 608.6])
+        novo.loc["Total Revenue"] = [309.0, None, None]
+        self.assertEqual(sales_values(novo), [309.0, 245.9 + 44.5, None])
         self.assertEqual(sales_values(None), [])
 
     def test_nan_is_none(self):
