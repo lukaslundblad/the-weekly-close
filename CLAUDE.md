@@ -39,6 +39,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `fundamentals.py` | EV/EBIT, gross profit to assets, ROIC, operating margin trend and the balance sheet measures (Piotroski F-score, net debt / EBITDA, interest cover, FCF yield, dividend cover) from yfinance's yearly statements, and 12-1 month momentum from a 13-month price history. Pure `*_from` functions plus `fetch_fundamentals` / `fetch_momentum`, which never raise |
 | `estimates.py` | Latest earnings surprise and analyst estimate revisions from yfinance (pure `*_from` functions plus `fetch_estimates`, which never raises and returns None without data) |
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
+| `news/buybacks.py` | Combines a company's weekly share buyback notices into one release with the total bought |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
 | `news/company_pages.py` | Press releases from a company's own investor pages, for the few listed in `COMPANY_PAGES`; asked after Cision and before Yahoo |
 | `news/yahoo_press.py` | Press releases from Yahoo's newswire list, asked only when neither has recent ones; keeps those that name the company up front |

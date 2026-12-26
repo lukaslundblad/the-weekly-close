@@ -16,6 +16,7 @@ from typing import Literal
 import yfinance as yf
 
 from weekly_close import run_summary
+from weekly_close.market_data import close_a_week_before
 from weekly_close.report.formatting import drop_zero_sign
 from weekly_close.report.model import WorldMarkets, WorldMove
 
@@ -96,7 +97,12 @@ def fetch_world_closes(markets: tuple[Market, ...] = WORLD_MARKETS, period: str 
 def _change(closes, lookback: int, kind: ChangeKind) -> float | None:
     if len(closes) <= lookback:
         return None
-    start, end = float(closes.iloc[-1 - lookback]), float(closes.iloc[-1])
+    return _difference(float(closes.iloc[-1 - lookback]), float(closes.iloc[-1]), kind)
+
+
+def _difference(start: float | None, end: float, kind: ChangeKind) -> float | None:
+    if start is None:
+        return None
     if kind == "points":
         return end - start
     return (end - start) / start if start else None
@@ -125,7 +131,8 @@ def _ratio(change: float | None, typical: float | None) -> float | None:
 
 def summarize_market(market: Market, closes) -> MarketMove:
     day = _change(closes, 1, market.change)
-    week = _change(closes, TRADING_DAYS_PER_WEEK, market.change)
+    week_start = close_a_week_before(closes) if len(closes) > TRADING_DAYS_PER_WEEK else None
+    week = _difference(week_start, float(closes.iloc[-1]), market.change)
     return MarketMove(
         market=market,
         last=float(closes.iloc[-1]),
