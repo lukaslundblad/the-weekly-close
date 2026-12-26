@@ -300,6 +300,30 @@ class Dividends:
 
 
 @dataclass
+class PeerCompany:
+    """One company's numbers for the comparison, all from the same Yahoo fields (``peers.py``)."""
+
+    ticker: str
+    name: str
+    pe_ratio: float | None = None
+    ev_to_ebitda: float | None = None
+    price_to_book: float | None = None
+    operating_margin: float | None = None  # a fraction, last 12 months
+    sales_growth: float | None = None  # a fraction, latest quarter on the same one last year
+    return_on_equity: float | None = None  # a fraction
+
+
+@dataclass
+class PeerComparison:
+    """The stock next to similar companies."""
+
+    own: PeerCompany
+    companies: list[PeerCompany] = field(default_factory=list)
+    basis: str = ""  # what makes them similar: "car makers", "your own choice"
+    kind: str = ""  # "investment", "financial" or other: which numbers are worth comparing
+
+
+@dataclass
 class LensFigure:
     key: str  # "nav_per_share", "loan_to_value", ...
     label: str
@@ -352,6 +376,7 @@ class StockSnapshot:
     scorecard: list[Score] = field(default_factory=list)  # empty: no prices, or reports before the scorecard
     signals: list[str] = field(default_factory=list)  # this week's events, plain sentences
     thesis: Thesis | None = None  # None: no thesis in the watchlist
+    peers: PeerComparison | None = None  # None: too few similar companies with numbers
     sector_lens: SectorLens | None = None  # investment companies, property companies and banks only
 
     @property

@@ -57,6 +57,14 @@ fx.DIVIDENDS["ATCO-A.ST"] = dividends_from(
     [(dt.date(y, m, d), a) for y, m, d, a in (
         (2024, 4, 25, 1.25), (2024, 10, 18, 1.25), (2025, 4, 30, 1.5), (2025, 10, 17, 1.5),
         (2026, 4, 29, 1.4), (2026, 10, 16, 1.4))], fx.NOW.date(), dt.date(2027, 4, 28), 0.48)
+from weekly_close.report.model import PeerCompany, PeerComparison  # noqa: E402
+fx.PEERS["INVE-B.ST"] = PeerComparison(
+    own=PeerCompany("INVE-B.ST", "Investor AB (publ)", 8.1, None, 0.92),
+    companies=[PeerCompany("INDU-C.ST", "AB Industrivärden (publ)", 6.2, None, 0.95),
+               PeerCompany("LATO-B.ST", "Investment AB Latour (publ)", 30.1, None, 3.8),
+               PeerCompany("LUND-B.ST", "L E Lundbergföretagen AB (publ)", 11.4, None, 1.02),
+               PeerCompany("KINV-B.ST", "Kinnevik AB", None, None, 0.71)],
+    basis="Swedish investment companies", kind="investment")
 from weekly_close.watchlist import Entry  # noqa: E402
 fx.WATCHLIST.extend([Entry("INVE-B.ST", "Investor AB", None, None), Entry("ATCO-A.ST", "Atlas Copco AB", None, None)])
 TICKERS = ["SWEC-B.ST", "VOLV-B.ST", "INVE-B.ST", "ATCO-A.ST", "NOPRICE.ST", "BROKEN.ST"]
@@ -103,6 +111,7 @@ def run(now: dt.datetime) -> str:
         sp("prefetch_prices"),
         sp("load_watchlist", side_effect=lambda: list(fx.WATCHLIST)),
         sp("fetch_dividends", side_effect=lambda t: fx.DIVIDENDS.get(t)),
+        sp("fetch_peers", side_effect=lambda t, chosen=(), kind=None: fx.PEERS.get(t)),
         sp("fetch_estimates", side_effect=lambda t: fx.ESTIMATES.get(t)),
         patch("weekly_close.rates._get_json", side_effect=fx._riksbank),
         patch("weekly_close.world.fetch_world_closes", side_effect=fx._world_closes),

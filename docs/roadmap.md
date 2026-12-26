@@ -25,6 +25,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 | Item | What it needs |
 |------|---------------|
 | Dividends | Built: what each stock pays, when, and whether it grows |
+| Similar companies | Built: price, margin and growth next to companies in the same business |
 | AI texts on the stock cards | A free Gemini key as the `GEMINI_API_KEY` secret; the code is there |
 | Press releases for companies on neither Cision nor Yahoo | A free personal feed from MFN, see below |
 
@@ -35,6 +36,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 
 - US filings (SEC/EDGAR), Avanza support, finishing the Nasdaq Stockholm fetcher, Q&A beyond the CLI.
 - Corporate actions (buybacks, splits), deeper first-time analysis of newly added stocks, sector peer comparison.
+- Corporate actions (dividends, buybacks, splits), deeper first-time analysis of newly added stocks.
 
 ## Open questions
 

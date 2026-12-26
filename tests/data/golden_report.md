@@ -147,6 +147,21 @@ No price data: NOPRICE.ST.
 - Free cash flow yield: 4.61%
 - Dividend cover (free cash flow): 1.9x
 
+### Similar companies
+
+Priced higher than similar companies: P/E 18.5 against 16.0, EV/EBITDA 12.4 against 9.1.
+
+| Company | P/E | EV/EBITDA | Operating margin | Sales growth |
+| --- | ---: | ---: | ---: | ---: |
+| **Sweco AB (publ)** | 18.5 | 12.4 | 10.4% | 6.1% |
+| AFRY AB | 14.2 | 9.1 | 7.1% | 1.2% |
+| Rejlers AB (publ) | 15.8 | 8.7 | 8.2% | 4.8% |
+| WSP Global Inc. | 29.6 | 15.3 | 9.3% | 8.2% |
+| Arcadis NV | 16.1 | – | 8.8% | -0.4% |
+| *Middle of the 4* | 16.0 | 9.1 | 8.5% | 3.0% |
+
+*Group: engineering consultants. Sales growth is the latest quarter against the same one a year before.*
+
 ### Dividends
 
 - 2026: 3.70 SEK per share · raised at least 5 years in a row (+12.12% on 2025)

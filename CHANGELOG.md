@@ -7,6 +7,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - **Dividends:** a table with what each stock paid per share over the latest full year, the yield, whether that went up or down and for how many years in a row, and when it usually pays. Each stock's section adds the earlier years, the share of earnings paid out and the next ex-dividend day once it is announced. Beginner mode puts the change in plain words.
+- **Similar companies:** each stock's price measures next to three to six companies in the same business, with their margins and growth, and one line on the card saying whether it is priced higher or lower than the middle of them. The companies are picked by hand for some stocks (`peers.toml`), can be set per stock in the watchlist (`peers: SAND.ST, METSO.HE` after the `|`), and are otherwise Nordic companies in the same Yahoo industry.
 
 ## [0.3.0] - 2026-12-27
 

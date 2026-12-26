@@ -181,6 +181,11 @@ article.card:target { border-color:var(--ink); }
 .card-more ul.metrics { list-style:none; padding:0; font-size:14px; font-variant-numeric:tabular-nums; }
 .metrics li { display:flex; justify-content:space-between; gap:16px; padding:5px 0; border-bottom:1px solid var(--hair); }
 .metrics li span:last-child { text-align:right; }
+.scroll { overflow-x:auto; }
+.peers { font-size:13px; }
+.peers th { text-transform:none; letter-spacing:0; white-space:normal; vertical-align:bottom; }
+.peers th:first-child, .peers td:first-child { padding-left:0; }
+.peers .own td, .peers .middle td { font-weight:600; }
 .card > p, .card > ul { margin:0; padding:0 20px 18px; color:var(--muted); }
 .pricechart { margin:8px 0 0; }
 .pricechart .ranges { display:flex; gap:4px; margin-bottom:4px; }

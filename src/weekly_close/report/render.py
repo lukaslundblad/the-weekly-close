@@ -35,6 +35,7 @@ from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, 
 from weekly_close.report.glossary import load_glossary
 from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
 from weekly_close.report import dividends as dividend_words
+from weekly_close.report import peers as peer_words
 from weekly_close.report.insiders import buying_text
 from weekly_close.report.model import Event, StockSnapshot, WeeklyReport, WorldMarkets, WorldMove
 from weekly_close.report.sparkline import sparkline_svg
@@ -353,6 +354,11 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         pays_dividend=dividend_words.pays,
         lens_value=lens_value,
         nav_gap=nav_gap,
+        peer_price=peer_words.price_line,
+        peer_business=peer_words.business_line,
+        peer_columns=peer_words.columns,
+        peer_value=peer_words.value_text,
+        peer_middle=peer_words.middle_text,
         lens_name=lambda kind: {"investment": "investment company", "property": "property company"}.get(kind, kind),
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),

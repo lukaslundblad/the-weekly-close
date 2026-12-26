@@ -50,6 +50,12 @@
 </dl>
 </section>
 {% endif %}
+{% if s.peers and s.peers | peer_price %}
+<section class="card-block" aria-label="Against similar companies">
+<h3>Against similar companies{{ tip("similar_companies") }} <span class="hint">{{ s.peers.basis }}</span></h3>
+<p>{{ s.peers | peer_price(short=true) }}{% if s.peers | peer_business %} {{ s.peers | peer_business }}{% endif %}</p>
+</section>
+{% endif %}
 {% if s.thesis %}
 <section class="card-block" aria-label="Your thesis">
 <h3>Your thesis{{ tip("thesis") }}{% if s.thesis.checks %}: {{ s.thesis.holds | verdict }}{% endif %}</h3>

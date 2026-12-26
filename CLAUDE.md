@@ -39,6 +39,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `fundamentals.py` | EV/EBIT, gross profit to assets, ROIC, operating margin trend and the balance sheet measures (Piotroski F-score, net debt / EBITDA, interest cover, FCF yield, dividend cover) from yfinance's yearly statements, and 12-1 month momentum from a 13-month price history. Pure `*_from` functions plus `fetch_fundamentals` / `fetch_momentum`, which never raise |
 | `estimates.py` | Latest earnings surprise and analyst estimate revisions from yfinance (pure `*_from` functions plus `fetch_estimates`, which never raises and returns None without data) |
 | `dividends.py`, `report/dividends.py` | Dividends per share by calendar year from the payments in Yahoo's price history (pure `dividends_from`, `fetch_dividends` never raises), comparing finished years only and keeping one-off payments apart; and the same in words. `None` is not known, no years is "pays none" |
+| `peers.py`, `peers.toml`, `report/peers.py` | Similar companies: who they are (watchlist line, then the hand-picked list, then the same Yahoo industry in the Nordics), the same `.info` numbers for each, and the comparison in words and columns. One request per peer |
 | `company_data.py` | yfinance company profile, news, ownership, insiders, analyst counts, earnings calendar |
 | `news/buybacks.py` | Combines a company's weekly share buyback notices into one release with the total bought |
 | `news/cision.py` | Cision RSS press releases: classification and full-text/PDF extraction ([docs](docs/news-miner.md)) |
@@ -69,7 +70,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `insider_alert.py` | Daily email of new insider purchases in watchlist stocks ([docs](docs/insider-signals.md)); `insider_alerts.json` next to the seen-news file holds hashes of what was seen; `--dry-run`. Run by `.github/workflows/insider-alert.yml`, off unless `INSIDER_ALERT_ENABLED` is `true` |
 | `report/insiders.py` | One company's insider purchases as data and as a sentence, shared by the report and the alert. Facts only: no score passed the backtest (`scripts/backtest_insiders.py`) |
 | `push.py` | Optional ntfy phone push of the week's flagged moves (`WEEKLY_CLOSE_NTFY_TOPIC`); one message per report, none in a quiet week; `--dry-run` |
-| `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search`. A line may end with `| thesis: ...; watch: ...` |
+| `watchlist.py` | Watchlist file (`watchlist.txt`): read, write, one-time move from the database; company-name search via `yf.Search`. A line may end with `| thesis: ...; watch: ...; peers: ...` |
 | `thesis.py` | Thesis tracker: parses the watch rule (`operating_margin > 6% and pe < 15`) and checks it against a stock each week (pure functions) |
 | `storage.py` | SQLite (`bot_data.db`, local only, gitignored): saved reports; its watchlist table is only read once, to move it to `watchlist.txt` |
 | `holdings.py` | Private holdings page: `holdings.txt` (gitignored, `WEEKLY_CLOSE_HOLDINGS_PATH`) valued at a report's prices into `holdings.html`; never part of the report data or web edition |
