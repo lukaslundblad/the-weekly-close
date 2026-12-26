@@ -4,8 +4,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from weekly_close.holdings import Holding, holdings_path, main, parse_holdings, portfolio
-from weekly_close.report.model import OverviewRow, Performance, StockSnapshot, WeeklyReport
+from weekly_close.holdings import Holding, holdings_path, main, parse_holdings, portfolio, render_page
+from weekly_close.report.model import Dividends, DividendYear, OverviewRow, Performance, StockSnapshot, WeeklyReport
 
 
 def _report() -> WeeklyReport:
@@ -48,6 +48,27 @@ class TestPortfolio(unittest.TestCase):
         self.assertAlmostEqual(sek.week_change, 200.0)
         self.assertEqual([t.currency for t in book.totals], ["SEK", "DKK"])
         self.assertEqual(book.unpriced, ["GONE.ST"])
+
+
+class TestDividends(unittest.TestCase):
+    def test_a_year_of_dividends(self):
+        report = _report()
+        report.stocks = [
+            StockSnapshot("BRAV.ST", name="Bravida", currency="SEK", dividends=Dividends(
+                years=[DividendYear(2025, 3.75), DividendYear(2026, 3.8, extra=2.0)], months=[4], last_day="2026-04-25")),
+            StockSnapshot("NOVO-B.CO", name="Novo Nordisk", currency="DKK", dividends=Dividends()),
+        ]
+        book = portfolio([Holding("BRAV.ST", 10, 76.0), Holding("NOVO-B.CO", 1, 400.0), Holding("X.ST", 1, 1.0)], report)
+        self.assertEqual({p.ticker: p.dividends for p in book.positions}, {"BRAV.ST": 38.0, "NOVO-B.CO": 0.0, "X.ST": None})
+        self.assertEqual([t.dividends for t in book.totals], [38.0, 0.0])
+        page = render_page(report, book)
+        self.assertIn("Dividends: about 38.00 SEK a year.", page)
+        self.assertIn('<td>Bravida</td><td class="extra" align="right">3.80 SEK</td><td align="right">38.00 SEK</td><td align="right">5.00%</td>'
+                      "<td>usually Apr</td>", page)
+        self.assertEqual(page.count("Novo Nordisk"), 1)
+
+    def test_no_section_without_any(self):
+        self.assertNotIn("<h2>Dividends</h2>", render_page(_report(), portfolio([Holding("BRAV.ST", 10, 80.0)], _report())))
 
 
 class TestCommand(unittest.TestCase):

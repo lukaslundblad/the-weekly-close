@@ -70,7 +70,7 @@ List what you own in `holdings.txt` (gitignored), one `TICKER SHARES AVERAGE_PRI
 uv run python -m weekly_close.holdings     # writes output/holdings.html from the newest report
 ```
 
-The page shows each position's value, gain since purchase and change this week, with totals per currency. Holdings are never written into the report data or the web edition.
+The page shows each position's value, gain since purchase, change this week and what it pays in dividends a year, with totals per currency. Holdings are never written into the report data or the web edition.
 
 ## Optional: email the report
 

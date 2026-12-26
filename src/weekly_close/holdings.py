@@ -10,7 +10,8 @@ average price paid, in the stock's currency. ``#`` starts a comment::
 
 ``python -m weekly_close.holdings [report.json]`` reads the newest report's
 prices and writes ``holdings.html`` next to it, with each position's value,
-gain since purchase and change this week, and totals per currency. The
+gain since purchase, change this week and yearly dividend, and totals per
+currency. The
 report data and the web edition never contain holdings, so publishing the
 site can't publish them; keep this page and the file on your own computer
 (or a private target only).
@@ -25,7 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Sequence
 
-from weekly_close.report.model import WeeklyReport
+from weekly_close.report.dividends import next_text, pays
+from weekly_close.report.model import StockSnapshot, WeeklyReport
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +51,14 @@ class Position:
     currency: str | None
     last: float | None  # None: no price in this report
     one_week: float | None = None
+    name: str = ""  # the company's, or the ticker
+    dividend_per_share: float | None = None  # the latest full year's; None: not known, 0: pays none
+    next_dividend: str = ""  # "Thu 15 Apr", or the months it usually comes in
+
+    @property
+    def dividends(self) -> float | None:
+        """What the position would pay in a year if the dividend stays the same."""
+        return None if self.dividend_per_share is None else self.shares * self.dividend_per_share
 
     @property
     def cost(self) -> float:
@@ -80,6 +90,7 @@ class Totals:
     cost: float = 0.0
     value: float = 0.0
     week_change: float = 0.0
+    dividends: float = 0.0
 
     @property
     def gain(self) -> float:
@@ -126,6 +137,16 @@ def parse_holdings(text: str) -> tuple[list[Holding], list[str]]:
     return list(holdings.values()), problems
 
 
+def _dividend(stock: StockSnapshot | None) -> tuple[float | None, str]:
+    """The latest full year's dividend per share without one-offs, and when the next one comes."""
+    if stock is None or stock.dividends is None:
+        return None, ""
+    if not pays(stock.dividends):
+        return 0.0, ""
+    years = stock.dividends.years
+    return (years[-1].amount if years else None), next_text(stock.dividends)
+
+
 def portfolio(holdings: list[Holding], report: WeeklyReport) -> Portfolio:
     """Value each holding at the report's prices, with totals per currency."""
     prices = {row.ticker: row for row in report.overview}
@@ -138,6 +159,8 @@ def portfolio(holdings: list[Holding], report: WeeklyReport) -> Portfolio:
         currency = row.currency if row else (stock.currency if stock else None)
         one_week = row.one_week if row else (stock.performance.one_week if stock else None)
         position = Position(holding.ticker, holding.shares, holding.average_price, currency, last, one_week)
+        position.name = (stock.name if stock else None) or holding.ticker
+        position.dividend_per_share, position.next_dividend = _dividend(stock)
         result.positions.append(position)
         if position.value is None:
             result.unpriced.append(holding.ticker)
@@ -146,6 +169,7 @@ def portfolio(holdings: list[Holding], report: WeeklyReport) -> Portfolio:
         total.cost += position.cost
         total.value += position.value
         total.week_change += position.week_change_value or 0.0
+        total.dividends += position.dividends or 0.0
     result.positions.sort(key=lambda p: p.value or 0.0, reverse=True)
     result.totals = list(totals.values())
     return result
