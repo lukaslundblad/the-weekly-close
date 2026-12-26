@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from weekly_close.news.cision import (
+    _classify_announcement,
     _is_financial_report,
     company_search_name,
     fetch_company_press_releases,
@@ -111,6 +112,16 @@ class TestFinancialReportDetection(unittest.TestCase):
             "Inbjudan till presentation av delårsrapport",
         ):
             self.assertFalse(_is_financial_report(title), title)
+
+
+class ComingQuarterTests(unittest.TestCase):
+    def test_a_forecast_for_a_coming_quarter_is_not_a_report(self):
+        title = "BTS Group expects significant increase in revenue in Q1 2027"
+        self.assertEqual(_classify_announcement(title, "2026-12-14T07:00:00Z"), "News")
+        self.assertEqual(_classify_announcement(title, "2027-04-01T07:00:00Z"), "FinancialReport")
+        self.assertEqual(_classify_announcement("Volvo Cars Q4 2026", "2027-02-05T07:00:00Z"), "FinancialReport")
+        self.assertEqual(_classify_announcement("Growth in Q3", "2026-11-04T07:00:00Z"), "FinancialReport")
+        self.assertEqual(_classify_announcement("Volvo Cars Q3 2026", None), "FinancialReport")
 
 
 if __name__ == "__main__":

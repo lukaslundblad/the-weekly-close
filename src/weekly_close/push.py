@@ -50,7 +50,7 @@ def alert_lines(report: WeeklyReport) -> list[str]:
             moves.append((abs(week) / usual, f"{stock.ticker} {week * 100:+.1f}% this week, {abs(week) / usual:.1f}x its usual move"))
     lines = [text for _, text in sorted(moves, reverse=True)]
     for stock in report.stocks:
-        if stock.insider_buying is not None and stock.insider_buying.cluster:
+        if stock.insider_buying is not None and stock.insider_buying.new_cluster:
             lines.append(f"{stock.ticker}: {stock.insider_buying.people} insiders bought shares")
     for move in report.world.moves:
         flag = world_flag(move, report.world.threshold)

@@ -6,8 +6,8 @@ issuers and matched to the watchlist by company name:
 - **PDMR transactions** (insynsregistret): every trade by people in leading
   positions, exported as CSV from ``marknadssok.fi.se``. Only purchases of
   shares count here, since research finds insider purchases predict returns
-  and sales do not. Several insiders buying within a short window (a
-  "cluster buy") is the strongest form of the signal.
+  and sales do not. Several insiders buying within the window is called a
+  "cluster buy".
 - **Net short positions** (blankningsregistret): the sum of all reported
   short positions of 0.1% or more per issuer, as an OpenDocument spreadsheet
   from ``www.fi.se``. The weekly change comes from the previous run's value,
@@ -32,7 +32,8 @@ import threading
 import urllib.parse
 import urllib.request
 import zipfile
-from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 from xml.etree import ElementTree
@@ -60,20 +61,30 @@ SHORT_AGGREGATE_URLS = (
 # FI returns at most this many rows per export; a full answer means rows were cut.
 INSIDER_EXPORT_CAP = 1000
 # Purchases published in this many days are shown; a cluster is counted in the same window.
-INSIDER_WINDOW_DAYS = 14
+INSIDER_WINDOW_DAYS = 30
+# One export covers this many days, which stays under the row cap in all but the busiest weeks.
+INSIDER_CHUNK_DAYS = 10
+# Exports fetched at a time: FI can take 15 seconds to answer, whatever the size.
+INSIDER_WORKERS = 3
+INSIDER_ATTEMPTS = 3
 # Different insiders buying within the window that make a "cluster buy".
 CLUSTER_MIN_PEOPLE = 2
+# This many insiders paying the same price on the same day bought together, not each on their own.
+JOINT_MIN_PEOPLE = 3
 
 # Column names of FI's Swedish-language CSV export (Swedish source text, matched as is):
 # publication time, issuer, person in leading position, position (role),
-# nature of the transaction, instrument type, transaction date, volume,
-# price, currency, linked to a share programme, status.
+# closely associated person or company, nature of the transaction, instrument
+# type, ISIN, transaction date, volume, price, currency, linked to a share
+# programme, status.
 COL_PUBLISHED = "Publiceringsdatum"
 COL_ISSUER = "Emittent"
 COL_PERSON = "Person i ledande ställning"
 COL_ROLE = "Befattning"
+COL_RELATED = "Närstående"
 COL_NATURE = "Karaktär"
 COL_INSTRUMENT_TYPE = "Instrumenttyp"
+COL_ISIN = "ISIN"
 COL_TRADE_DATE = "Transaktionsdatum"
 COL_VOLUME = "Volym"
 COL_PRICE = "Pris"
@@ -163,6 +174,12 @@ def _get(url: str, params: dict[str, str] | None = None, quiet: bool = False) ->
         return None
 
 
+def person_key(name: str) -> str:
+    """First and last name only: FI lists the same person as "Adam Lundin" and "Adam Ian Lundin"."""
+    words = name.casefold().split()
+    return " ".join(words if len(words) < 3 else (words[0], words[-1]))
+
+
 # --- Insider purchases -------------------------------------------------------
 
 
@@ -178,10 +195,17 @@ class Purchase:
     shares: float
     price: float | None
     currency: str | None
+    related: bool = False  # bought by a relative or company of the insider, not the insider
+    isin: str | None = None
 
     @property
     def value(self) -> float | None:
         return self.shares * self.price if self.price is not None else None
+
+    @property
+    def key(self) -> str:
+        """The same purchase gives the same key on every run."""
+        return "|".join((issuer_key(self.issuer) or self.issuer, person_key(self.person), self.trade_date))
 
 
 def decode_export(data: bytes) -> str:
@@ -211,7 +235,7 @@ def purchase_from_row(row: dict[str, str]) -> Purchase | None:
 
     Left out: sales and other transaction types, options and other
     instruments, trades linked to a share programme (not the insider's own
-    choice), and revised or cancelled reports.
+    choice), shares received at no price, and revised or cancelled reports.
     """
     if row.get(COL_NATURE, "").casefold() not in PURCHASE_NATURES:
         return None
@@ -224,7 +248,8 @@ def purchase_from_row(row: dict[str, str]) -> Purchase | None:
     shares = _number(row.get(COL_VOLUME))
     issuer = row.get(COL_ISSUER, "")
     published = row.get(COL_PUBLISHED, "")[:10]
-    if not shares or shares <= 0 or not issuer or not published:
+    price = _number(row.get(COL_PRICE))
+    if not shares or shares <= 0 or not issuer or not published or (price is not None and price <= 0):
         return None
     return Purchase(
         issuer=issuer,
@@ -233,9 +258,56 @@ def purchase_from_row(row: dict[str, str]) -> Purchase | None:
         published=published,
         trade_date=row.get(COL_TRADE_DATE, "")[:10] or published,
         shares=shares,
-        price=_number(row.get(COL_PRICE)),
+        price=price,
         currency=row.get(COL_CURRENCY) or None,
+        related=row.get(COL_RELATED, "").casefold() in YES_VALUES,
+        isin=row.get(COL_ISIN) or None,
     )
+
+
+def drop_joint_purchases(purchases: list[Purchase]) -> list[Purchase]:
+    """Without purchases that three or more insiders made on the same day at the same price.
+
+    That is a share programme, an allotment in a listing or share issue, or
+    one deal split between them: arranged for the group, so it says nothing
+    about what each of them thinks. Companies often leave FI's programme
+    column empty. Must run on single fills, before ``merge_same_day``
+    averages their prices.
+    """
+    def deal(p: Purchase) -> tuple:
+        return (issuer_key(p.issuer), p.trade_date, p.price, p.currency)
+
+    buyers: dict[tuple, set[str]] = {}
+    for p in purchases:
+        if p.price is not None:
+            buyers.setdefault(deal(p), set()).add(person_key(p.person))
+    return [p for p in purchases if len(buyers.get(deal(p), ())) < JOINT_MIN_PEOPLE]
+
+
+def merge_same_day(purchases: list[Purchase]) -> list[Purchase]:
+    """One purchase per insider, company and trade day, in the order given.
+
+    FI lists each fill of an order on its own row, so one purchase can fill a
+    page. Shares are summed and the price is the average paid.
+    """
+    groups: dict[tuple, list[Purchase]] = {}
+    for p in purchases:
+        groups.setdefault((p.key, p.currency), []).append(p)
+    merged = []
+    for rows in groups.values():
+        first = rows[0]
+        shares = sum(p.shares for p in rows)
+        values = [p.value for p in rows if p.value is not None]
+        merged.append(
+            replace(
+                first,
+                shares=shares,
+                price=sum(values) / shares if len(values) == len(rows) else None,
+                published=max(p.published for p in rows),
+                related=all(p.related for p in rows),
+            )
+        )
+    return merged
 
 
 def _fetch_insider_rows(start: date, end: date) -> list[dict[str, str]] | None:
@@ -245,9 +317,9 @@ def _fetch_insider_rows(start: date, end: date) -> list[dict[str, str]] | None:
         "Publiceringsdatum.To": end.isoformat(),
         "button": "export",
     }
-    data = _get(INSIDER_EXPORT_URL, query)
-    if data is None:  # The register now and then times out once and answers the next request.
-        data = _get(INSIDER_EXPORT_URL, query)
+    # The register now and then times out and answers the next request.
+    answers = (_get(INSIDER_EXPORT_URL, query) for _ in range(INSIDER_ATTEMPTS))
+    data = next((answer for answer in answers if answer is not None), None)
     if data is None:
         return None
     try:
@@ -257,30 +329,45 @@ def _fetch_insider_rows(start: date, end: date) -> list[dict[str, str]] | None:
         return None
 
 
-def fetch_insider_purchases(today: date, days: int = INSIDER_WINDOW_DAYS) -> list[Purchase] | None:
-    """Every insider purchase of shares FI published in the last ``days`` days; None on failure.
+def _insider_rows(start: date, end: date) -> list[dict[str, str]] | None:
+    """The register's rows from ``start`` to ``end``, one day at a time if FI's row cap cut the answer short."""
+    rows = _fetch_insider_rows(start, end)
+    if rows is None or len(rows) < INSIDER_EXPORT_CAP:
+        return rows
+    if start == end:
+        log.warning("FI's insider export for %s hit its row cap; some trades are missing", start)
+        return rows
+    rows = []
+    for offset in range((end - start).days + 1):
+        day = start + timedelta(days=offset)
+        if day.weekday() >= 5:  # FI publishes on weekdays
+            continue
+        day_rows = _insider_rows(day, day)
+        if day_rows is None:
+            return None
+        rows.extend(day_rows)
+    return rows
 
-    One request for the whole window; if FI's row cap cut it short, the
-    window is fetched again one day at a time.
+
+def fetch_insider_purchases(today: date, days: int = INSIDER_WINDOW_DAYS) -> list[Purchase] | None:
+    """Every insider purchase of shares FI published in the last ``days`` days, newest first; None on failure.
+
+    Fetched in parts, since FI cuts longer answers short. A failed part fails
+    the whole, so that missing trades never look like no trades.
     """
-    start = today - timedelta(days=days - 1)
-    rows = _fetch_insider_rows(start, today)
-    if rows is None:
-        return None
-    if len(rows) >= INSIDER_EXPORT_CAP:
-        rows = []
-        for offset in range(days):
-            day = start + timedelta(days=offset)
-            if day.weekday() >= 5:  # FI publishes on weekdays
-                continue
-            day_rows = _fetch_insider_rows(day, day)
-            if day_rows is None:
-                return None
-            if len(day_rows) >= INSIDER_EXPORT_CAP:
-                log.warning("FI's insider export for %s hit its row cap; some trades are missing", day)
-            rows.extend(day_rows)
-    purchases = [purchase for purchase in map(purchase_from_row, rows) if purchase is not None]
-    return sorted(purchases, key=lambda p: (p.published, p.trade_date), reverse=True)
+    first = today - timedelta(days=days - 1)
+    starts = [first + timedelta(days=offset) for offset in range(0, days, INSIDER_CHUNK_DAYS)]
+    with ThreadPoolExecutor(INSIDER_WORKERS) as pool:
+        parts = list(pool.map(
+            lambda start: _insider_rows(start, min(start + timedelta(days=INSIDER_CHUNK_DAYS - 1), today)), starts
+        ))
+    purchases = []
+    for rows in parts:
+        if rows is None:
+            return None
+        purchases.extend(purchase for purchase in map(purchase_from_row, rows) if purchase is not None)
+    purchases.sort(key=lambda p: (p.published, p.trade_date), reverse=True)
+    return merge_same_day(drop_joint_purchases(purchases))
 
 
 @dataclass(frozen=True)
@@ -301,7 +388,7 @@ def summarize_purchases(purchases: list[Purchase], company_name: str | None) -> 
     own = [p for p in purchases if issuer_key(p.issuer) == key]
     if not own:
         return None
-    return InsiderSummary(purchases=own, people=len({p.person.casefold() for p in own}))
+    return InsiderSummary(purchases=own, people=len({person_key(p.person) for p in own}))
 
 
 # --- Short interest ----------------------------------------------------------
