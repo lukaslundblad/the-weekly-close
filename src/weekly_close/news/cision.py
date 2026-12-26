@@ -16,8 +16,10 @@ Notes:
 """
 from __future__ import annotations
 
+import html as html_lib
 import urllib.request
 import urllib.parse
+from datetime import date
 import xml.etree.ElementTree as ET
 from typing import Any
 from email.utils import parsedate_to_datetime
@@ -244,8 +246,27 @@ def _is_financial_report(title: str | None) -> bool:
     return any(kw in title_lower for kw in ENGLISH_REPORT_KEYWORDS + SWEDISH_REPORT_KEYWORDS)
 
 
-def _classify_announcement(title: str | None) -> str:
-    """Classify announcement type: 'FinancialReport', 'News', or 'Other'."""
+_DATED_QUARTER_RE = re.compile(r'\bq([1-4])\s*(20\d\d)\b', re.IGNORECASE)
+
+
+def _without_coming_quarters(title: str, published: str | None) -> str:
+    """The title without quarters that had not ended when it was published.
+
+    "Expects a significant increase in Q1 2027", published in December 2026, is
+    a forecast, not a report on that quarter.
+    """
+    def keep(match: re.Match[str]) -> str:
+        quarter, year = int(match[1]), int(match[2])
+        next_quarter = date(year + quarter // 4, quarter % 4 * 3 + 1, 1)
+        return match[0] if next_quarter.isoformat() <= published[:10] else ' '
+
+    return _DATED_QUARTER_RE.sub(keep, title) if published else title
+
+
+def _classify_announcement(title: str | None, published: str | None = None) -> str:
+    """Classify announcement type: 'FinancialReport' or 'News'."""
+    if title:
+        title = _without_coming_quarters(title, published)
     if _is_financial_report(title):
         return 'FinancialReport'
     return 'News'
@@ -300,7 +321,7 @@ def fetch_company_press_releases(
     items = items[:max_items]
 
     for it in items:
-        it['type'] = _classify_announcement(it.get('title'))
+        it['type'] = _classify_announcement(it.get('title'), it.get('pubDate'))
         if fetch_content:
             _attach_content(it, timeout)
     return items
@@ -418,6 +439,50 @@ def fetch_article_text(url: str, timeout: int = 8, max_chars: int = 3000) -> str
     if len(text) > max_chars:
         return text[:max_chars].rsplit(' ', 1)[0] + '...'
     return text
+
+
+# Tags that end a line of text.
+_LINE_BREAK_RE = re.compile(r"</?(?:p|li|ul|ol|br|tr|div|h[1-6])\b[^>]*>", re.IGNORECASE)
+# A figure with last year's in brackets, as Nordic reports write it: "MSEK 38 566 (38 521)".
+_KEY_FIGURE_RE = re.compile(r"\d[^()]*\([^()]*\d[^()]*\)")
+KEY_FIGURES_MAX = 10
+KEY_FIGURE_MAX_CHARS = 160
+
+
+def key_figures_from(page: str) -> list[str]:
+    """The figures at the top of a results release, as the company writes them.
+
+    Keeps lines with a number followed by last year's in brackets, and stops
+    where the list starts over with the year to date.
+    """
+    article = re.search(r"<article[^>]*>([\s\S]*?)</article>", page, re.IGNORECASE)
+    text = _LINE_BREAK_RE.sub("\n", _SCRIPT_STYLE_RE.sub(" ", article[1] if article else page))
+    lines: list[str] = []
+    labels = set()
+    for raw in text.split("\n"):
+        line = " ".join(html_lib.unescape(_HTML_TAG_RE.sub(" ", raw)).replace("\xad", "").split())
+        line = line.lstrip("•·-–* ").rstrip("* ")
+        if len(line) > KEY_FIGURE_MAX_CHARS or not _KEY_FIGURE_RE.search(line):
+            continue
+        label = re.sub(r"[\d\s.,–-]", "", line.split("(")[0]).casefold()
+        if label in labels:
+            break
+        labels.add(label)
+        lines.append(line)
+        if len(lines) == KEY_FIGURES_MAX:
+            break
+    return lines
+
+
+def fetch_key_figures(url: str, timeout: int = 8) -> list[str]:
+    """``key_figures_from`` for a release's page; empty when it can't be read."""
+    headers = {"User-Agent": "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-close)"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as resp:
+            page = resp.read().decode("utf-8", errors="replace")
+    except Exception:
+        return []
+    return key_figures_from(page)
 
 
 def fetch_pdf_text(url: str, timeout: int = 20, max_chars: int = 5000) -> str | None:

@@ -34,6 +34,8 @@ from weekly_close.report.formatting import (
 from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
 from weekly_close.report.glossary import load_glossary
 from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
+from weekly_close.report.insiders import buying_text
+from weekly_close.report.results import results_text
 from weekly_close.report.model import Event, StockSnapshot, WeeklyReport, WorldMarkets, WorldMove
 from weekly_close.report.sparkline import sparkline_svg
 from weekly_close.world import format_world_change, format_world_last, world_flag
@@ -330,6 +332,8 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         score_text=score_text,
         score_dots=score_dots,
         headline=headline,
+        buying_text=buying_text,
+        results_text=results_text,
         quiet_week=quiet_week,
         summary_parts=summary_parts,
         stock_names=stock_names,
@@ -519,3 +523,41 @@ def render_email_html(report: WeeklyReport, edition_url: str | None = None) -> s
 def render_email_text(report: WeeklyReport, edition_url: str | None = None) -> str:
     """The teaser as plain text, for mail apps that don't show HTML."""
     return _env("md").get_template("email.txt.j2").render(**_email_context(report, edition_url))
+
+
+# Under every insider alert; what the backtest found is in docs/insider-signals.md.
+INSIDER_NOTE = "A reason to look closer, never a call to buy. Not investment advice."
+
+
+def render_insider_alert_html(alerts: list, today: date, web_url: str | None = None) -> str:
+    """The daily insider alert (``insider_alert.py``) as an HTML email."""
+    return _env("html").get_template("insider_alert.html.j2").render(
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE
+    )
+
+
+def render_insider_alert_text(alerts: list, today: date, web_url: str | None = None) -> str:
+    """The alert as plain text, for mail apps that don't show HTML."""
+    return _env("md").get_template("insider_alert.txt.j2").render(
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE
+    )
+
+
+RESULTS_NOTE = (
+    "Earnings per share are counted the way analysts do, often without one-off items, so they can differ from "
+    "the report's. The first day's move is a first reaction, nothing more. Not investment advice."
+)
+
+
+def render_results_html(results: list, today: date, web_url: str | None = None) -> str:
+    """The results-day email (``results_day.py``) as HTML."""
+    return _env("html").get_template("results_day.html.j2").render(
+        results=results, today=today, web_url=web_url, results_note=RESULTS_NOTE
+    )
+
+
+def render_results_text(results: list, today: date, web_url: str | None = None) -> str:
+    """The results-day email as plain text."""
+    return _env("md").get_template("results_day.txt.j2").render(
+        results=results, today=today, web_url=web_url, results_note=RESULTS_NOTE
+    )
