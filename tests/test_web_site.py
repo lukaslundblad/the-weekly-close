@@ -17,7 +17,7 @@ from weekly_close.report.model import (
     StockSnapshot,
     WeeklyReport,
 )
-from weekly_close.report.render import price_series, render_html
+from weekly_close.report.render import price_series, render_html, summary_beside_figures
 from weekly_close.report.sparkline import sparkline_points, sparkline_svg
 from weekly_close.web.__main__ import main
 from weekly_close.web.site import add_edition, build_site, load_editions, open_edition, week_slug
@@ -77,6 +77,15 @@ class SparklineTests(unittest.TestCase):
     def test_too_short_is_empty(self):
         self.assertEqual(sparkline_svg([1.0]), "")
         self.assertEqual(sparkline_svg(None), "")
+
+
+class SummaryTests(unittest.TestCase):
+    def test_what_the_figures_show_is_not_said_again(self):
+        report = _report(49)
+        report.week_summary += ["**Your watchlist:** 1 of 1 stock rose this week.", "**Over six months:** ABC.ST leads."]
+        self.assertEqual(summary_beside_figures(report), ["**Over six months:** ABC.ST leads."])
+        report.indexes, report.overview = [], []
+        self.assertEqual(len(summary_beside_figures(report)), 3)
 
 
 class OverviewSeriesTests(unittest.TestCase):

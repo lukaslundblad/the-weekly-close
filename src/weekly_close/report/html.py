@@ -118,15 +118,21 @@ dl, dd { margin:0; }
 .figures dt { font-size:14px; color:var(--muted); }
 .figures dd:not(.hint) { font-size:30px; line-height:1.25; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
 .split { display:grid; grid-template-columns:minmax(0, 7fr) minmax(0, 5fr); gap:20px; align-items:start; }
+/* Few signals: beside the summary, with the dates across below. Many: a column of their own, the dates under the summary. */
+.split > .coming { grid-column:1 / -1; }
+.split:not(.busy) { align-items:stretch; }
+.split:not(.busy) .dates { columns:2; column-gap:48px; }
+.split.busy { grid-template-rows:auto 1fr; }
+.split.busy > .signals { grid-column:2; grid-row:1 / 3; }
+.split.busy > .lead, .split.busy > .coming { grid-column:1; }
 .split > :only-child { grid-column:1 / -1; }
-.stack { display:grid; gap:20px; }
 .lead, .signals { margin:0; border-left:1px solid var(--rule); font-size:15px; }
 .lead h2 { font-size:26px; }
 .brief > div { display:grid; grid-template-columns:168px minmax(0, 1fr); gap:0 16px; padding:9px 0; border-top:1px solid var(--hair); }
 .brief dt { font-weight:600; }
 .events > div + div { margin-top:10px; }
 .events dt, .dates dt { font-weight:600; }
-.dates > div { display:grid; grid-template-columns:88px minmax(0, 1fr); gap:0 12px; padding:3px 0; }
+.dates > div { break-inside:avoid; display:grid; grid-template-columns:88px minmax(0, 1fr); gap:0 12px; padding:3px 0; }
 .wide { margin-top:20px; }
 .masthead + .switch { margin:14px 0 0; }
 .wide tbody tr:last-child td { border-bottom:0; }
@@ -204,6 +210,8 @@ article.card:target { border-color:var(--ink); }
 .pricechart figcaption { font-size:13px; color:var(--muted); min-height:1.5em; font-variant-numeric:tabular-nums; }
 @media (max-width:960px) {
   .split, .stocks, .market-columns { grid-template-columns:minmax(0, 1fr); }
+  .split.busy > .signals { grid-column:1; grid-row:auto; }
+  .split:not(.busy) .dates { columns:auto; }
   .market-columns > div + div { margin-top:18px; }
 }
 @media (max-width:700px) {
@@ -215,7 +223,7 @@ article.card:target { border-color:var(--ink); }
   .figures > div:nth-child(even) { border-left:1px solid var(--rule); padding-left:16px; }
   .figures > div:nth-child(n+3) { border-top:1px solid var(--rule); }
   .figures dd:not(.hint) { font-size:24px; }
-  .split, .stack, .stocks { gap:14px; }
+  .split, .stocks { gap:14px; }
   .wide { margin-top:14px; }
   section, .lead { padding:16px; }
   .brief > div { grid-template-columns:minmax(0, 1fr); }

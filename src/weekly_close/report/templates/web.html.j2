@@ -31,11 +31,14 @@
 {% endfor %}
 </dl>
 {% endif %}
-<div class="split">
+{% set signal_lines = r.stocks | selectattr("has_prices") | map(attribute="signals") | sum(start=[]) %}
+<div class="split{% if signal_lines | length > 5 %} busy{% endif %}">
+{% set summary = r | summary_beside_figures %}
+{% if summary or not r.week_summary %}
 <section class="lead"><h2>The week in two minutes</h2>
-{% if r.week_summary %}
+{% if summary %}
 <dl class="brief">
-{% for label, text in r.week_summary | map("summary_parts") %}
+{% for label, text in summary | map("summary_parts") %}
 <div><dt>{{ label }}</dt><dd>{{ text | with_names(names) | inline_md | color_changes }}</dd></div>
 {% endfor %}
 </dl>
@@ -43,7 +46,7 @@
 <p>The summary could not be built for this edition. The numbers below are unaffected.</p>
 {% endif %}
 </section>
-<div class="stack">
+{% endif %}
 {% set priced = r.stocks | selectattr("has_prices") | list %}
 {% if priced %}
 <section class="signals"><h2>Signals this week</h2>
@@ -65,7 +68,7 @@
 {% endif %}
 {% set later = [] if r.coming_up else r | next_reports %}
 {% if r.coming_up or later %}
-<section><h2>Coming up</h2>
+<section class="coming"><h2>Coming up</h2>
 {% if later %}
 <p>Nothing in the next {{ r.coming_up_days }} days. The next results after that:</p>
 {% endif %}
@@ -76,7 +79,6 @@
 </dl>
 </section>
 {% endif %}
-</div>
 </div>
 {% if r.overview or r.overview_missing %}
 <section class="wide"><h2>Your stocks</h2>

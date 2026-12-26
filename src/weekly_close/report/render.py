@@ -108,6 +108,17 @@ def summary_parts(line: str) -> tuple[str, str]:
     return match.group(1), match.group(2)[:1].upper() + match.group(2)[1:]
 
 
+def summary_beside_figures(report: WeeklyReport) -> list[str]:
+    """The two-minute summary without the lines that ``key_figures`` already shows above it."""
+    shown = {figure.name for figure in key_figures(report)}
+    repeated = set()
+    if any(index.name in shown for index in report.indexes):
+        repeated.add("Markets this week")
+    if WATCHLIST_FIGURE in shown:
+        repeated.add("Your watchlist")
+    return [line for line in report.week_summary if summary_parts(line)[0] not in repeated]
+
+
 def stock_names(report: WeeklyReport) -> dict[str, str]:
     """Each stock's company name, or its ticker when there is none."""
     return {stock.ticker: stock.name or stock.ticker for stock in report.stocks}
@@ -159,6 +170,9 @@ class KeyFigure:
     note: str
 
 
+WATCHLIST_FIGURE = "Your stocks, average"
+
+
 def key_figures(report: WeeklyReport) -> list[KeyFigure]:
     """The week in four numbers: the two indexes, the watchlist's average and the dollar in kronor."""
     figures = [
@@ -169,7 +183,7 @@ def key_figures(report: WeeklyReport) -> list[KeyFigure]:
     weeks = [row.one_week for row in report.overview if row.one_week is not None]
     if weeks:
         risers = sum(1 for week in weeks if week > 0)
-        figures.append(KeyFigure("Your stocks, average", sum(weeks) / len(weeks), f"{risers} of {len(weeks)} rose"))
+        figures.append(KeyFigure(WATCHLIST_FIGURE, sum(weeks) / len(weeks), f"{risers} of {len(weeks)} rose"))
     dollar = next((move for move in report.world.moves if move.symbol == "SEK=X" and move.week is not None), None)
     if dollar is not None:
         figures.append(KeyFigure(dollar.name, dollar.week, f"now {format_world_last(dollar)}"))
@@ -340,6 +354,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         results_text=results_text,
         quiet_week=quiet_week,
         summary_parts=summary_parts,
+        summary_beside_figures=summary_beside_figures,
         stock_names=stock_names,
         today_changes=today_changes,
         next_reports=next_reports,

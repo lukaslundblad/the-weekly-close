@@ -15,6 +15,8 @@ from weekly_close.report.model import PeerCompany, PeerComparison
 MIN_PEERS = 3
 # Within this share of the middle counts as about the same price.
 SAME = 0.10
+# Margins and growth this close are the same thing said twice.
+SAME_POINTS = 0.005
 
 
 @dataclass(frozen=True)
@@ -134,5 +136,9 @@ def business_line(comparison: PeerComparison) -> str:
     pairs = _compared(comparison, rest)
     if not pairs:
         return ""
-    text = _against(pairs)
+    text = ", ".join(
+        f"{_label(column)} about the same ({_text(column, own)})" if abs(own - middle) < SAME_POINTS
+        else _against([(column, own, middle)])
+        for column, own, middle in pairs
+    )
     return f"{text[0].upper()}{text[1:]}."
