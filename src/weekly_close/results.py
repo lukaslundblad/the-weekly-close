@@ -19,7 +19,7 @@ from weekly_close import yahoo
 from weekly_close.beta import INDEXES, market_suffix
 from weekly_close.company_data import fetch_earnings_calendar
 from weekly_close.fundamentals import NET_INCOME_ROWS, OPERATING_INCOME_ROWS, sales_values, statement_values
-from weekly_close.report.model import ComingReport, PressRelease
+from weekly_close.report.model import ComingReport, EarningsSurprise, PressRelease
 from weekly_close.report.results import Figure, Reaction, Results
 from weekly_close.sectors import classify
 
@@ -98,8 +98,26 @@ def _year_before(quarters: list[tuple[date, Any]], quarter: date) -> Any | None:
     return next((label for end, label in quarters if abs((quarter - end).days - 365) <= 10), None)
 
 
+def own_eps(statement: pd.DataFrame | None, quarter: date, counted: float) -> float | None:
+    """The company's own earnings per share when it differs from the analysts' way of counting (``counted``)."""
+    label = next((value for end, value in _quarters(statement.columns) if end == quarter), None) if statement is not None else None
+    own = _cell(statement, "Basic EPS", label) if label is not None else None
+    if own is None or abs(own - counted) <= max(SAME_EPS * abs(own), 0.015):
+        return None
+    return own
+
+
+def add_own_eps(ticker: str, surprise: EarningsSurprise | None) -> None:
+    """Puts the company's own earnings per share beside the analysts' in the latest surprise."""
+    info = yahoo.info(ticker)
+    quarter = iso_day(surprise.quarter) if surprise else None
+    if surprise is not None and quarter is not None and info.get("financialCurrency") in (None, info.get("currency")):
+        surprise.own = own_eps(read_table(ticker, "quarterly_income_stmt"), quarter, surprise.actual)
+
+
 def figures_from(
-    statement: pd.DataFrame | None, history: pd.DataFrame | None, expected: ComingReport, day: date
+    statement: pd.DataFrame | None, history: pd.DataFrame | None, expected: ComingReport, day: date,
+    same_currency: bool = True,
 ) -> tuple[date | None, list[Figure]]:
     """The reported quarter's end and its key numbers; no figures when Yahoo doesn't have it yet."""
     figures: list[Figure] = []
@@ -111,7 +129,7 @@ def figures_from(
         before = _year_before(quarters, ended)
         for key, title, rows in (
             ("sales", "Sales", None),
-            ("operating_profit", "Operating profit", OPERATING_INCOME_ROWS),
+            ("operating_profit", "Operating profit", REPORTED_OPERATING_ROWS),
             ("net_profit", "Net profit", NET_INCOME_ROWS),
         ):
             def value(quarter, rows=rows):
@@ -137,6 +155,7 @@ def figures_from(
             "eps", "Earnings per share", eps,
             then if then is not None else expected.eps_year_ago,
             estimate if estimate is not None else expected.eps,
+            own=own_eps(statement, current[0], eps) if same_currency else None,
         ))
     return ended, figures
 
@@ -171,6 +190,11 @@ def fetch_closes(ticker: str, day: date) -> pd.Series | None:
     return history["Close"] if isinstance(history, pd.DataFrame) and "Close" in history and len(history) else None
 
 
+# Closer than this, the two ways of counting earnings per share say the same (basic and diluted, rounding).
+SAME_EPS = 0.03
+# The operating profit as the company states it; Yahoo's own "Operating Income" leaves some items out
+# (Volvo Car: -4.8B against the -5.6B in its report).
+REPORTED_OPERATING_ROWS = ("Total Operating Income As Reported", *OPERATING_INCOME_ROWS)
 # How long a report counts as this week's.
 WEEK_DAYS = 7
 # Yearly reports come out weeks after the results. The Swedish word matches Swedish titles.
@@ -208,7 +232,8 @@ def latest_results(
     info = yahoo.info(ticker)
     investment_company = classify(ticker, info.get("sector"), info.get("industry")) == "investment"
     ended, figures = figures_from(
-        read_table(ticker, "quarterly_income_stmt"), read_table(ticker, "earnings_history"), expected, day
+        read_table(ticker, "quarterly_income_stmt"), read_table(ticker, "earnings_history"), expected, day,
+        same_currency=info.get("financialCurrency") in (None, info.get("currency")),
     )
     if investment_company:
         figures = [figure for figure in figures if figure.key != "sales"]

@@ -13,6 +13,7 @@ import pandas as pd
 from weekly_close import results_day
 from weekly_close.email_delivery import EmailSendError, EmailSettings
 from weekly_close.news.cision import key_figures_from
+from weekly_close.report.model import ComingReport
 from weekly_close.report.results import Figure, Reaction, Results, against_expected, against_last_year, headline, results_text
 from weekly_close.watchlist import Entry
 
@@ -69,6 +70,34 @@ class FakeYahoo:
             history=lambda **_: index if symbol.startswith("^") else self.prices,
             **ESTIMATES,
         )
+
+
+class TestTheCompanysOwnFigures(unittest.TestCase):
+    """Volvo Car's third quarter of 2026: analysts count -1.27 a share, the company wrote -1.63."""
+
+    def setUp(self):
+        self.statement = pd.DataFrame(
+            {pd.Timestamp("2026-09-30"): [66.9e9, -4.84e9, -5.59e9, -4.82e9, -1.63]},
+            index=["Total Revenue", "Operating Income", "Total Operating Income As Reported", "Net Income", "Basic EPS"],
+        )
+        self.history = pd.DataFrame({"epsActual": [-1.2718], "epsEstimate": [-0.14]}, index=[pd.Timestamp("2026-09-30")])
+
+    def figures(self, **options):
+        day = date(2026, 10, 23)
+        found = results_day.figures_from(self.statement, self.history, ComingReport(day=day.isoformat()), day, **options)[1]
+        return {figure.key: figure for figure in found}
+
+    def test_both_ways_of_counting_are_given(self):
+        found = self.figures()
+        self.assertEqual((found["eps"].now, found["eps"].own, found["operating_profit"].now), (-1.2718, -1.63, -5.59e9))
+        text = results_text(Results("VOLCAR-B.ST", "Volvo Car AB", "2026-10-23", figures=list(found.values())))
+        self.assertTrue(text.startswith("Earnings per share were -1.27, below the -0.14 analysts expected. "
+                                        "The company's own figure is -1.63"), text)
+
+    def test_nothing_extra_when_they_agree_or_the_currency_differs(self):
+        self.assertIsNone(self.figures(same_currency=False)["eps"].own)
+        self.statement.loc["Basic EPS"] = -1.28
+        self.assertIsNone(self.figures()["eps"].own)
 
 
 class TestResultsDay(unittest.TestCase):

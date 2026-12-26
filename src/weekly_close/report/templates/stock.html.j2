@@ -278,14 +278,14 @@
 {% endif %}
 {% if s.analysts %}
 <h3>Analyst ratings{{ tip("analyst_ratings") }}</h3>
-<ul><li>{{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analysts)</li></ul>
+<ul><li>{{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analyst{{ "s" if s.analysts.total != 1 }})</li></ul>
 {% endif %}
 {% if s.estimates %}
 {% set e = s.estimates %}
 <h3>Earnings and estimates</h3>
 <ul>
 {% if e.surprise %}
-<li>Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ colored(e.surprise.surprise | direction, e.surprise.surprise | surprise) }}{% endif %}</li>
+<li>Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }}{% if e.surprise.own is not none %} as analysts count it (the company's own figure is {{ e.surprise.own | ratio }}){% endif %} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ colored(e.surprise.surprise | direction, e.surprise.surprise | surprise) }}{% endif %}</li>
 {% endif %}
 {% if e.revisions %}
 <li>Estimates for {{ e.revisions.period }}: {{ e.revisions.up_30d }} raised and {{ e.revisions.down_30d }} cut in the last 30 days{% if e.revisions.change_90d is not none %}; the average moved {{ colored(e.revisions.change_90d | signed | text_direction, e.revisions.change_90d | revision) }} in 90 days{% endif %}</li>

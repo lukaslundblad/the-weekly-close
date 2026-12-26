@@ -42,7 +42,7 @@ from weekly_close.market_data import (
 from weekly_close import run_summary, yahoo
 from weekly_close.peers import fetch_peers
 from weekly_close.rates import fetch_rates
-from weekly_close.results import fetch_next_report, latest_results
+from weekly_close.results import add_own_eps, fetch_next_report, latest_results
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.news.company_pages import fetch_company_page_releases
 from weekly_close.news.yahoo_press import fetch_yahoo_press_releases
@@ -627,6 +627,8 @@ def collect_stock(
     stock.coming_report = part("next report", lambda: fetch_next_report(ticker, date.today()), None)
     stock.results = part("results", lambda: _results(stock, announced, history), None)
     stock.estimates = part("estimates", lambda: fetch_estimates(ticker), None)
+    if stock.estimates is not None:
+        part("company's own EPS", lambda: add_own_eps(ticker, stock.estimates.surprise), None)
     stock.dividends = part("dividends", lambda: fetch_dividends(ticker), None)
     if (paid := part("dividend yield", lambda: table_yield(stock), None)) is not None:
         stock.metrics.dividend_yield = paid  # one yield everywhere, from what was really paid

@@ -235,7 +235,9 @@ def surprise_text(value: float | None) -> str:
         return "in line"
     if abs(value) >= 1:  # an estimate near zero makes the percentage meaningless ("an 808.4% miss")
         return f"far {'above' if value > 0 else 'below'} it"
-    return f"a {abs(value) * 100:.1f}% {'beat' if value > 0 else 'miss'}"
+    percent = f"{abs(value) * 100:.1f}%"
+    article = "an" if percent.startswith(("8", "11.", "18.")) else "a"
+    return f"{article} {percent} {'beat' if value > 0 else 'miss'}"
 
 
 def revision_text(change: float) -> str:

@@ -40,6 +40,7 @@ class TestSurprise(unittest.TestCase):
 
     def test_wording(self):
         self.assertEqual(surprise_text(0.0909), "a 9.1% beat")
+        self.assertEqual(surprise_text(-0.085), "an 8.5% miss")
         self.assertEqual(surprise_text(-0.031), "a 3.1% miss")
         self.assertEqual(surprise_text(0.001), "in line")
         self.assertEqual(surprise_text(None), "N/A")

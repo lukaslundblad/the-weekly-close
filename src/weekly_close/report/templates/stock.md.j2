@@ -256,7 +256,7 @@ Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_d
 {% if s.analysts %}
 ### Analyst ratings
 
-- {{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analysts)
+- {{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analyst{{ "s" if s.analysts.total != 1 }})
 
 {% endif %}
 {% if s.estimates %}
@@ -264,7 +264,7 @@ Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_d
 ### Earnings and estimates
 
 {% if e.surprise %}
-- Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ e.surprise.surprise | surprise }}{% endif %}
+- Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }}{% if e.surprise.own is not none %} as analysts count it (the company's own figure is {{ e.surprise.own | ratio }}){% endif %} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ e.surprise.surprise | surprise }}{% endif %}
 
 {% endif %}
 {% if e.revisions %}

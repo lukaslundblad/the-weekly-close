@@ -163,7 +163,8 @@ def collect(entry: Entry, expected: ComingReport, today: date) -> Results | None
     info = yahoo.info(ticker) or yahoo.chart_info(ticker)
     full_name = info.get("longName") or info.get("shortName")
     name = entry.name or company_search_name(full_name) or ticker
-    ended, figures = figures_from(read_table(ticker, "quarterly_income_stmt"), read_table(ticker, "earnings_history"), expected, day)
+    ended, figures = figures_from(read_table(ticker, "quarterly_income_stmt"), read_table(ticker, "earnings_history"), expected, day,
+                                  same_currency=info.get("financialCurrency") in (None, info.get("currency")))
     release = find_release(ticker, company_search_name(full_name) or entry.name, day)
     link = (release or {}).get("link") or None
     quoted = fetch_key_figures(link) if link and "yahoo.com" not in link else []

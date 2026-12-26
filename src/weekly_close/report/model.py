@@ -290,6 +290,7 @@ class EarningsSurprise:
     actual: float  # EPS
     estimate: float  # analysts' average EPS estimate
     surprise: float | None  # (actual - estimate) / |estimate|, a fraction
+    own: float | None = None  # EPS as the company states it, when analysts count differently
 
 
 @dataclass

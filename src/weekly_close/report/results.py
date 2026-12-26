@@ -23,6 +23,7 @@ class Figure:
     now: float
     year_ago: float | None = None
     expected: float | None = None
+    own: float | None = None  # earnings per share as the company states them, when analysts count differently
 
     @property
     def change(self) -> float | None:
@@ -131,6 +132,8 @@ def results_text(results: Results) -> str:
     sentences: list[str | None] = [
         against_expected(by_key[key]) for key in ("eps", "sales") if key in by_key
     ]
+    if (eps := by_key.get("eps")) is not None and eps.own is not None and sentences[0]:
+        sentences.insert(1, f"The company's own figure is {eps.show(eps.own)}: analysts often leave out one-off items.")
     if not results.figures:
         parts = []
         if results.expected_sales is not None:
