@@ -9,6 +9,7 @@ import pandas as pd
 import yfinance as yf
 
 from weekly_close import yahoo
+from weekly_close.estimates import fetch_forward_pe
 
 INDEX_SYMBOLS = {
     "swedish": "^OMXS30",
@@ -216,7 +217,7 @@ def fetch_stock_metrics(ticker_symbol: str) -> dict[str, float | None]:
 
     return {
         "pe_ratio": info.get("trailingPE"),
-        "forward_pe": info.get("forwardPE"),
+        "forward_pe": fetch_forward_pe(ticker_symbol, info),
         "peg_ratio": info.get("pegRatio"),
         "eps": info.get("epsTrailingTwelveMonths"),
         "dividend_yield": _percent_to_fraction(info.get("dividendYield")),

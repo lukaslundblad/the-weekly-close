@@ -100,9 +100,9 @@ plain = "How many kronor you pay for each krona of yearly profit. A higher numbe
 [[section.term]]
 key = "forward_pe"
 name = "Forward P/E"
-meaning = "The same, but using analysts' estimate of next year's earnings."
-keep_in_mind = "Only as good as the estimate."
-plain = "Like P/E, but using what analysts guess the company will earn next year instead of what it earned last year."
+meaning = "The same, but using what analysts expect the company to earn per share over the next 12 months."
+keep_in_mind = "Only as good as the estimates. Not shown when fewer than two analysts follow the company, when they expect a loss, or when the company reports in another currency than the share's."
+plain = "Like P/E, but using what analysts guess the company will earn over the next 12 months instead of what it earned last year."
 
 [[section.term]]
 key = "peg_ratio"

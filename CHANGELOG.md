@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Forward P/E** is now worked out from today's analyst estimates. Yahoo's own figure rests on old ones for some stocks: it said 76 for Saab when the estimates gave 39, and 36 for Epiroc. Without at least two analysts it is not shown.
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import math
+from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 
@@ -106,6 +107,52 @@ def revisions_from(revisions: pd.DataFrame | None, trend: pd.DataFrame | None) -
                 change_90d=change,
             )
     return None
+
+
+# One analyst's guess is not worth a ratio.
+MIN_ANALYSTS = 2
+
+
+def forward_pe_from(
+    estimates: pd.DataFrame | None, price, currency: str | None, last_year_end: date | None, today: date
+) -> float | None:
+    """The price against the profit per share analysts expect over the next 12 months.
+
+    Yahoo's own ``forwardPE`` can rest on old estimates (it said 76 for Saab when
+    today's gave 39) or on another currency than the price, so it is not used.
+    The two yearly estimates are weighted by how much of the coming 12 months
+    each covers. None for an expected loss, a single analyst, or estimates in
+    another currency than the price.
+    """
+    price = _number(price)
+    if estimates is None or price is None or last_year_end is None:
+        return None
+    # "0y" is the first year not reported yet; between its end and the report it no longer counts.
+    left = min(max((last_year_end + timedelta(days=365) - today).days / 365, 0.0), 1.0)
+    expected = 0.0
+    for period, weight in (("0y", left), ("+1y", 1 - left)):
+        if not weight:
+            continue
+        if period not in estimates.index:
+            return None
+        row = estimates.loc[period]
+        average, analysts = _number(row.get("avg")), _number(row.get("numberOfAnalysts"))
+        if average is None or analysts is None or analysts < MIN_ANALYSTS or row.get("currency", currency) != currency:
+            return None
+        expected += weight * average
+    return price / expected if expected > 0 else None
+
+
+def fetch_forward_pe(ticker_symbol: str, info: dict, today: date | None = None) -> float | None:
+    """``forward_pe_from`` with Yahoo's estimates and the stock's ``.info``. Never raises."""
+    try:
+        year_end = datetime.fromtimestamp(info["lastFiscalYearEnd"], UTC).date()
+        price = info.get("currentPrice") or info.get("regularMarketPrice")
+        table = _frame(yahoo.ticker(ticker_symbol), "earnings_estimate")
+        return forward_pe_from(table, price, info.get("currency"), year_end, today or date.today())
+    except Exception as exc:  # no year end, or an unexpected answer
+        log.debug("%s: no forward P/E: %r", ticker_symbol, exc)
+        return None
 
 
 def fetch_estimates(ticker_symbol: str) -> Estimates | None:
