@@ -295,14 +295,22 @@ def collect_week_summary(tickers: Iterable[str]) -> list[str]:
 
 
 def last_trading_day(day: date) -> date:
-    """The weekday on or before ``day``: Friday for a weekend report.
-
-    Exchange holidays are not known here, so on a holiday this names the
-    holiday itself; the prices are still the latest available.
-    """
+    """The weekday on or before ``day``: Friday for a weekend report. Exchange holidays are not known here."""
     while day.weekday() >= 5:  # Saturday or Sunday
         day -= timedelta(days=1)
     return day
+
+
+def latest_price_day(tickers: Iterable[str], today: date) -> date:
+    """The day of the newest close among the stocks, so a week that ends with a holiday isn't dated on it."""
+    latest = last_trading_day(today)
+    days = []
+    for ticker in tickers:
+        history = fetch_stock_data(ticker, 180)
+        closes = () if history is None else history["Close"].dropna()
+        if len(closes):
+            days.append(closes.index[-1].date())
+    return min(max(days), latest) if days else latest
 
 
 # Gains blue, losses orange: unlike green/red, readable with red-green colour
@@ -760,10 +768,16 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     """Everything the report shows, as data. Never raises for a failing source."""
     log.info("Prices for %d stock(s)...", len(tickers))
     prefetch_prices(tickers)
-    report = new_report(datetime.now())
+    generated = datetime.now()
+    report = new_report(generated)
+    report.prices_as_of = _stage(
+        "Price date",
+        lambda: latest_price_day(tickers, generated.date()).isoformat(),
+        lambda: report.prices_as_of,
+    )
     report.week_summary = _stage("The week in two minutes", lambda: collect_week_summary(tickers), list)
     report.world = _stage("World markets", fetch_world_markets, lambda: WorldMarkets(failed=True))
-    rates_day = date.fromisoformat(report.prices_as_of)
+    rates_day = last_trading_day(generated.date())
     report.rates = _stage("Swedish rates", lambda: fetch_rates(rates_day), lambda: None)
     # The first chart also loads matplotlib, which can be slow just after an install.
     indexes = _stage("Stockholm indexes and charts", collect_indexes, lambda: None)
