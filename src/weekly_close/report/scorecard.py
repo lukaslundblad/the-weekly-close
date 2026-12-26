@@ -192,6 +192,9 @@ def stock_signals(stock: StockSnapshot, prices_as_of: str) -> list[str]:
     elif close is not None and low and close <= low * (1 + AT_EXTREME):
         signals.append("At a 52-week low.")
 
+    if stock.results:
+        signals.append(stock.results)
+        return signals
     as_of = date.fromisoformat(prices_as_of)
     for release in stock.press_releases:
         try:

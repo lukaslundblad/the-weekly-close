@@ -204,7 +204,7 @@ class TestResultsDay(unittest.TestCase):
         self.assertIsNone(results_day.load_state(path).expected["A"].eps)
 
     def test_odd_tables_give_no_figures(self):
-        expected = results_day.Expected("2027-01-27")
+        expected = results_day.ComingReport("2027-01-27")
         for odd in (None, pd.DataFrame(), pd.DataFrame({"a": [1]}), pd.DataFrame({pd.Timestamp("2026-12-31"): ["x"]}, index=["Net Income"])):
             self.assertEqual(results_day.figures_from(odd, odd, expected, DAY)[1], [])
 

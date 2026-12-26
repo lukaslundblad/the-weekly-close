@@ -39,6 +39,10 @@ Both write `output/results_day.eml`, which opens in any mail program, and send n
 
 The saved estimates are kept in the workflow's cache rather than as an artifact, because anyone signed in to GitHub can download a public repository's artifacts. To check that it works, start it by hand under Actions > Results day: without *Send* it only checks.
 
+## In the weekly report
+
+The Sunday report says the same in two or three sentences for the stocks that reported during the week, under "Signals this week" and on their cards, whether or not this email is on. It compares with the estimates saved with the week before (`history/YYYY-WW.json`).
+
 ## Limits
 
 - The report date is Yahoo's. If it moves, the email follows; if Yahoo has it wrong, the email can be late.

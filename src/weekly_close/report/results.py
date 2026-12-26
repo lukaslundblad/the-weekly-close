@@ -6,6 +6,7 @@ what analysts expected, and what the share price did. No verdict.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 
 from weekly_close.report.formatting import format_compact, format_number
 
@@ -141,6 +142,9 @@ def results_text(results: Results) -> str:
     profit = by_key.get("operating_profit") or by_key.get("net_profit")
     if profit is not None:
         sentences.append(against_last_year(profit))
+    if results.figures and not any(sentences) and not results.investment_company:
+        # Nothing to compare with: at least say what they were.
+        sentences.append(" ".join(f"{figure.title}: {figure.show(figure.now)}." for figure in results.figures[:2]))
     if results.investment_company:
         sentences.append(
             "For an investment company the profit mostly follows the value of what it owns: "
@@ -148,6 +152,12 @@ def results_text(results: Results) -> str:
         )
     sentences.append(reaction_text(results))
     return " ".join(sentence for sentence in sentences if sentence)
+
+
+def weekly_text(results: Results) -> str:
+    """The weekly report's version: "Reported on 27 Jan. Earnings per share were ..."."""
+    day = date.fromisoformat(results.day)
+    return f"Reported on {day.day} {day:%b}. {results_text(results)}".strip()
 
 
 def headline(results: list[Results]) -> str:

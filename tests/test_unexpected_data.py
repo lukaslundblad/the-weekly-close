@@ -42,9 +42,10 @@ STOCK_SOURCES = (
     "fetch_company_press_releases", "fetch_yahoo_press_releases", "fetch_company_page_releases",
     "fetch_basic_ownership_info",
     "fetch_insider_transactions",
-    "fetch_analyst_recommendations", "fetch_earnings_calendar", "fetch_estimates", "fetch_dividends", "fetch_peers", "generate_ai_outlook",
+    "fetch_analyst_recommendations", "fetch_earnings_calendar", "fetch_estimates", "fetch_dividends", "fetch_peers", "fetch_next_report",
+    "latest_results", "generate_ai_outlook",
 )
-OTHER_SOURCES = ("fetch_world_markets", "fetch_rates", "collect_registers", "load_watchlist", "load_seen", "save_seen")
+OTHER_SOURCES = ("announced_reports", "fetch_world_markets", "fetch_rates", "collect_registers", "load_watchlist", "load_seen", "save_seen")
 
 
 def _history(days=140, step=0.5):
@@ -73,7 +74,7 @@ class UnexpectedDataTests(unittest.TestCase):
         quiet = {name: {} for name in STOCK_SOURCES}
         quiet.update(
             fetch_stock_metrics={"currency": "SEK"}, fetch_company_snapshot={"name": "ABC AB"}, fetch_momentum=0.1,
-            fetch_estimates=None, fetch_dividends=None, fetch_peers=None, fetch_ticker_news=[], fetch_company_press_releases=[],
+            fetch_estimates=None, fetch_dividends=None, fetch_peers=None, fetch_next_report=None, latest_results=None, fetch_ticker_news=[], fetch_company_press_releases=[],
             fetch_yahoo_press_releases=[], fetch_company_page_releases=[], fetch_insider_transactions=[], fetch_analyst_recommendations=[], fetch_earnings_calendar=[],
             generate_ai_outlook={"Summary": "s", "Strengths": "", "Risks": "", "Outlook": ""},
             collect_registers=Registers(today=date(2026, 12, 6)), load_watchlist=[], save_seen=None,

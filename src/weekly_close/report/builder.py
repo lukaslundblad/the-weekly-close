@@ -27,7 +27,7 @@ from weekly_close.fi_registers import Registers, load_registers, save_registers_
 from weekly_close.dividends import fetch_dividends
 from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
-from weekly_close.history import apply_history
+from weekly_close.history import announced_reports, apply_history
 from weekly_close.llm.client import LLMUnavailableError, explain_error, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
@@ -40,6 +40,7 @@ from weekly_close.market_data import (
 from weekly_close import run_summary, yahoo
 from weekly_close.peers import fetch_peers
 from weekly_close.rates import fetch_rates
+from weekly_close.results import fetch_next_report, latest_results
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
 from weekly_close.news.company_pages import fetch_company_page_releases
 from weekly_close.news.yahoo_press import fetch_yahoo_press_releases
@@ -55,6 +56,7 @@ from weekly_close.report.formatting import (  # noqa: F401  (re-exported for cal
 )
 from weekly_close.report.model import (
     AnalystRatings,
+    ComingReport,
     Company,
     Event,
     IndexSnapshot,
@@ -79,6 +81,7 @@ from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lin
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
 from weekly_close.report.clean import clean
+from weekly_close.report.results import weekly_text
 from weekly_close.report.scorecard import apply_scorecards, apply_signals
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
 from weekly_close.sectors import classify as classify_sector, extract_lens
@@ -498,6 +501,7 @@ def collect_stock(
     seen: SeenNews | None = None,
     registers: Registers | None = None,
     chosen_peers: Iterable[str] = (),
+    announced: ComingReport | None = None,
 ) -> StockSnapshot:
     """Everything the report shows about one stock.
 
@@ -506,7 +510,8 @@ def collect_stock(
 
     ``registers`` holds this run's Finansinspektionen data (insider
     purchases, short interest); without it those sections are left out.
-    ``chosen_peers`` are the similar companies named in the watchlist.
+    ``chosen_peers`` are the similar companies named in the watchlist, and
+    ``announced`` the report that was still to come last week.
     """
     history = fetch_stock_data(ticker, 180)
     if history is None:
@@ -602,6 +607,8 @@ def collect_stock(
         lambda: [line for item in fetch_earnings_calendar(ticker, max_items=3) for line in _earnings_lines(item)],
         [],
     )
+    stock.coming_report = part("next report", lambda: fetch_next_report(ticker, date.today()), None)
+    stock.results = part("results", lambda: _results(stock, announced, history), None)
     stock.estimates = part("estimates", lambda: fetch_estimates(ticker), None)
     stock.dividends = part("dividends", lambda: fetch_dividends(ticker), None)
     kind = part(
@@ -618,6 +625,15 @@ def collect_stock(
             "AI outlook", lambda: _outlook(ticker, metrics, performance, news, ownership, press_releases, search_name), None
         )
     return stock
+
+
+def _results(stock: StockSnapshot, announced: ComingReport | None, history) -> str | None:
+    """The past week's quarterly report in sentences."""
+    results = latest_results(
+        stock.ticker, stock.name or stock.ticker, announced, stock.coming_report, stock.press_releases,
+        history["Close"], date.today(),
+    )
+    return weekly_text(results) if results else None
 
 
 def _sector_lens(ticker, snapshot, press_releases, price):
@@ -687,6 +703,7 @@ def _collect_stock_safely(
     seen: SeenNews | None = None,
     registers: Registers | None = None,
     chosen_peers: Iterable[str] = (),
+    announced: ComingReport | None = None,
 ) -> StockSnapshot:
     """Collect one stock; an unexpected error affects only that stock.
 
@@ -696,7 +713,8 @@ def _collect_stock_safely(
     started = time.monotonic()
     try:
         stock = collect_stock(
-            ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen_peers
+            ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen_peers,
+            announced=announced,
         )
         run_summary.stock_done(ticker, ok=True)
         log.info("%s done in %.0f s", ticker, time.monotonic() - started)
@@ -838,10 +856,13 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
         lambda: Registers(today=today),
     )
     chosen = _chosen_peers()
+    slug = f"{report.week_year:04d}-{report.week:02d}"
+    announced = _stage("Last week's report dates", lambda: _expect(announced_reports(slug), {}), dict)
     log.info("Stock sections (%d at a time)...", STOCK_WORKERS)
     report.stocks = map_with_deadline(
         lambda ticker: _collect_stock_safely(
-            ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen.get(ticker, ())
+            ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen.get(ticker, ()),
+            announced=announced.get(ticker),
         ),
         tickers,
         workers=STOCK_WORKERS,

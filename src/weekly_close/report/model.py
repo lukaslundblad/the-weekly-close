@@ -304,6 +304,17 @@ class Estimates:
 
 
 @dataclass
+class ComingReport:
+    """What is known before a quarterly report: the day, and the analysts' estimates for the quarter."""
+
+    day: str  # ISO
+    eps: float | None = None
+    eps_year_ago: float | None = None
+    revenue: float | None = None
+    revenue_year_ago: float | None = None
+
+
+@dataclass
 class DividendYear:
     year: int
     amount: float  # per share, the year's ordinary payments together
@@ -392,6 +403,8 @@ class StockSnapshot:
     analysts: AnalystRatings | None = None
     earnings: list[str] = field(default_factory=list)
     estimates: Estimates | None = None  # None: Yahoo has no surprise or revision data
+    coming_report: ComingReport | None = None  # kept in the history, so next week can compare with it
+    results: str | None = None  # the past week's quarterly report in sentences; None: no report
     dividends: Dividends | None = None  # None: not known; without years: the company pays none
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable
