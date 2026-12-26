@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- **Does the scorecard work?** A backtest of the 1 to 5 scores on Swedish shares since 2016 (`scripts/backtest_scorecard.py`, [docs/scorecard-test.md](docs/scorecard-test.md)). Over the whole market, Momentum went with better returns and a high Risk score with worse ones. In a list of ten stocks, a 5 beat a 1 only about half the time, and the web edition now says so next to the scores.
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed

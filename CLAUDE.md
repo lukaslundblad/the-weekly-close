@@ -56,7 +56,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `sectors.py` | Sector lenses (investment companies, property companies, banks): LLM extraction from the latest financial report with a schema, keeping only figures whose quote is in the text; runs with the AI outlook |
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
-| `report/scorecard.py` | Scorecard (Value, Quality, Momentum, Sentiment, Risk: 1 to 5 by rank within the watchlist) and "Signals this week" (pure functions; filled in `collect_report`) |
+| `report/scorecard.py` | Scorecard (Value, Quality, Momentum, Sentiment, Risk: 1 to 5 by rank within the watchlist; what they have been worth: `scripts/backtest_scorecard.py`, [docs](docs/scorecard-test.md)) and "Signals this week" (pure functions; filled in `collect_report`) |
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
 | `report/explain.py` | Beginner mode's "what this means" lines: one pure function per metric with fixed bands, risk first, watchlist middle once 3 stocks have the number. No advice, no LLM |
 | `report/glossary.py`, `report/glossary.toml` | The glossary as data (term, meaning, keep in mind, plain definition); generates `docs/metrics-glossary.md` |

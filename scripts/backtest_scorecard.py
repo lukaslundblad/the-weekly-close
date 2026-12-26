@@ -24,6 +24,9 @@ the shares scored 5 minus those scored 1. A row works if the difference is
 positive with a t-value of 2 or more over all months, and positive in both
 halves of the period. The other horizons and groups are there to see whether
 the answer is fragile, not to find a better one.
+
+Added after the first run: how often scores that mean nothing do as well
+(``luck``). It showed that a t-value of 2 is easier to reach here than planned.
 """
 import argparse
 import bisect
@@ -96,10 +99,10 @@ def fetch_share(symbol: str) -> None:
     handle = yf.Ticker(symbol)
     prices = SHARES / "prices" / f"{symbol}.csv"
     if not prices.exists():
-        frame = handle.history(start=FIRST_PRICE_DAY, auto_adjust=False, actions=True)
+        frame = handle.history(start=FIRST_PRICE_DAY, auto_adjust=False)
         if not frame.empty:
             frame.index = frame.index.strftime("%Y-%m-%d")
-            frame[["Close", "Adj Close", "Volume", "Stock Splits"]].to_csv(prices, index_label="day")
+            frame[["Close", "Adj Close", "Volume"]].to_csv(prices, index_label="day")
     for name in ("income_stmt", "balance_sheet"):
         path = SHARES / name / f"{symbol}.csv"
         if symbol != MARKET and not path.exists():
@@ -165,7 +168,6 @@ class Shares:
         # A share that stopped trading keeps its last price: the holder's money stays there.
         self.total = adjusted.where(adjusted > 0).ffill().to_numpy()
         self.turnover = (close * volume).fillna(0).rolling(60, min_periods=40).median().to_numpy()
-        self.splits = {n: {d: r for d, r in frames[n]["Stock Splits"].items() if r and r > 0} for n in self.names}
         self.years = {n: self._years(n) for n in self.names}
         self.short = self._short_positions()
         self.insiders = self._insider_purchases()
@@ -182,7 +184,7 @@ class Shares:
             margins = operating_margins_from(one_income)
             figures = {
                 "ebit": _latest(one_income, EBIT_ROWS),
-                "eps": _latest(one_income, ("Diluted EPS", "Basic EPS")),
+                "profit": _latest(one_income, ("Net Income Common Stockholders", "Net Income")),
                 "shares": _latest(one_balance, ("Ordinary Shares Number", "Share Issued")),
                 "debt": _latest(one_balance, DEBT_ROWS) or 0.0,
                 "cash": _latest(one_balance, CASH_ROWS) or 0.0,
@@ -240,20 +242,17 @@ class Shares:
         """The scorecard's figures from the newest yearly statement that was out."""
         day = self.days[position]
         stale = (pd.Timestamp(day) - pd.DateOffset(months=STALE_MONTHS)).date().isoformat()
-        figures, end = next(((f, end) for known, end, f in self.years[name] if known <= day and end > stale), (None, ""))
+        figures = next((f for known, end, f in self.years[name] if known <= day and end > stale), None)
         if figures is None:
             return {}
         result = {key: figures[key] for key in ("gross_profit_to_assets", "roic", "operating_margin")}
         about = self.about[name]
-        if about["statements"] and about["currency"] == about["statements"]:
-            # Yahoo's prices are adjusted for later splits, the statements are as they were published.
-            later = math.prod(ratio for when, ratio in self.splits[name].items() if when[:10] > end)
-            price = self.close[position, column] * later
-            if figures["eps"] and figures["eps"] > 0:
-                result["pe_ratio"] = price / figures["eps"]
-            if figures["shares"]:
-                value = price * figures["shares"] + figures["debt"] - figures["cash"]
-                result["ev_to_ebit"] = ev_to_ebit_from(value, figures["ebit"])
+        if about["statements"] and about["currency"] == about["statements"] and figures["shares"]:
+            # Yahoo adjusts both its prices and its share counts for later splits, so they go together.
+            market_value = self.close[position, column] * figures["shares"]
+            if figures["profit"] and figures["profit"] > 0:
+                result["pe_ratio"] = market_value / figures["profit"]
+            result["ev_to_ebit"] = ev_to_ebit_from(market_value + figures["debt"] - figures["cash"], figures["ebit"])
         return result
 
     def month_ends(self) -> list[int]:
@@ -375,19 +374,45 @@ def cell(series: pd.Series, label: str) -> str:
     return f"{series.mean() * 100:+.1f}% (t {t_value(series, HORIZONS[label] // 21):.1f})"
 
 
+def luck(seen: pd.DataFrame, row: str, tries: int = 400) -> float:
+    """How often scores that mean nothing give a t-value as far from zero as the real ones.
+
+    Each share gets another share's whole history of scores, so they stay as
+    many and change as slowly. Overlapping returns over few months make large
+    t-values more common than the usual tables say.
+    """
+    known = seen.dropna(subset=[MAIN])
+    scores = known.pivot(index="month", columns="symbol", values=row).to_numpy()
+    returns = known.pivot(index="month", columns="symbol", values=MAIN)
+    months, returns = returns.index, returns.to_numpy()
+    there, filled = ~np.isnan(returns), np.nan_to_num(returns)
+    generator = np.random.default_rng(3)
+    real, as_large = abs(t_value(spread(seen, row, MAIN), HORIZONS[MAIN] // 21)), 0
+    for _ in range(tries):
+        shuffled = scores[:, generator.permutation(scores.shape[1])]
+        means = []
+        for score in (5, 1):
+            held = (shuffled == score) & there
+            count = held.sum(axis=1)
+            means.append(np.where(count, (filled * held).sum(axis=1) / np.maximum(count, 1), np.nan))
+        gap = pd.Series(means[0] - means[1], index=months).dropna()
+        as_large += abs(t_value(gap, HORIZONS[MAIN] // 21)) >= real
+    return as_large / tries
+
+
 def print_tables(seen: pd.DataFrame) -> None:
     print(f"{seen['month'].min()} to {seen['month'].max()}, {seen['symbol'].nunique()} shares, "
           f"{seen.groupby('month').size().median():.0f} in a typical month\n")
     print(f"**Return after {MAIN} by score, against shares traded about as much**\n")
-    print("| Row | Months | 1 | 2 | 3 | 4 | 5 | 5 minus 1 | First half | Second half |")
-    print("|---|---|" + "---|" * 8)
+    print("| Row | Months | 1 | 2 | 3 | 4 | 5 | 5 minus 1 | First half | Second half | Meaningless scores do as well |")
+    print("|---|---|" + "---|" * 9)
     for row in ROW_NAMES:
         known = seen.dropna(subset=[row, MAIN])
         means = known.groupby(["month", row])[MAIN].mean().unstack().mean()
         gap = spread(seen, row, MAIN)
         half = len(gap) // 2
         print(f"| {row} | {len(gap)} | " + " | ".join(f"{means.get(s, math.nan) * 100:+.1f}%" for s in range(1, 6))
-              + f" | {cell(gap, MAIN)} | {cell(gap[:half], MAIN)} | {cell(gap[half:], MAIN)} |")
+              + f" | {cell(gap, MAIN)} | {cell(gap[:half], MAIN)} | {cell(gap[half:], MAIN)} | {luck(seen, row) * 100:.0f}% |")
     print("\n**5 minus 1 over other periods, and among larger shares**\n")
     print("| Row | " + " | ".join(HORIZONS) + f" | {MAIN}, 10 MSEK a day or more |")
     print("|---|" + "---|" * (len(HORIZONS) + 1))
