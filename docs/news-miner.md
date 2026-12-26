@@ -51,6 +51,8 @@ Example:
 
 **Deduplication.** Within one run, items with the same `(link, pubDate)` are dropped, keeping the first. Across runs, `seen_news.py` remembers the releases a report showed, so the next report marks the others **New**.
 
+**Buyback notices** (`news/buybacks.py`). Companies buying back shares publish a near-identical notice every week. Those from the last 30 days become one item, "Share buybacks: 255,000 shares for 38.1M SEK in total (5 notices since 23 November)", linking to the newest. The numbers are read from each notice's text; if one can't be read, the line gives the number of notices without a total. News about the programme itself (started, completed) stays separate.
+
 **HTML extraction** (`fetch_article_text(url, timeout=8, max_chars=3000)`): removes scripts and styles, looks for `<article>`, then common content containers (`article`, `content`, `main`, `pressrelease`), strips tags and collapses whitespace. Capped at 3,000 characters.
 
 **PDF extraction** (`fetch_pdf_text(url, timeout=20, max_chars=5000)`): a URL is treated as a PDF if its suffix says so, its HTTP headers say so, or its first bytes are `%PDF`. Text is extracted with `pdfminer.six`, capped at 5,000 characters; returns `None` if `pdfminer.six` is not installed.
