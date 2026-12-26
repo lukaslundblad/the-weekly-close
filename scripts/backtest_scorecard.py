@@ -3,6 +3,7 @@
     uv run python scripts/backtest_insiders.py fetch    # FI's insider register since July 2016 (about 45 minutes)
     uv run python scripts/backtest_scorecard.py fetch   # shares, prices and statements from Yahoo, short positions from FI
     uv run python scripts/backtest_scorecard.py run     # the result tables, as Markdown
+    uv run python scripts/backtest_scorecard.py others  # the same for measures the scorecard doesn't use
 
 Downloads are kept in output/backtest/, so a stopped run picks up where it was.
 
@@ -56,7 +57,7 @@ from weekly_close.fundamentals import (
     roic_from,
 )
 from weekly_close.report.model import InsiderBuying, Metrics, Performance, ShortInterest, StockSnapshot
-from weekly_close.report.scorecard import ROW_NAMES, scorecards
+from weekly_close.report.scorecard import ROW_NAMES, band, percentile_ranks, scorecards
 
 CACHE = Path("output/backtest")
 SHARES = CACHE / "scorecard"
@@ -456,13 +457,86 @@ def print_watchlists(shares: Shares, size: int = 10, lists: int = 100) -> None:
         print(f"| {row} | {cell(monthly, MAIN)} | {np.mean(wins[row]) * 100:.0f}% of the lists |")
 
 
+# --- Other measures -------------------------------------------------------
+
+
+def _ranked(values: np.ndarray) -> np.ndarray:
+    return pd.Series(values).rank(pct=True).to_numpy()
+
+
+def other_measures(shares: Shares, position: int, columns: np.ndarray) -> dict[str, np.ndarray]:
+    """Measures the scorecard doesn't use, chosen before any was tested; higher is meant to be better."""
+    close, total = shares.close[: position + 1, columns], shares.total[: position + 1, columns]
+    year = close[-YEAR:]
+    momentum, swings = close[-21] / year[0] - 1, np.nanstd(year[1:] / year[:-1] - 1, axis=0, ddof=1)
+    half_year, near_high = close[-1] / close[-127] - 1, close[-1] / np.nanmax(year, axis=0)
+    calm = _ranked(-swings)
+    measures = {
+        "Momentum as today (12-1 and 6 months)": _ranked(momentum) + _ranked(half_year),
+        "Near its 52-week high": near_high,
+        "Above its 200-day average": close[-1] / np.nanmean(close[-200:], axis=0),
+        "Momentum over swings": momentum / swings,
+        "Calm: small swings in 12 months": -swings,
+        "Momentum and calm": _ranked(momentum) + calm,
+        "Fell in the last month": -close[-1] / close[-21],
+        "Dividend yield": (total[-1] / total[-YEAR]) / (close[-1] / close[-YEAR]) - 1,
+        "Momentum row with the 52-week high added": _ranked(momentum) + _ranked(half_year) + _ranked(near_high),
+    }
+    enough = (~np.isnan(year)).sum(axis=0) >= YEAR - 12
+    return {name: np.where(enough, values, np.nan) for name, values in measures.items()}
+
+
+def print_others(shares: Shares, size: int = 10, lists: int = 60) -> None:
+    generator = np.random.default_rng(1)
+    months, gaps = [], defaultdict(lambda: defaultdict(list))
+    for position in shares.month_ends():
+        returns = shares.later_return(position, HORIZONS[MAIN])
+        if returns is None:
+            continue
+        month, turnover = shares.days[position][:7], shares.turnover[position]
+        columns = np.flatnonzero((turnover >= MIN_TURNOVER_SEK) & ~np.isnan(shares.close[position]) & ~np.isnan(returns))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            measures = other_measures(shares, position, columns)
+        months.append(pd.DataFrame({
+            "month": month, "symbol": columns, "turnover": turnover[columns],
+            MAIN: against_peers(returns, turnover, columns)[columns],
+            **{name: np.ceil(_ranked(values) * 5) for name, values in measures.items()},
+        }))
+        large = np.flatnonzero(turnover[columns] >= LARGE_TURNOVER_SEK)
+        clipped = np.clip(returns[columns], *np.quantile(returns[columns[large]], [0.01, 0.99]))
+        for _ in range(lists):
+            picked = generator.choice(large, size, replace=False)
+            for name, values in measures.items():
+                ranks = percentile_ranks({i: values[i] for i in picked if not np.isnan(values[i])})
+                top = [clipped[i] for i, rank in ranks.items() if band(rank) == 5]
+                bottom = [clipped[i] for i, rank in ranks.items() if band(rank) == 1]
+                if top and bottom:
+                    gaps[name][month].append(np.mean(top) - np.mean(bottom))
+    seen = pd.concat(months)
+    print("| Measure | 5 minus 1 | First half | Second half | 10 MSEK a day or more | Meaningless scores do as well "
+          "| Lists of 10: 5 minus 1 | The 5s did better in |")
+    print("|---|" + "---|" * 7)
+    for name, by_month in gaps.items():
+        gap, large = spread(seen, name, MAIN), spread(seen[seen["turnover"] >= LARGE_TURNOVER_SEK], name, MAIN)
+        half = len(gap) // 2
+        in_lists = pd.Series({month: np.mean(values) for month, values in by_month.items()})
+        wins = np.mean([value > 0 for values in by_month.values() for value in values])
+        print(f"| {name} | {cell(gap, MAIN)} | {cell(gap[:half], MAIN)} | {cell(gap[half:], MAIN)} | {cell(large, MAIN)} "
+              f"| {luck(seen, name) * 100:.0f}% | {cell(in_lists, MAIN)} | {wins * 100:.0f}% |")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("step", choices=("fetch", "run"))
-    if parser.parse_args().step == "fetch":
+    parser.add_argument("step", choices=("fetch", "run", "others"), help="others: measures the scorecard doesn't use")
+    step = parser.parse_args().step
+    if step == "fetch":
         fetch()
         return
     shares = Shares()
+    if step == "others":
+        print_others(shares)
+        return
     seen = observations(shares)
     seen.to_csv(SHARES / "observations.csv", index=False)
     print_tables(seen)

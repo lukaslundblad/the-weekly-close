@@ -8,6 +8,7 @@ Every stock gets five scores from 1 to 5: Value, Quality, Momentum, Sentiment an
 - **Over the whole market, Momentum went with better returns.** Shares with a 5 beat those with a 1 by 3.3 percentage points over three months.
 - **A high Risk score was a warning twice over:** those shares went on swinging almost three times as much as the calmest ones, and returned less.
 - **Value, Quality and Sentiment are not proven.** Value looks promising but could only be tested from 2023.
+- **Nine other measures** were tried too. Being near the 52-week high did best over the whole market, but in a list of ten none of them helps much.
 
 So the scores describe a stock. They are no reason to buy or sell it, and the web edition says so next to them.
 
@@ -41,6 +42,28 @@ The same scores given within random lists of ten larger shares, 100 lists a mont
 - **Risk does what it says.** Shares with a 5 went on to swing at a yearly rate of 60%, those with a 1 at 22%. They returned less than the calm ones every year except 2020, when they did far better.
 - With one or two stocks per score, what happens to a single company matters more than any pattern. That is why a list of ten shows so little.
 
+## Would other measures do better?
+
+Nine others, picked before any of them was tested, on the same shares and months (all from prices and dividends, so for the whole period):
+
+| Measure | 5 minus 1 | First half | Second half | 10 MSEK a day or more | Meaningless scores do as well | Lists of 10: 5 minus 1 | The 5s did better in |
+|---|---|---|---|---|---|---|---|
+| Momentum as today (12-1 and 6 months) | +2.7% (t 3.3) | +3.6% (t 3.4) | +2.0% (t 1.7) | +1.2% (t 1.2) | under 1% | +0.6% (t 0.8) | 51% |
+| Near its 52-week high | +3.8% (t 4.0) | +3.6% (t 2.4) | +3.9% (t 3.5) | +3.2% (t 2.7) | under 1% | +2.1% (t 2.2) | 55% |
+| Above its 200-day average | +3.1% (t 3.5) | +4.3% (t 3.5) | +1.9% (t 1.9) | +1.7% (t 1.8) | under 1% | +0.7% (t 1.0) | 51% |
+| Momentum over swings | +2.4% (t 2.9) | +3.9% (t 4.0) | +1.0% (t 0.9) | +0.8% (t 0.9) | 1% | +0.7% (t 0.9) | 51% |
+| Calm: small swings in 12 months | +2.6% (t 2.0) | -0.4% (t -0.2) | +5.5% (t 3.7) | +3.4% (t 2.0) | 13% | +2.4% (t 1.7) | 58% |
+| Momentum and calm | +3.4% (t 3.5) | +2.5% (t 1.7) | +4.3% (t 4.0) | +2.3% (t 1.8) | 1% | +2.2% (t 2.3) | 56% |
+| Fell in the last month | -1.6% (t -2.4) | -2.3% (t -2.4) | -0.8% (t -1.0) | -1.1% (t -1.3) | 3% | -0.6% (t -0.8) | 48% |
+| Dividend yield | +1.4% (t 1.8) | +0.3% (t 0.3) | +2.4% (t 2.5) | +2.4% (t 2.7) | 15% | +3.4% (t 4.5) | 59% |
+| Momentum row with the 52-week high added | +3.2% (t 3.9) | +3.8% (t 3.5) | +2.6% (t 2.4) | +1.4% (t 1.5) | under 1% | +1.0% (t 1.3) | 52% |
+
+- **Being near the 52-week high did best over the whole market**, better than today's Momentum score: positive in both halves and among larger shares too. It is a known pattern from American research. With nine tries one good result can be luck, but scores without meaning almost never did as well.
+- **In a list of ten it is still a weak hint:** right in 55% of the lists. Adding it to the Momentum row helps a little, from 51 to 52%.
+- **Calm shares and shares with a dividend** did better in more lists, 58 and 59%, but only in the second half of the period, and meaningless scores do as well about one time in seven.
+
+So the scores stay as they are. No measure tried here would make a list of ten tell winners from losers, and each stock's card already says how far the price is from its 52-week high.
+
 ## How it was done
 
 On the last trading day of each month from August 2016, every Swedish share that trades for at least 1 MSEK a day (524 in all, about 270 a month) got its scores from the report's own code, using only what was known that evening. The return counts from the next day's close and includes dividends.
@@ -62,4 +85,5 @@ Run it again with:
 uv run python scripts/backtest_insiders.py fetch    # the insider register, slow the first time
 uv run python scripts/backtest_scorecard.py fetch   # shares, prices, accounts and short positions
 uv run python scripts/backtest_scorecard.py run     # the tables, in about half a minute
+uv run python scripts/backtest_scorecard.py others  # the measures the scorecard doesn't use
 ```
