@@ -102,6 +102,35 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 *From {{ lens.source_title }} ({{ lens.source_day }}), read by the AI and checked against the quoted text.*
 
 {% endif %}
+{% if s.dividends %}
+{% set d = s.dividends %}
+### Dividends
+
+{% if d | pays_dividend %}
+{% if d.years %}
+- {{ d.years[-1].year }}: {{ d.years[-1].amount | currency(s.currency) }} per share{% if d.years[-1].payments > 1 %} in {{ d.years[-1].payments }} payments{% endif %}{% if d.years[-1].extra %}, and {{ d.years[-1].extra | currency(s.currency) }} extra{% endif %}{% if d | dividend_trend %} · {{ d | dividend_trend }}{% endif %}{% if d | dividend_change is not none %} ({{ d | dividend_change | signed }} on {{ d.years[-2].year }}){% endif %}
+
+{% endif %}
+{% if d.years | length > 1 %}
+- Earlier: {{ d | dividend_years }}
+{% endif %}
+{% if d.this_year is not none %}
+- So far this year: {{ d.this_year | currency(s.currency) }} per share
+{% endif %}
+{% if d.payout is not none %}
+- Share of earnings paid out: {{ d.payout | percent }}
+{% endif %}
+{% if d.next_day %}
+- Next ex-dividend day: {{ d.next_day | short_date }} {{ d.next_day[:4] }}
+{% elif d | dividend_months %}
+- Usually goes ex-dividend in {{ d | dividend_months }}{% if d.last_day %}; last on {{ d.last_day | short_date }} {{ d.last_day[:4] }}, {{ d.last_amount | currency(s.currency) }}{% endif %}
+
+{% endif %}
+{% else %}
+Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_date }} {{ d.last_day[:4] }}{% endif %}.
+{% endif %}
+
+{% endif %}
 {% if s.news %}
 ### Recent news
 

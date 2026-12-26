@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- **Dividends:** a table with what each stock paid per share over the latest full year, the yield, whether that went up or down and for how many years in a row, and when it usually pays. Each stock's section adds the earlier years, the share of earnings paid out and the next ex-dividend day once it is announced. Beginner mode puts the change in plain words.
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed

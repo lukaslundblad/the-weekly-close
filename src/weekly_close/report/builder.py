@@ -24,6 +24,7 @@ from weekly_close.company_data import (
     fetch_ticker_news,
 )
 from weekly_close.fi_registers import Registers, load_registers, save_registers_state
+from weekly_close.dividends import fetch_dividends
 from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.history import apply_history
@@ -583,6 +584,7 @@ def collect_stock(
         [],
     )
     stock.estimates = part("estimates", lambda: fetch_estimates(ticker), None)
+    stock.dividends = part("dividends", lambda: fetch_dividends(ticker), None)
 
     if include_outlook:
         stock.sector_lens = part(

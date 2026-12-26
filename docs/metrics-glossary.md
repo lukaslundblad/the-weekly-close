@@ -39,6 +39,7 @@ What each number in the report means, in plain words, and what it does not tell 
 | **PEG ratio** | P/E divided by the expected yearly earnings growth (in percent). Around 1 means the P/E roughly matches the growth. | Depends on a growth forecast; often missing for Swedish stocks. |
 | **EPS** | Earnings per share over the last 12 months. | One-off items can make it jump. |
 | **Dividend yield** | Yearly dividend divided by the share price. | Based on past dividends; a falling price raises the yield. |
+| **Dividend per share and its trend** | All dividends of a calendar year per share, by ex-dividend day, compared with the year before. The ex-dividend day is the first day a buyer no longer gets the coming payment. | A one-off extra dividend is kept apart when it stands out; Yahoo does not mark them, so one can be missed. Boards propose dividends once a year; nothing is promised. |
 | **EV/EBIT** | Enterprise value (market cap plus debt minus cash) divided by operating profit (EBIT) over the last 12 months, or the last year when Yahoo has no 12-month figure. The price of the whole business, debt included, per unit of operating profit. | Harder to flatter than P/E, and comparable between companies with different debt. Not shown for a loss, for banks (no EBIT), or when the accounts are in another currency than the share price. |
 | **Market cap** | Share price times the number of shares: the market's price tag on the whole company. | `B` = billion, `T` = trillion, in the stock's currency. |
 
