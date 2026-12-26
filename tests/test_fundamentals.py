@@ -13,6 +13,7 @@ from weekly_close.fundamentals import (
     momentum_12_1,
     operating_margins_from,
     roic_from,
+    sales_values,
     statement_values,
     tax_rate_from,
 )
@@ -53,6 +54,14 @@ class TestStatementValues(unittest.TestCase):
         self.assertEqual(statement_values(INCOME, ("Nope",)), [])
         self.assertEqual(statement_values(None, ("EBIT",)), [])
         self.assertEqual(statement_values(pd.DataFrame(), ("EBIT",)), [])
+
+    def test_sales_without_yahoos_total(self):
+        self.assertEqual(sales_values(INCOME), [1000.0, 900.0, 800.0])
+        novo = statement({"Operating Revenue": [729.4, 680.6, 608.6], "Gross Profit": [250.3, 245.9, None],
+                          "Cost Of Revenue": [58.8, 44.5, 35.8]})
+        self.assertEqual(sales_values(novo), [250.3 + 58.8, 245.9 + 44.5, None])
+        self.assertEqual(sales_values(novo.loc[["Operating Revenue"]]), [729.4, 680.6, 608.6])
+        self.assertEqual(sales_values(None), [])
 
     def test_nan_is_none(self):
         income = statement({"EBIT": [float("nan"), 92.0, 66.0]})

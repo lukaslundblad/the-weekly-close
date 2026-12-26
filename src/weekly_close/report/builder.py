@@ -107,8 +107,9 @@ def _short_summary(text: str | None, max_chars: int = 240) -> str | None:
     """First sentence of a company description, capped in length."""
     if not text:
         return None
-    first = re.split(r"(?<=[.!?])\s+", text.strip(), maxsplit=1)[0]
-    return first if len(first) <= max_chars else first[: max_chars - 3].rstrip() + "..."
+    # A lower-case word after the full stop is the same sentence: "Apple Inc. designs ...".
+    first = re.split(r"(?<=[a-z0-9)%][.!?])\s+(?=[A-Z])", text.strip(), maxsplit=1)[0]
+    return first if len(first) <= max_chars else first[: max_chars - 3].rsplit(" ", 1)[0].rstrip(",") + "..."
 
 
 def analyst_ratings(records: list[dict]) -> AnalystRatings | None:

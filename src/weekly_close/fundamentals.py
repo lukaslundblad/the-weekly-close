@@ -31,8 +31,8 @@ log = logging.getLogger(__name__)
 # Statement line names as yfinance labels them; the first one present is used.
 EBIT_ROWS = ("EBIT", "Operating Income")
 OPERATING_INCOME_ROWS = ("Operating Income", "EBIT")
-REVENUE_ROWS = ("Total Revenue", "Operating Revenue")
 GROSS_PROFIT_ROWS = ("Gross Profit",)
+COST_OF_SALES_ROWS = ("Cost Of Revenue", "Reconciled Cost Of Revenue")
 PRETAX_ROWS = ("Pretax Income",)
 TAX_ROWS = ("Tax Provision",)
 ASSETS_ROWS = ("Total Assets",)
@@ -86,6 +86,22 @@ def statement_values(statement: pd.DataFrame | None, names: tuple[str, ...]) -> 
             if any(value is not None for value in values):
                 return values
     return []
+
+
+def sales_values(statement: pd.DataFrame | None) -> list[float | None]:
+    """Sales per period, newest first; empty when the statement has none.
+
+    Yahoo's statements can lack "Total Revenue", and the "Operating Revenue"
+    left in them can be a sum of overlapping parts: Novo Nordisk's was more
+    than twice its sales. Gross profit plus cost of sales is the real total.
+    """
+    total = statement_values(statement, ("Total Revenue",))
+    if total:
+        return total
+    gross, cost = statement_values(statement, GROSS_PROFIT_ROWS), statement_values(statement, COST_OF_SALES_ROWS)
+    if gross and cost:
+        return [g + c if g is not None and c is not None else None for g, c in zip(gross, cost, strict=True)]
+    return statement_values(statement, ("Operating Revenue",))
 
 
 def _sortable(columns) -> bool:
@@ -151,7 +167,7 @@ def roic_from(income: pd.DataFrame | None, balance: pd.DataFrame | None) -> floa
 def operating_margins_from(income: pd.DataFrame | None) -> list[float]:
     """Yearly operating margins, newest first, for the years that have both lines."""
     operating = statement_values(income, OPERATING_INCOME_ROWS)
-    revenue = statement_values(income, REVENUE_ROWS)
+    revenue = sales_values(income)
     margins = []
     for profit, sales in zip(operating, revenue, strict=False):
         if profit is None or not sales or sales <= 0:
@@ -190,7 +206,7 @@ def piotroski_from(
     current_debt, current_debt_before = _two_years(balance, CURRENT_LIABILITIES_ROWS)
     shares, shares_before = _two_years(balance, SHARES_ROWS)
     gross, gross_before = _two_years(income, GROSS_PROFIT_ROWS)
-    revenue, revenue_before = _two_years(income, REVENUE_ROWS)
+    revenue, revenue_before = [*sales_values(income), None, None][:2]
 
     roa, roa_before = _ratio(net_income, assets), _ratio(net_income_before, assets_before)
     checks: list[bool | None] = [

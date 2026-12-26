@@ -22,9 +22,9 @@ from weekly_close.dividends import HISTORY_PERIOD
 from weekly_close.fundamentals import (
     NET_INCOME_ROWS,
     OPERATING_INCOME_ROWS,
-    REVENUE_ROWS,
     SHARES_ROWS,
     holds_customer_money,
+    sales_values,
     statement_values,
 )
 from weekly_close.market_data import fetch_history
@@ -52,7 +52,7 @@ def business_years(income: pd.DataFrame | None, margins: bool = True) -> list[Bu
         return []
     ends = sorted((pd.Timestamp(column) for column in income.columns), reverse=True)
     empty = [None] * len(ends)
-    sales = statement_values(income, REVENUE_ROWS) if margins else []
+    sales = sales_values(income) if margins else []
     operating = statement_values(income, OPERATING_INCOME_ROWS) if margins else []
     net = statement_values(income, NET_INCOME_ROWS)
     rows = zip(ends, sales or empty, operating or empty, net or empty, strict=True)

@@ -109,8 +109,9 @@ def _same_industry(info: dict) -> list[str]:
     industry = info.get("industry")
     if not industry:
         return []
+    # The search writes "Banks—Regional" where the company's own data has "Banks - Regional".
     query = yf.EquityQuery("and", [
-        yf.EquityQuery("eq", ["industry", industry]),
+        yf.EquityQuery("eq", ["industry", industry.replace(" - ", "\N{EM DASH}")]),
         yf.EquityQuery("is-in", ["region", *NORDIC_REGIONS]),
     ])
     answer = yf.screen(query, size=100, sortField="intradaymarketcap", sortAsc=False)

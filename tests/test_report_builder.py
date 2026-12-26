@@ -20,10 +20,19 @@ from weekly_close.report.model import AnalystRatings, Outlook, PressRelease, Sto
 
 
 def setUpModule():
-    # A machine with SEC_CONTACT set would otherwise read a week of filings from the SEC.
-    off = patch("weekly_close.us_cfo.start", return_value=None)
-    off.start()
-    unittest.addModuleCleanup(off.stop)
+    """What a test doesn't replace has no answer, instead of asking over the network.
+
+    A machine with SEC_CONTACT set would otherwise read a week of filings from the SEC.
+    """
+    gone = RuntimeError("no network in tests")
+    for name in ("Ticker", "download", "screen"):
+        _start(patch(f"yfinance.{name}", side_effect=gone))
+    _start(patch("weekly_close.us_cfo.start", return_value=None))
+
+
+def _start(replacement):
+    replacement.start()
+    unittest.addModuleCleanup(replacement.stop)
 
 
 class TestFormatting(unittest.TestCase):
@@ -55,6 +64,8 @@ class TestFormatting(unittest.TestCase):
     def test_short_summary_keeps_first_sentence(self):
         text = "Bravida provides technical services. It was founded in 1922."
         self.assertEqual(_short_summary(text), "Bravida provides technical services.")
+        self.assertEqual(_short_summary("Apple Inc. designs phones. It sells apps."), "Apple Inc. designs phones.")
+        self.assertEqual(_short_summary("Word, " * 60), "Word, " * 38 + "Word...")
         self.assertIsNone(_short_summary(None))
         self.assertTrue(_short_summary("x" * 500).endswith("..."))
 

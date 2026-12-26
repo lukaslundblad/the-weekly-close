@@ -93,6 +93,12 @@ class TestWords(unittest.TestCase):
         found = FirstLook(years=[BusinessYear(2022, net_profit=-75e9), BusinessYear(2023, net_profit=127e9)], currency="SEK")
         self.assertEqual(lines(found), ["Net profit was 127.0B SEK in 2023. It made a loss in 2022."])
 
+    def test_a_loss_every_year(self):
+        found = FirstLook(years=[BusinessYear(2024, net_profit=-7e9), BusinessYear(2025, net_profit=-3e9)], currency="SEK")
+        self.assertEqual(lines(found), ["It made a loss every year from 2024 to 2025."])
+        found.years.append(BusinessYear(2026, net_profit=1e9))
+        self.assertEqual(lines(found), ["Net profit was 1.0B SEK in 2026. It made a loss in 2024 and 2025."])
+
     def test_the_first_sentence_of_the_profile(self):
         self.assertEqual(business_line("Saab AB (publ) makes aircraft. The company was founded in 1937."), "Saab AB (publ) makes aircraft.")
         self.assertEqual(business_line("Apple Inc. designs phones. It also sells apps"), "Apple Inc. designs phones.")

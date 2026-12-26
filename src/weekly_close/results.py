@@ -18,7 +18,7 @@ import pandas as pd
 from weekly_close import yahoo
 from weekly_close.beta import INDEXES, market_suffix
 from weekly_close.company_data import fetch_earnings_calendar
-from weekly_close.fundamentals import NET_INCOME_ROWS, OPERATING_INCOME_ROWS, REVENUE_ROWS, statement_values
+from weekly_close.fundamentals import NET_INCOME_ROWS, OPERATING_INCOME_ROWS, sales_values, statement_values
 from weekly_close.report.model import ComingReport, PressRelease
 from weekly_close.report.results import Figure, Reaction, Results
 from weekly_close.sectors import classify
@@ -110,14 +110,18 @@ def figures_from(
         ended, label = current
         before = _year_before(quarters, ended)
         for key, title, rows in (
-            ("sales", "Sales", REVENUE_ROWS),
+            ("sales", "Sales", None),
             ("operating_profit", "Operating profit", OPERATING_INCOME_ROWS),
             ("net_profit", "Net profit", NET_INCOME_ROWS),
         ):
-            now = next(iter(statement_values(statement[[label]], rows)), None)
+            def value(quarter, rows=rows):
+                table = statement[[quarter]]
+                return next(iter(statement_values(table, rows) if rows else sales_values(table)), None)
+
+            now = value(label)
             if now is None:
                 continue
-            then = next(iter(statement_values(statement[[before]], rows)), None) if before is not None else None
+            then = value(before) if before is not None else None
             if key == "sales":
                 then = then or expected.revenue_year_ago
             figures.append(Figure(key, title, now, then, expected.revenue if key == "sales" else None))

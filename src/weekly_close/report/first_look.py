@@ -19,8 +19,8 @@ def business_line(summary: str | None) -> str | None:
     """What the company does: the first sentence of its profile."""
     if not summary:
         return None
-    first = _SENTENCE_END.split(summary.strip(), maxsplit=1)[0].rstrip(".")
-    return f"{first}."
+    first = _SENTENCE_END.split(summary.strip(), maxsplit=1)[0]
+    return first if first.endswith((".", "!", "?")) else f"{first}."
 
 
 def margin(year: BusinessYear) -> float | None:
@@ -31,6 +31,10 @@ def margin(year: BusinessYear) -> float | None:
 
 def _pct(value: float) -> str:
     return f"{abs(value) * 100:.0f}%"
+
+
+def _join(words: list[str]) -> str:
+    return " and ".join(filter(None, [", ".join(words[:-1]), words[-1]]))
 
 
 def _ends(look: FirstLook, value) -> tuple[BusinessYear, BusinessYear] | None:
@@ -67,11 +71,15 @@ def profit_line(look: FirstLook) -> str | None:
     if not known:
         return None
     losses = [str(year.year) for year in known if year.net_profit < 0]
-    lost = f"It made a loss in {' and '.join(losses)}." if losses else ""
+    if len(losses) == len(known) > 1:
+        return f"It made a loss every year from {losses[0]} to {losses[-1]}."
+    lost = f"It made a loss in {_join(losses)}." if losses else ""
     if _ends(look, lambda y: y.sales) is not None or len(known) < 2:
         return lost or None
     first, last = known[0], known[-1]
-    if first.net_profit <= 0 or last.net_profit <= 0:
+    if last.net_profit <= 0:
+        return lost
+    if first.net_profit <= 0:
         return f"Net profit was {format_compact(last.net_profit, look.currency)} in {last.year}. {lost}".strip()
     verb = "about the same as" if abs(last.net_profit / first.net_profit - 1) < SAME else "against"
     text = f"Net profit was {format_compact(last.net_profit, look.currency)} in {last.year}, {verb} {format_compact(first.net_profit)} in {first.year}."

@@ -74,6 +74,12 @@ class FetchTests(unittest.TestCase):
         self.assertEqual((len(found.companies), found.basis), (3, "Nordic companies in Tools"))
         self.assertIsNone(few)
 
+    def test_the_search_accepts_industries_with_a_dash(self):
+        for industry in ("Banks - Regional", "Drug Manufacturers - General", "Real Estate - Diversified"):
+            with self.subTest(industry=industry), self.assertNoLogs("weekly_close.peers", "WARNING"):
+                _, asked = self._fetch("BIG.ST", {"BIG.ST": {**info(), "industry": industry}}, return_value={"quotes": []})
+                asked.assert_called_once()
+
     def test_a_failure_leaves_the_section_out(self):
         with patch("weekly_close.peers.yf.EquityQuery"), self.assertLogs("weekly_close.peers", "WARNING"):
             found, _ = self._fetch("TOOL.ST", {"TOOL.ST": info()}, side_effect=RuntimeError("down"))
