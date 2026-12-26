@@ -35,7 +35,7 @@ What each number in the report means, in plain words, and what it does not tell 
 | Term | Meaning | Keep in mind |
 |------|---------|--------------|
 | **P/E ratio** | Price divided by the last 12 months' earnings per share: what you pay for one unit of yearly profit. | Not meaningful when earnings are negative or unusually low for one year. Compare within the same industry. |
-| **Forward P/E** | The same, but using analysts' estimate of next year's earnings. | Only as good as the estimate. |
+| **Forward P/E** | The same, but using what analysts expect the company to earn per share over the next 12 months. | Only as good as the estimates. Not shown when fewer than two analysts follow the company, when they expect a loss, or when the company reports in another currency than the share's. |
 | **PEG ratio** | P/E divided by the expected yearly earnings growth (in percent). Around 1 means the P/E roughly matches the growth. | Depends on a growth forecast; often missing for Swedish stocks. |
 | **EPS** | Earnings per share over the last 12 months. | One-off items can make it jump. |
 | **Dividend yield** | Yearly dividend divided by the share price. | Based on past dividends; a falling price raises the yield. |
