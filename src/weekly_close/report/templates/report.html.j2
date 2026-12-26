@@ -1,4 +1,4 @@
-{% from "macros.html.j2" import colored, change, dividend_table, tip, world_change, year_table with context %}
+{% from "macros.html.j2" import colored, change, dividend_table, tip, tip_columns, world_change, year_table with context %}
 {% set title = "The Weekly Close: week %d, %d" | format(r.week, r.week_year) %}
 <!DOCTYPE html>
 <html lang="en">
@@ -35,6 +35,17 @@
 </ul>
 {{ year_table(r.year, {}) }}
 <p><em>{{ r.year | year_note }}</em></p>
+</section>
+{% endif %}
+{% if r.tips or r.tips_result %}
+<section id="tips"><h2>Tips for the coming week</h2>
+{% if r.tips %}
+{{ tip_columns(r.tips) }}
+{% endif %}
+{% if r.tips_result %}
+<p><strong>Last time:</strong> {{ r.tips_result | tips_result_line }}</p>
+{% endif %}
+<p><em>{{ tips_test.short }}</em></p>
 </section>
 {% endif %}
 {% set priced = r.stocks | selectattr("has_prices") | list %}
@@ -168,7 +179,7 @@
 <p class="missing"><strong>Missing from this edition:</strong> {{ r.problems | join("; ") }}.</p>
 {% endif %}
 {% block footer_extra %}{% endblock %}
-<footer>Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
+<footer>Any tips come from a fixed rule and are often wrong. Not investment advice.</footer>
 </div>
 {% block body_end %}{% endblock %}
 </body>

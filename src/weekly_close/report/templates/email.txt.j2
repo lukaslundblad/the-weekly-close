@@ -20,6 +20,18 @@ THE YEAR {{ r.year.year }}
 - {{ line | with_names(names) | plain }}
 {% endfor %}
 {% endif %}
+{% if r.tips or r.tips_result %}
+
+TIPS FOR THE COMING WEEK
+
+{% for t in r.tips %}
+- {{ t.call | capitalize }} {{ t.name or t.ticker }} at {{ t.price | currency(t.currency) }}: {{ t | tip_reasons }}
+{% endfor %}
+{% if r.tips_result %}
+- Last time: {{ r.tips_result | tips_result_line }}
+{% endif %}
+{{ tips_test.short }}
+{% endif %}
 {% if signalled %}
 
 SIGNALS THIS WEEK
@@ -60,4 +72,4 @@ Every stock in full: {{ edition_url }}
 The full report is attached.
 {% endif %}
 
-Takeaways and things to watch, never buy or sell calls. Not investment advice.
+Any tips come from a fixed rule and are often wrong. Not investment advice.

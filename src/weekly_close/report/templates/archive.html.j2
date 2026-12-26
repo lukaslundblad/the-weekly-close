@@ -13,7 +13,7 @@
 <div class="page archive">
 {% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
 <header class="masthead"><h1>The Weekly Close</h1><p>A weekly market briefing for a personal watchlist</p></header>
-<nav class="edition below" aria-label="More"><a href="dashboard/index.html">Dashboard: every stock, week by week</a><a href="feed.xml">Atom feed</a></nav>
+<nav class="edition below" aria-label="More"><a href="tips/index.html">Tips: what to buy and sell, and how they did</a><a href="dashboard/index.html">Dashboard: every stock, week by week</a><a href="feed.xml">Atom feed</a></nav>
 {% if editions %}
 {% set latest = editions[0] %}
 <section class="lead"><h2><a href="{{ latest.slug }}/index.html">Latest: week {{ latest.week }}, {{ latest.week_year }}</a></h2>
@@ -39,7 +39,7 @@
 {% else %}
 <p>No editions yet.</p>
 {% endif %}
-<footer>Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
+<footer>Any tips come from a fixed rule and are often wrong. Not investment advice.</footer>
 </div>
 </body>
 </html>

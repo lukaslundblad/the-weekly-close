@@ -15,6 +15,7 @@ name: Weekly publish
 #   WEEKLY_CLOSE_EDITION_URL the site's public address, for absolute links in feed.xml and opened when a push is tapped (optional)
 # Secrets: GEMINI_API_KEY (optional), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (target "cloudflare"),
 #   WEEKLY_CLOSE_SMTP_USER, WEEKLY_CLOSE_SMTP_PASSWORD and WEEKLY_CLOSE_EMAIL_TO (email),
+#   ARCHIVE_KEY (encrypts the kept site and state, which anyone signed in to GitHub can otherwise download),
 #   WEEKLY_CLOSE_NTFY_TOPIC (optional: phone push for flagged moves through ntfy.sh; a long random name).
 
 on:
@@ -134,6 +135,7 @@ jobs:
         # kept 90 days, so the chain survives up to 12 failed or skipped weeks.
         env:
           GH_TOKEN: ${{ github.token }}
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
         run: |
           mkdir -p output/site
           # Starts stopped by the gate also count as successful runs, so look for
@@ -148,12 +150,14 @@ jobs:
             fi
           done
           if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name web-edition --dir output/site; then
+            scripts/private_artifact.sh unlock output/site
             echo "Restored the archive from run $run_id" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::No earlier web edition found; starting a new archive."
           fi
           mkdir -p output/state
           if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name weekly-state --dir output/state; then
+            scripts/private_artifact.sh unlock output/state
             echo "Restored the state (seen news, short interest, history) from run $run_id" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::No earlier state found; this week has nothing to compare with."
@@ -187,11 +191,19 @@ jobs:
           WEEKLY_CLOSE_EDITION_URL: ${{ vars.WEEKLY_CLOSE_EDITION_URL }}
         run: uv run python -m weekly_close.web "${{ steps.report.outputs.path }}" --site output/site
 
+      - name: Encrypt the site and state before they are kept
+        env:
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
+        run: |
+          mkdir -p output/state
+          scripts/private_artifact.sh lock output/site
+          scripts/private_artifact.sh lock output/state
+
       - name: Keep the site (archive for next week)
         uses: actions/upload-artifact@v7
         with:
           name: web-edition
-          path: output/site
+          path: output/site.locked
           retention-days: 90
           if-no-files-found: error
 
@@ -199,7 +211,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: weekly-state
-          path: output/state
+          path: output/state.locked
           retention-days: 90
           if-no-files-found: warn
 
@@ -301,7 +313,10 @@ jobs:
       - name: Get this week's report data
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name web-edition --dir output/site
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name web-edition --dir output/site
+          scripts/private_artifact.sh unlock output/site
 
       - name: Send the teaser
         env:
