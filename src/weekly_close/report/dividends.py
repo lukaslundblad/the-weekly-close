@@ -1,0 +1,89 @@
+"""A stock's dividends in words: the change, the trend and when the next one comes (pure functions)."""
+from __future__ import annotations
+
+from datetime import date
+
+from weekly_close.report.model import Dividends
+
+MONTHS = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+# A smaller change than this is the same dividend (rounding after a split).
+SAME = 0.005
+
+
+def change(dividends: Dividends) -> float | None:
+    """The latest finished year against the one before, a fraction; None without two years to compare."""
+    years = dividends.years
+    if len(years) < 2 or not years[-2].amount:
+        return None
+    return years[-1].amount / years[-2].amount - 1
+
+
+def years_text(dividends: Dividends) -> str:
+    """The years before the latest finished one: "2024 4.80, 2025 5.20", with one-off payments beside."""
+    return ", ".join(
+        f"{year.year} {year.amount:.2f}" + (f" (and {year.extra:.2f} extra)" if year.extra else "")
+        for year in dividends.years[:-1]
+    )
+
+
+def raises_in_a_row(dividends: Dividends) -> int:
+    """How many finished years in a row the dividend went up, counted back from the latest."""
+    count = 0
+    for before, after in zip(reversed(dividends.years[:-1]), reversed(dividends.years[1:]), strict=True):
+        if not before.amount or after.amount / before.amount - 1 < SAME:
+            break
+        count += 1
+    return count
+
+
+def trend_text(dividends: Dividends) -> str:
+    """"raised 5 years in a row", "raised", "unchanged", "cut", "stopped", "started"; "" without two years."""
+    years = dividends.years
+    if len(years) < 2:
+        return ""
+    before, after = years[-2].amount, years[-1].amount
+    if not after:
+        return "none paid" if not before else "stopped"
+    if not before:
+        return "paid again"
+    moved = after / before - 1
+    if moved <= -SAME:
+        return "cut"
+    if moved < SAME:
+        return "unchanged"
+    row = raises_in_a_row(dividends)
+    if row < 2:
+        return "raised"
+    # Every year on record went up: there may have been more before them.
+    return f"raised {'at least ' if row == len(years) - 1 else ''}{row} years in a row"
+
+
+def _join(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def months_text(dividends: Dividends) -> str:
+    """"May and October": the months of the latest finished year's ex-dividend days."""
+    names = [MONTHS[month - 1] for month in dividends.months if 1 <= month <= 12]
+    return _join(names) if names else ""
+
+
+def next_text(dividends: Dividends) -> str:
+    """"6 May 2027" when it has been announced, else "usually May, Oct"."""
+    try:
+        day = date.fromisoformat(dividends.next_day or "")
+    except ValueError:
+        months = [MONTHS[month - 1][:3] for month in dividends.months if 1 <= month <= 12]
+        return f"usually {', '.join(months)}" if months else ""
+    return f"{day.day} {MONTHS[day.month - 1][:3]} {day.year}"
+
+
+def pays(dividends: Dividends | None) -> bool:
+    """Whether there is a dividend to show: paid in the latest finished year, this year, or announced."""
+    if dividends is None:
+        return False
+    latest = dividends.years[-1].amount if dividends.years else 0
+    return bool(latest or dividends.this_year or dividends.next_day)

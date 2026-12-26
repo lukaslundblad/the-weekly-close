@@ -1,4 +1,4 @@
-{% from "macros.html.j2" import colored, change, tip, world_change with context %}
+{% from "macros.html.j2" import colored, change, dividend_table, tip, world_change with context %}
 {% set title = "The Weekly Close: week %d, %d" | format(r.week, r.week_year) %}
 <!DOCTYPE html>
 <html lang="en">
@@ -123,6 +123,13 @@
 {% if r.overview_missing %}
 <p>No price data: {{ r.overview_missing | join(", ") }}.</p>
 {% endif %}
+</section>
+{% endif %}
+{% set payers = r.stocks | selectattr("dividends") | list %}
+{% if payers | map(attribute="dividends") | select("pays_dividend") | list %}
+<section><h2>Dividends</h2>
+{{ dividend_table(payers, {}) }}
+<p><em>Per share over the latest full year, compared with the year before. You get a dividend if you own the share before its ex-dividend day.</em></p>
 </section>
 {% endif %}
 </div>

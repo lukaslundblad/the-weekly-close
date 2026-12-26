@@ -279,6 +279,27 @@ class Estimates:
 
 
 @dataclass
+class DividendYear:
+    year: int
+    amount: float  # per share, the year's ordinary payments together
+    payments: int = 1
+    extra: float = 0.0  # a one-off payment on top, not in ``amount``
+
+
+@dataclass
+class Dividends:
+    """Dividends per share from Yahoo (``dividends.py``), in the stock's currency, by ex-dividend date."""
+
+    years: list[DividendYear] = field(default_factory=list)  # finished years, oldest first; empty: pays none
+    this_year: float | None = None  # paid so far, while the current year is not finished
+    last_day: str | None = None  # the latest ex-dividend day, ISO
+    last_amount: float | None = None
+    next_day: str | None = None  # the next one when it has been announced, ISO
+    months: list[int] = field(default_factory=list)  # months of the latest finished year's ex-dividend days
+    payout: float | None = None  # dividends / earnings, a fraction
+
+
+@dataclass
 class LensFigure:
     key: str  # "nav_per_share", "loan_to_value", ...
     label: str
@@ -322,6 +343,7 @@ class StockSnapshot:
     analysts: AnalystRatings | None = None
     earnings: list[str] = field(default_factory=list)
     estimates: Estimates | None = None  # None: Yahoo has no surprise or revision data
+    dividends: Dividends | None = None  # None: not known; without years: the company pays none
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable
     # Sentences on the numbers that moved since an earlier stored week (``history.py``).

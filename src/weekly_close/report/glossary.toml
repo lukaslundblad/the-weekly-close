@@ -126,6 +126,13 @@ keep_in_mind = "Based on past dividends; a falling price raises the yield."
 plain = "A dividend is cash the company pays its owners. The yield says how much, per year, compared with the share price: 3% means 3 kr for every 100 kr of shares."
 
 [[section.term]]
+key = "dividend_growth"
+name = "Dividend per share and its trend"
+meaning = "All dividends of a calendar year per share, by ex-dividend day, compared with the year before. The ex-dividend day is the first day a buyer no longer gets the coming payment."
+keep_in_mind = "A one-off extra dividend is kept apart when it stands out; Yahoo does not mark them, so one can be missed. Boards propose dividends once a year; nothing is promised."
+plain = "How much cash one share paid its owner over a full year, and whether that went up or down. You get a dividend if you own the share before the ex-dividend day."
+
+[[section.term]]
 key = "ev_to_ebit"
 name = "EV/EBIT"
 meaning = "Enterprise value (market cap plus debt minus cash) divided by operating profit (EBIT) over the last 12 months, or the last year when Yahoo has no 12-month figure. The price of the whole business, debt included, per unit of operating profit."

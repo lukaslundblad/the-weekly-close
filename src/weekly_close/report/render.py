@@ -34,6 +34,7 @@ from weekly_close.report.formatting import (
 from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
 from weekly_close.report.glossary import load_glossary
 from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
+from weekly_close.report import dividends as dividend_words
 from weekly_close.report.insiders import buying_text
 from weekly_close.report.model import Event, StockSnapshot, WeeklyReport, WorldMarkets, WorldMove
 from weekly_close.report.sparkline import sparkline_svg
@@ -344,6 +345,12 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         verdict=verdict,
         surprise=surprise_text,
         revision=revision_text,
+        dividend_change=dividend_words.change,
+        dividend_years=dividend_words.years_text,
+        dividend_trend=dividend_words.trend_text,
+        dividend_months=dividend_words.months_text,
+        dividend_next=dividend_words.next_text,
+        pays_dividend=dividend_words.pays,
         lens_value=lens_value,
         nav_gap=nav_gap,
         lens_name=lambda kind: {"investment": "investment company", "property": "property company"}.get(kind, kind),
@@ -352,6 +359,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         email_changes=lambda html: Markup(email_changes(str(escape(html)))),
         plain=plain_text,
     )
+    env.tests["pays_dividend"] = dividend_words.pays
     env.globals["site_notice"] = site_notice
     return env
 

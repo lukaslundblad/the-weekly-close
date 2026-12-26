@@ -24,6 +24,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 
 | Item | What it needs |
 |------|---------------|
+| Dividends | Built: what each stock pays, when, and whether it grows |
 | AI texts on the stock cards | A free Gemini key as the `GEMINI_API_KEY` secret; the code is there |
 | Press releases for companies on neither Cision nor Yahoo | A free personal feed from MFN, see below |
 
@@ -33,7 +34,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 - MFN as a third press-release source (B18), for the companies neither Cision nor Yahoo covers (Swedencare, Protector Forsikring): needs a free personal feed from MFN. Nasdaq Nordic's feeds were checked and carry no company releases.
 
 - US filings (SEC/EDGAR), Avanza support, finishing the Nasdaq Stockholm fetcher, Q&A beyond the CLI.
-- Corporate actions (dividends, buybacks, splits), deeper first-time analysis of newly added stocks, sector peer comparison.
+- Corporate actions (buybacks, splits), deeper first-time analysis of newly added stocks, sector peer comparison.
 
 ## Open questions
 

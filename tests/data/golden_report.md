@@ -74,6 +74,15 @@ Biggest moves this week, relative to each market's usual swings: Gold +5.23%, OM
 
 No price data: NOPRICE.ST.
 
+### Dividends
+
+| Stock | Per share | Yield | Change | Trend | Next |
+| --- | ---: | ---: | ---: | --- | --- |
+| [SWEC-B.ST](#swec-bst) | 3.70 SEK (2026) | 1.85% | +12.12% | raised at least 5 years in a row | usually Apr |
+| [VOLV-B.ST](#volv-bst) | pays none | | | | |
+
+*Per share over the latest full year, compared with the year before. You get a dividend if you own the share before its ex-dividend day.*
+
 ## SWEC-B.ST
 
 ### Performance
@@ -137,6 +146,13 @@ No price data: NOPRICE.ST.
 - Interest cover: 11.8x
 - Free cash flow yield: 4.61%
 - Dividend cover (free cash flow): 1.9x
+
+### Dividends
+
+- 2026: 3.70 SEK per share · raised at least 5 years in a row (+12.12% on 2025)
+- Earlier: 2021 2.20, 2022 2.45, 2023 2.70, 2024 2.95, 2025 3.30
+- Share of earnings paid out: 56.32%
+- Usually goes ex-dividend in April; last on Thu 23 Apr 2026, 3.70 SEK
 
 ### Recent news
 
@@ -257,6 +273,10 @@ Neutral-to-moderate upside if market conditions stabilize.
 - Interest cover: N/A
 - Free cash flow yield: N/A
 - Dividend cover (free cash flow): N/A
+
+### Dividends
+
+Pays no dividend.
 
 ### Insider activity
 

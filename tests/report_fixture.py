@@ -153,6 +153,23 @@ def _estimates():
 ESTIMATES = _estimates()
 
 
+def _dividends():
+    from weekly_close.dividends import dividends_from
+
+    today = NOW.date()
+    return {
+        "SWEC-B.ST": dividends_from(
+            [(dt.date(2021, 4, 23), 2.2), (dt.date(2022, 4, 22), 2.45), (dt.date(2023, 4, 21), 2.7),
+             (dt.date(2024, 4, 22), 2.95), (dt.date(2025, 4, 30), 3.3), (dt.date(2026, 4, 23), 3.7)],
+            today, payout=0.5632,
+        ),
+        "VOLV-B.ST": dividends_from([], today),
+    }
+
+
+DIVIDENDS = _dividends()
+
+
 RIKSBANK = {
     "SECBREPOEFF": [("2026-11-20", 1.75), ("2026-11-27", 1.75), ("2026-12-04", 1.75)],
     "SETB3MBENCH": [("2026-11-26", 1.92), ("2026-11-27", 1.93), ("2026-12-04", 1.88)],
@@ -254,6 +271,7 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
         enter(_section_patch("prefetch_prices"))
         enter(_section_patch("load_watchlist", side_effect=lambda: list(WATCHLIST)))
+        enter(_section_patch("fetch_dividends", side_effect=lambda t: DIVIDENDS.get(t)))
         enter(_section_patch("fetch_estimates", side_effect=lambda t: ESTIMATES.get(t)))
         enter(patch("weekly_close.rates._get_json", side_effect=_riksbank))
         enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))
