@@ -26,9 +26,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Sequence
 
+import pandas as pd
+
 from weekly_close.report.dividends import next_text, pays
 from weekly_close.report.model import StockSnapshot, WeeklyReport
 from weekly_close.report.splits import split_text
+from weekly_close.report.spread import Spread, spread_from
 
 log = logging.getLogger(__name__)
 
@@ -108,6 +111,7 @@ class Portfolio:
     totals: list[Totals] = field(default_factory=list)  # one per currency
     unpriced: list[str] = field(default_factory=list)  # tickers without a price in the report
     splits: list[str] = field(default_factory=list)  # recent share splits, as sentences
+    spreads: list[Spread] = field(default_factory=list)  # one per currency with at least two positions
 
 
 def holdings_path(env=None) -> Path:
@@ -176,6 +180,14 @@ def portfolio(holdings: list[Holding], report: WeeklyReport) -> Portfolio:
         total.dividends += position.dividends or 0.0
     result.positions.sort(key=lambda p: p.value or 0.0, reverse=True)
     result.totals = list(totals.values())
+    closes = {
+        position.name: pd.Series(row.closes, index=row.dates, dtype=float)
+        for position in result.positions if (row := prices.get(position.ticker)) and len(row.closes) == len(row.dates)
+    }
+    for currency in totals:
+        values = {p.name: p.value for p in result.positions if p.currency == currency and p.value}
+        if spread := spread_from(values, closes, currency):
+            result.spreads.append(spread)
     return result
 
 

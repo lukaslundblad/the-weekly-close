@@ -35,6 +35,18 @@ section + section { margin-top:20px; }
 </ul>
 </section>
 {% endif %}
+{% if book.spreads %}
+<section><h2>How spread out they are</h2>
+{% for spread in book.spreads %}
+<ul>
+{% for line in spread | spread_lines %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endfor %}
+<p class="hint">From the daily prices of the last six months, with the shares you own today. Each currency is counted by itself.</p>
+</section>
+{% endif %}
 <section><h2>Positions</h2>
 {% if book.positions %}
 <table>
