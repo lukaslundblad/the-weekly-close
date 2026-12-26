@@ -34,6 +34,8 @@ from weekly_close.report.formatting import (
 from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
 from weekly_close.report.glossary import load_glossary
 from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
+from weekly_close.report import peers as peer_words
+from weekly_close.report.insiders import buying_text
 from weekly_close.report.model import Event, StockSnapshot, WeeklyReport, WorldMarkets, WorldMove
 from weekly_close.report.sparkline import sparkline_svg
 from weekly_close.world import format_world_change, format_world_last, world_flag
@@ -330,6 +332,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         score_text=score_text,
         score_dots=score_dots,
         headline=headline,
+        buying_text=buying_text,
         quiet_week=quiet_week,
         summary_parts=summary_parts,
         stock_names=stock_names,
@@ -344,6 +347,11 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         revision=revision_text,
         lens_value=lens_value,
         nav_gap=nav_gap,
+        peer_price=peer_words.price_line,
+        peer_business=peer_words.business_line,
+        peer_columns=peer_words.columns,
+        peer_value=peer_words.value_text,
+        peer_middle=peer_words.middle_text,
         lens_name=lambda kind: {"investment": "investment company", "property": "property company"}.get(kind, kind),
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
@@ -519,3 +527,21 @@ def render_email_html(report: WeeklyReport, edition_url: str | None = None) -> s
 def render_email_text(report: WeeklyReport, edition_url: str | None = None) -> str:
     """The teaser as plain text, for mail apps that don't show HTML."""
     return _env("md").get_template("email.txt.j2").render(**_email_context(report, edition_url))
+
+
+# Under every insider alert; what the backtest found is in docs/insider-signals.md.
+INSIDER_NOTE = "A reason to look closer, never a call to buy. Not investment advice."
+
+
+def render_insider_alert_html(alerts: list, today: date, web_url: str | None = None) -> str:
+    """The daily insider alert (``insider_alert.py``) as an HTML email."""
+    return _env("html").get_template("insider_alert.html.j2").render(
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE
+    )
+
+
+def render_insider_alert_text(alerts: list, today: date, web_url: str | None = None) -> str:
+    """The alert as plain text, for mail apps that don't show HTML."""
+    return _env("md").get_template("insider_alert.txt.j2").render(
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE
+    )

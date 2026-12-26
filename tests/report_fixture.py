@@ -153,6 +153,26 @@ def _estimates():
 ESTIMATES = _estimates()
 
 
+def _peers():
+    from weekly_close.report.model import PeerCompany, PeerComparison
+
+    return {
+        "SWEC-B.ST": PeerComparison(
+            own=PeerCompany("SWEC-B.ST", "Sweco AB (publ)", 18.5, 12.4, 4.6, 0.104, 0.061, 0.19),
+            companies=[
+                PeerCompany("AFRY.ST", "AFRY AB", 14.2, 9.1, 1.4, 0.071, 0.012, 0.09),
+                PeerCompany("REJL-B.ST", "Rejlers AB (publ)", 15.8, 8.7, 2.2, 0.082, 0.048, 0.13),
+                PeerCompany("WSP.TO", "WSP Global Inc.", 29.6, 15.3, 3.4, 0.093, 0.082, 0.12),
+                PeerCompany("ARCAD.AS", "Arcadis NV", 16.1, None, 2.9, 0.088, -0.004, 0.18),
+            ],
+            basis="engineering consultants",
+        ),
+    }
+
+
+PEERS = _peers()
+
+
 RIKSBANK = {
     "SECBREPOEFF": [("2026-11-20", 1.75), ("2026-11-27", 1.75), ("2026-12-04", 1.75)],
     "SETB3MBENCH": [("2026-11-26", 1.92), ("2026-11-27", 1.93), ("2026-12-04", 1.88)],
@@ -247,12 +267,14 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in NEWS.get(t, [])]))
         enter(_section_patch("fetch_company_snapshot", side_effect=lambda t: dict(SNAPSHOTS.get(t, {}))))
         enter(_section_patch("fetch_company_press_releases", side_effect=_press))
+        enter(_section_patch("fetch_yahoo_press_releases", return_value=[]))
         enter(_section_patch("fetch_basic_ownership_info", side_effect=lambda t: dict(OWNERSHIP.get(t, {}))))
         enter(_section_patch("fetch_insider_transactions", side_effect=lambda t, max_items=5: INSIDERS.get(t, [])))
         enter(_section_patch("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: ANALYSTS.get(t, [])))
         enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
         enter(_section_patch("prefetch_prices"))
         enter(_section_patch("load_watchlist", side_effect=lambda: list(WATCHLIST)))
+        enter(_section_patch("fetch_peers", side_effect=lambda t, chosen=(), kind=None: PEERS.get(t)))
         enter(_section_patch("fetch_estimates", side_effect=lambda t: ESTIMATES.get(t)))
         enter(patch("weekly_close.rates._get_json", side_effect=_riksbank))
         enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))
@@ -266,11 +288,14 @@ def offline_report(tmp_dir):
 
 
 def seed_seen_news(tmp_dir) -> None:
-    """Earlier state, so one Sweco news item is old and the other new."""
+    """Earlier state, so one Sweco news item and one press release are old, the others new."""
     import json
     from pathlib import Path
 
-    state = {"version": 1, "tickers": {"SWEC-B.ST": {"https://example.com/b": "2026-11-29"}}}
+    state = {"version": 1, "tickers": {"SWEC-B.ST": {
+        "https://example.com/b": "2026-11-29",
+        "press:https://news.cision.com/sweco/r/q3": "2026-11-29",
+    }}}
     (Path(tmp_dir) / "seen_news.json").write_text(json.dumps(state), encoding="utf-8")
 
 

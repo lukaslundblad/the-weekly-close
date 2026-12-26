@@ -23,7 +23,7 @@ from weekly_close.company_data import (
     fetch_insider_transactions,
     fetch_ticker_news,
 )
-from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
+from weekly_close.fi_registers import Registers, load_registers, save_registers_state
 from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.history import apply_history
@@ -37,8 +37,10 @@ from weekly_close.market_data import (
     summarize_performance,
 )
 from weekly_close import run_summary, yahoo
+from weekly_close.peers import fetch_peers
 from weekly_close.rates import fetch_rates
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
+from weekly_close.news.yahoo_press import fetch_yahoo_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.report.formatting import (  # noqa: F401  (re-exported for callers and tests)
@@ -55,7 +57,6 @@ from weekly_close.report.model import (
     Event,
     IndexSnapshot,
     InsiderBuying,
-    InsiderPurchase,
     InsiderTrade,
     Metrics,
     NewsItem,
@@ -69,6 +70,7 @@ from weekly_close.report.model import (
     WeeklyReport,
     WorldMarkets,
 )
+from weekly_close.report.insiders import insider_buying
 from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
@@ -156,6 +158,22 @@ def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRel
         )
         for published, release in shown
     ], note
+
+
+def mark_new_releases(
+    ticker: str, releases: list[PressRelease], note: str | None, seen: SeenNews | None = None
+) -> None:
+    """Mark the releases no earlier report showed, and remember them all.
+
+    With a ``note`` the one release shown is an old one, there so the section
+    isn't empty: it is remembered but never marked as new.
+    """
+    if seen is None:
+        return
+    items = [{"title": release.title, "link": release.link, "day": release.day} for release in releases]
+    for release, item in zip(releases, items, strict=True):
+        release.is_new = note is None and seen.is_new_release(ticker, item)
+    seen.remember_releases(ticker, items, date.today())
 
 
 INDEX_LABELS = {"swedish": "Sweden", "us": "United States"}
@@ -432,29 +450,15 @@ def _insider_trades(records: list[dict]) -> list[InsiderTrade]:
     ]
 
 
-# Insider purchases shown per stock (the cluster count uses all of them).
-INSIDER_PURCHASES_SHOWN = 5
-
-
-def _insider_buying(summary) -> InsiderBuying | None:
-    if summary is None:
-        return None
-    return InsiderBuying(
-        purchases=[
-            InsiderPurchase(
-                day=p.trade_date,
-                person=p.person,
-                role=p.role,
-                shares=p.shares,
-                price=p.price,
-                currency=p.currency,
-                value=p.value,
-            )
-            for p in summary.purchases[:INSIDER_PURCHASES_SHOWN]
-        ],
-        people=summary.people,
-        cluster=summary.cluster,
-        window_days=INSIDER_WINDOW_DAYS,
+def _insider_buying(summary, history, metrics: dict, today: date) -> InsiderBuying | None:
+    """The stock's insider purchases, set against its price."""
+    closes = history["Close"].dropna()
+    return insider_buying(
+        summary,
+        today,
+        price=float(closes.iloc[-1]),
+        high=metrics.get("fifty_two_week_high"),
+        closes={day.date().isoformat(): float(close) for day, close in closes.items()},
     )
 
 
@@ -489,6 +493,7 @@ def collect_stock(
     include_outlook: bool = False,
     seen: SeenNews | None = None,
     registers: Registers | None = None,
+    chosen_peers: Iterable[str] = (),
 ) -> StockSnapshot:
     """Everything the report shows about one stock.
 
@@ -497,6 +502,7 @@ def collect_stock(
 
     ``registers`` holds this run's Finansinspektionen data (insider
     purchases, short interest); without it those sections are left out.
+    ``chosen_peers`` are the similar companies named in the watchlist.
     """
     history = fetch_stock_data(ticker, 180)
     if history is None:
@@ -541,14 +547,25 @@ def collect_stock(
         if search_name
         else []
     )
+    if search_name and not part("press releases", lambda: select_press_releases(press_releases)[0], []):
+        # Not on Cision, or no longer (its search still finds releases from
+        # years ago): Yahoo has what the company sent through a newswire.
+        press_releases = part(
+            "press releases",
+            lambda: fetch_yahoo_press_releases(search_name, ticker, max_items=PRESS_RELEASE_FETCH_LIMIT),
+            [],
+        )
     stock.press_releases, stock.press_note = part(
         "press releases", lambda: select_press_releases(press_releases), ([], None)
     )
+    part("press releases", lambda: mark_new_releases(ticker, stock.press_releases, stock.press_note, seen), None)
     stock.company = part("company profile", lambda: _company(snapshot), Company())
     stock.name = search_name
     if registers is not None:
         stock.insider_buying = part(
-            "insider purchases", lambda: _insider_buying(registers.insiders(snapshot.get("name"))), None
+            "insider purchases",
+            lambda: _insider_buying(registers.insiders(snapshot.get("name")), history, metrics, registers.today),
+            None,
         )
         stock.short_interest = part(
             "short interest", lambda: _short_interest(registers.short_interest(ticker, snapshot.get("name"))), None
@@ -569,6 +586,10 @@ def collect_stock(
         [],
     )
     stock.estimates = part("estimates", lambda: fetch_estimates(ticker), None)
+    kind = part(
+        "sector", lambda: classify_sector(ticker, snapshot.get("sector"), snapshot.get("industry")), None
+    )
+    stock.peers = part("similar companies", lambda: fetch_peers(ticker, chosen_peers, kind), None)
 
     if include_outlook:
         stock.sector_lens = part(
@@ -637,7 +658,11 @@ def build_markdown_section(ticker: str, include_outlook: bool = False, seen: See
 
 
 def _collect_stock_safely(
-    ticker: str, include_outlook: bool, seen: SeenNews | None = None, registers: Registers | None = None
+    ticker: str,
+    include_outlook: bool,
+    seen: SeenNews | None = None,
+    registers: Registers | None = None,
+    chosen_peers: Iterable[str] = (),
 ) -> StockSnapshot:
     """Collect one stock; an unexpected error affects only that stock.
 
@@ -646,7 +671,9 @@ def _collect_stock_safely(
     """
     started = time.monotonic()
     try:
-        stock = collect_stock(ticker, include_outlook=include_outlook, seen=seen, registers=registers)
+        stock = collect_stock(
+            ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen_peers
+        )
         run_summary.stock_done(ticker, ok=True)
         log.info("%s done in %.0f s", ticker, time.monotonic() - started)
         return stock
@@ -784,9 +811,12 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
         lambda: _expect(collect_registers(), Registers(today=today)),
         lambda: Registers(today=today),
     )
+    chosen = _chosen_peers()
     log.info("Stock sections (%d at a time)...", STOCK_WORKERS)
     report.stocks = map_with_deadline(
-        lambda ticker: _collect_stock_safely(ticker, include_outlook=include_outlook, seen=seen, registers=registers),
+        lambda ticker: _collect_stock_safely(
+            ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen.get(ticker, ())
+        ),
         tickers,
         workers=STOCK_WORKERS,
         timeout=STOCK_SECONDS,
@@ -805,6 +835,15 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     report.week_summary.extend(thesis_lines(report.stocks))
     report.problems = run_summary.problems()
     return report
+
+
+def _chosen_peers() -> dict[str, tuple[str, ...]]:
+    """The similar companies named in the watchlist file, by stock; an unreadable file names none."""
+    try:
+        return {entry.ticker: entry.peers for entry in load_watchlist()}
+    except Exception as exc:
+        log.warning("could not read similar companies from the watchlist: %r", exc)
+        return {}
 
 
 def thesis_lines(stocks: list[StockSnapshot]) -> list[str]:
@@ -842,7 +881,7 @@ def collect_registers() -> Registers:
 
 def _cluster_lines(stocks: list[StockSnapshot]) -> list[str]:
     """The summary line naming stocks where several insiders bought."""
-    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.cluster]
+    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.new_cluster]
     if not clustered:
         return []
     clusters = [(stock.ticker, stock.insider_buying.people) for stock in clustered]

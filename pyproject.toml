@@ -1,6 +1,6 @@
 [project]
 name = "weekly-close"
-version = "0.2.0"
+version = "0.3.0"
 description = "Market briefing for a personal watchlist, with a focus on Swedish equities."
 readme = "README.md"
 license = "MIT"
@@ -30,6 +30,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"weekly_close" = ["peers.toml"]
 # The report templates ship with the package (read through jinja2.PackageLoader).
 "weekly_close.report" = ["templates/*.j2", "templates/*.js", "glossary.toml"]
 

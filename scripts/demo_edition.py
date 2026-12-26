@@ -48,6 +48,14 @@ REPORT_TEXT = ("Interim report January-September 2026. Adjusted net asset value 
 fx.PRESS["Investor AB"] = [{"title": "Investor interim report January-September 2026",
     "link": "https://news.cision.com/investor/r/q3", "pubDate": "2026-10-17T07:00:00+00:00",
     "type": "FinancialReport", "content": REPORT_TEXT}]
+from weekly_close.report.model import PeerCompany, PeerComparison  # noqa: E402
+fx.PEERS["INVE-B.ST"] = PeerComparison(
+    own=PeerCompany("INVE-B.ST", "Investor AB (publ)", 8.1, None, 0.92),
+    companies=[PeerCompany("INDU-C.ST", "AB Industrivärden (publ)", 6.2, None, 0.95),
+               PeerCompany("LATO-B.ST", "Investment AB Latour (publ)", 30.1, None, 3.8),
+               PeerCompany("LUND-B.ST", "L E Lundbergföretagen AB (publ)", 11.4, None, 1.02),
+               PeerCompany("KINV-B.ST", "Kinnevik AB", None, None, 0.71)],
+    basis="Swedish investment companies", kind="investment")
 from weekly_close.watchlist import Entry  # noqa: E402
 fx.WATCHLIST.extend([Entry("INVE-B.ST", "Investor AB", None, None), Entry("ATCO-A.ST", "Atlas Copco AB", None, None)])
 TICKERS = ["SWEC-B.ST", "VOLV-B.ST", "INVE-B.ST", "ATCO-A.ST", "NOPRICE.ST", "BROKEN.ST"]
@@ -86,12 +94,14 @@ def run(now: dt.datetime) -> str:
         sp("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in fx.NEWS.get(t, [])]),
         sp("fetch_company_snapshot", side_effect=lambda t: dict(fx.SNAPSHOTS.get(t, {}))),
         sp("fetch_company_press_releases", side_effect=fx._press),
+        sp("fetch_yahoo_press_releases", return_value=[]),
         sp("fetch_basic_ownership_info", side_effect=lambda t: dict(fx.OWNERSHIP.get(t, {}))),
         sp("fetch_insider_transactions", side_effect=lambda t, max_items=5: fx.INSIDERS.get(t, [])),
         sp("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: fx.ANALYSTS.get(t, [])),
         sp("fetch_earnings_calendar", side_effect=lambda t, max_items=5: fx.CALENDAR.get(t, [])),
         sp("prefetch_prices"),
         sp("load_watchlist", side_effect=lambda: list(fx.WATCHLIST)),
+        sp("fetch_peers", side_effect=lambda t, chosen=(), kind=None: fx.PEERS.get(t)),
         sp("fetch_estimates", side_effect=lambda t: fx.ESTIMATES.get(t)),
         patch("weekly_close.rates._get_json", side_effect=fx._riksbank),
         patch("weekly_close.world.fetch_world_closes", side_effect=fx._world_closes),

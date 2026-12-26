@@ -137,6 +137,7 @@ class PressRelease:
     title: str
     link: str | None
     financial_report: bool = False
+    is_new: bool = False
 
 
 @dataclass
@@ -171,14 +172,27 @@ class InsiderPurchase:
     price: float | None
     currency: str | None
     value: float | None  # shares x price, in ``currency``
+    published: str | None = None  # when FI published it, ISO; None: older reports
+    related: bool = False  # bought by a relative or company of the insider
 
 
 @dataclass
 class InsiderBuying:
     purchases: list[InsiderPurchase] = field(default_factory=list)  # newest first
     people: int = 0  # different insiders who bought in the window
-    cluster: bool = False  # several insiders bought: the strongest form of the signal
-    window_days: int = 14
+    cluster: bool = False  # several insiders bought
+    window_days: int = 30
+    count: int = 0  # purchases in the window; ``purchases`` holds the newest
+    value_sek: float | None = None  # what they add up to, roughly converted; None: no prices
+    top_role: str = ""  # "CFO", "CEO", "Deputy CEO" or "Chair" if one of them bought
+    below_high: float | None = None  # how far the price is below its 52-week high, a fraction
+    since_published: float | None = None  # price change since the first of them was published
+    is_new: bool = True  # one of them was published in the last seven days
+
+    @property
+    def new_cluster(self) -> bool:
+        """Several insiders bought and at least one purchase is this week's news."""
+        return self.cluster and self.is_new
 
 
 @dataclass
@@ -265,6 +279,30 @@ class Estimates:
 
 
 @dataclass
+class PeerCompany:
+    """One company's numbers for the comparison, all from the same Yahoo fields (``peers.py``)."""
+
+    ticker: str
+    name: str
+    pe_ratio: float | None = None
+    ev_to_ebitda: float | None = None
+    price_to_book: float | None = None
+    operating_margin: float | None = None  # a fraction, last 12 months
+    sales_growth: float | None = None  # a fraction, latest quarter on the same one last year
+    return_on_equity: float | None = None  # a fraction
+
+
+@dataclass
+class PeerComparison:
+    """The stock next to similar companies."""
+
+    own: PeerCompany
+    companies: list[PeerCompany] = field(default_factory=list)
+    basis: str = ""  # what makes them similar: "car makers", "your own choice"
+    kind: str = ""  # "investment", "financial" or other: which numbers are worth comparing
+
+
+@dataclass
 class LensFigure:
     key: str  # "nav_per_share", "loan_to_value", ...
     label: str
@@ -316,6 +354,7 @@ class StockSnapshot:
     scorecard: list[Score] = field(default_factory=list)  # empty: no prices, or reports before the scorecard
     signals: list[str] = field(default_factory=list)  # this week's events, plain sentences
     thesis: Thesis | None = None  # None: no thesis in the watchlist
+    peers: PeerComparison | None = None  # None: too few similar companies with numbers
     sector_lens: SectorLens | None = None  # investment companies, property companies and banks only
 
     @property
