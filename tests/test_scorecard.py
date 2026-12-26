@@ -116,11 +116,17 @@ class TestSignals(unittest.TestCase):
         stock.short_interest = ShortInterest(percent=0.028, as_of="2026-12-03", change=0.016)
         self.assertEqual(stock_signals(stock, "2026-12-04"), [
             "Insider purchase: CEO Åsa Bergman bought 2.0M SEK of shares on 2 Dec.",
-            "Cluster buy: 2 insiders bought in the last 14 days.",
+            "Cluster buy: 2 insiders bought in the last 30 days.",
             "Short interest rose from 1.2% to 2.8%.",
             "Fell 9.0% this week, 2.6 times its usual weekly move.",
             "At a 52-week low.",
         ])
+
+    def test_purchases_from_earlier_weeks_are_not_signals(self):
+        stock = _stock("A")
+        purchase = InsiderPurchase("2026-11-18", "Åsa Bergman", "CEO", 5000, 400.0, "SEK", 2_000_000)
+        stock.insider_buying = InsiderBuying(purchases=[purchase], people=2, cluster=True, is_new=False)
+        self.assertEqual(stock_signals(stock, "2026-12-04"), [])
 
     def test_short_interest_dropping_below_reporting(self):
         stock = _stock("A")
