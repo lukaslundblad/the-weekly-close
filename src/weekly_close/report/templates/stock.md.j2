@@ -216,7 +216,7 @@ Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_d
 - and {{ s.insider_buying.count - s.insider_buying.purchases | length }} more
 {% endif %}
 
-*Source: Finansinspektionen, purchases published in the last {{ s.insider_buying.window_days }} days.*
+*Source: {{ s.insider_buying.source }}, purchases published in the last {{ s.insider_buying.window_days }} days.*
 
 {% endif %}
 {% if s.short_interest %}

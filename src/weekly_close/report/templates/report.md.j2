@@ -136,6 +136,30 @@ No watched tickers found. Add a ticker to begin.
 {{ stock_markdown(s) }}
 
 {% endfor %}
+{% if r.us_cfo %}
+{% set found = r.us_cfo %}
+## Outside your stocks: American finance chiefs buying
+
+{% if found.failed %}
+This list could not be read this week.
+
+{% else %}
+{{ us_cfo_intro }}
+
+{% for p in found.purchases %}
+- **{{ p.company }}** ({{ p.ticker }}){% if p.business %}, {{ p.business | lower }}{% endif %}: bought for {{ p.value | compact("USD") }}, latest on {{ p.day | short_date }}, at {{ p.paid | currency("USD") }} a share. The price is now {{ p.price | currency("USD") }}. [See the filing]({{ p.link }})
+{% else %}
+None found this week.
+{% endfor %}
+
+{% if found.count > found.purchases | length %}
+The {{ found.purchases | length }} largest of {{ found.count }} are shown.
+
+{% endif %}
+*{{ us_cfo_caution }}{% if found.incomplete %} Some filings could not be read, so the list may miss a few.{% endif %} Source: the US regulator SEC.*
+
+{% endif %}
+{% endif %}
 {% if r.problems %}
 **Missing from this edition:** {{ r.problems | join("; ") }}.
 

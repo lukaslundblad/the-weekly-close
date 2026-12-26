@@ -865,13 +865,9 @@ dependencies = [
     { name = "jinja2" },
     { name = "markdown" },
     { name = "matplotlib" },
+    { name = "pdfminer-six" },
     { name = "truststore" },
     { name = "yfinance" },
-]
-
-[package.optional-dependencies]
-pdf = [
-    { name = "pdfminer-six" },
 ]
 
 [package.metadata]
@@ -879,7 +875,7 @@ requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "markdown", specifier = ">=3.11.4" },
     { name = "matplotlib", specifier = ">=3.8.0" },
-    { name = "pdfminer-six", marker = "extra == 'pdf'", specifier = ">=20221105" },
+    { name = "pdfminer-six", specifier = ">=20221105" },
     { name = "truststore", specifier = ">=0.10" },
     { name = "yfinance", specifier = ">=1.4.1" },
 ]

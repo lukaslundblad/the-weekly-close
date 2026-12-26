@@ -43,7 +43,7 @@ A manual run (Actions > Weekly publish > Run workflow) builds and keeps the arti
 | `CLOUDFLARE_PAGES_PROJECT` | variable | Cloudflare Pages project name |
 | `WEEKLY_CLOSE_EMAIL_ENABLED` | variable | `true` sends the teaser email after each deploy (no email without a deploy, so the link always works) |
 | `WEEKLY_CLOSE_WEB_URL` | variable | The deployed site's root address, e.g. `https://<project>.pages.dev`; the email links to `<root>/YYYY-WW/` |
-| `WEEKLY_CLOSE_SMTP_USER`, `WEEKLY_CLOSE_SMTP_PASSWORD`, `WEEKLY_CLOSE_EMAIL_TO` | secrets | For the email: the Gmail account, its app password, and the recipients |
+| `WEEKLY_CLOSE_SMTP_USER`, `WEEKLY_CLOSE_SMTP_PASSWORD`, `WEEKLY_CLOSE_EMAIL_TO` | secrets | For the email: the Gmail account, its app password, and the recipients. The Gmail address is also the contact the SEC asks for, which turns on the list of [American finance chiefs buying](insider-signals.md#american-finance-chiefs-outside-the-watchlist) |
 | `GEMINI_API_KEY` | secret | Optional; without it the outlook uses the rule-based fallback |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | secrets | For `cloudflare`: a token with the *Cloudflare Pages: Edit* permission |
 

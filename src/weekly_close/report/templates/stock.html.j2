@@ -240,7 +240,7 @@
 <li>and {{ s.insider_buying.count - s.insider_buying.purchases | length }} more</li>
 {% endif %}
 </ul>
-<p><em>Source: Finansinspektionen, purchases published in the last {{ s.insider_buying.window_days }} days.</em></p>
+<p><em>Source: {{ s.insider_buying.source }}, purchases published in the last {{ s.insider_buying.window_days }} days.</em></p>
 {% endif %}
 {% if s.short_interest %}
 {% set si = s.short_interest %}

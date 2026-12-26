@@ -64,12 +64,6 @@ uv run python -m weekly_close.holdings     # writes output/holdings.html from th
 
 The page shows each position's value, gain since purchase and change this week, with totals per currency. Holdings are never written into the report data or the web edition.
 
-## Optional: PDF extraction
-
-```powershell
-uv sync --extra pdf          # or: python -m pip install .[pdf]
-```
-
 ## Optional: email the report
 
 Send the newest report in `output/` by email (Gmail SMTP; free). Create a Gmail [app password](https://myaccount.google.com/apppasswords) first, then:

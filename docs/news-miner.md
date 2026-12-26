@@ -1,6 +1,6 @@
 # News miner (Cision press releases)
 
-`src/weekly_close/news/cision.py` finds a company's own press releases through Cision's public RSS search, classifies them, and extracts their full text so the LLM can read them. It uses only the standard library (`urllib`, `xml.etree`), plus `pdfminer.six` for PDFs when installed (`uv sync --extra pdf`).
+`src/weekly_close/news/cision.py` finds a company's own press releases through Cision's public RSS search, classifies them, and extracts their full text so the LLM can read them. It uses only the standard library (`urllib`, `xml.etree`), plus `pdfminer.six` for PDFs.
 
 ## Main entry point
 
@@ -55,7 +55,7 @@ Example:
 
 **HTML extraction** (`fetch_article_text(url, timeout=8, max_chars=3000)`): removes scripts and styles, looks for `<article>`, then common content containers (`article`, `content`, `main`, `pressrelease`), strips tags and collapses whitespace. Capped at 3,000 characters.
 
-**PDF extraction** (`fetch_pdf_text(url, timeout=20, max_chars=5000)`): a URL is treated as a PDF if its suffix says so, its HTTP headers say so, or its first bytes are `%PDF`. Text is extracted with `pdfminer.six`, capped at 5,000 characters; returns `None` if `pdfminer.six` is not installed.
+**PDF extraction** (`fetch_pdf_text(url, timeout=20, max_chars=5000)`): a URL is treated as a PDF if its suffix says so, its HTTP headers say so, or its first bytes are `%PDF`. Text is extracted with `pdfminer.six`, capped at 5,000 characters; returns `None` when no text can be extracted.
 
 **Errors.** Network errors, timeouts and parse failures are caught: items are still returned, with `content` set to `None`.
 

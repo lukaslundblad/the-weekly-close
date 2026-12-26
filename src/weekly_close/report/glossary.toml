@@ -297,7 +297,7 @@ intro = "From Finansinspektionen (FI), the Swedish financial regulator, which pu
 [[section.term]]
 key = "insider_purchases"
 name = "Insider purchases"
-meaning = "Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published by FI in the last 30 days. Trades tied to share programmes are left out, as are purchases three or more insiders made on the same day at the same price, and one insider's purchases on the same day are added up."
+meaning = "Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published in the last 30 days by FI. Trades tied to share programmes are left out, as are purchases three or more insiders made on the same day at the same price, and one insider's purchases on the same day are added up."
 keep_in_mind = "Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. The effect is small: in our own test on Swedish shares since 2016 it was a percent or two over the next months, before trading costs. Insiders only have to report once their trades pass EUR 20,000 in a year."
 plain = "People who run the company buying its shares with their own money. They know the company best, so a purchase can be a sign they think the price is too low."
 

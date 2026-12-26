@@ -163,7 +163,7 @@ class InsiderTrade:
 
 @dataclass
 class InsiderPurchase:
-    """One purchase of shares from Finansinspektionen's insider register."""
+    """One purchase of shares by an insider, as the register or exchange published it."""
 
     day: str  # trade date, ISO
     person: str
@@ -172,7 +172,7 @@ class InsiderPurchase:
     price: float | None
     currency: str | None
     value: float | None  # shares x price, in ``currency``
-    published: str | None = None  # when FI published it, ISO; None: older reports
+    published: str | None = None  # when it was published, ISO; None: older reports
     related: bool = False  # bought by a relative or company of the insider
 
 
@@ -188,11 +188,36 @@ class InsiderBuying:
     below_high: float | None = None  # how far the price is below its 52-week high, a fraction
     since_published: float | None = None  # price change since the first of them was published
     is_new: bool = True  # one of them was published in the last seven days
+    source: str = "Finansinspektionen"
 
     @property
     def new_cluster(self) -> bool:
         """Several insiders bought and at least one purchase is this week's news."""
         return self.cluster and self.is_new
+
+
+@dataclass
+class CfoPurchase:
+    """An American company whose CFO bought its shares; amounts in USD."""
+
+    ticker: str
+    company: str
+    business: str  # the industry, "" when unknown
+    day: str  # the newest trade, ISO
+    value: float  # all the week's purchases together
+    paid: float  # average price per share
+    price: float  # last close
+    link: str  # the filing at the SEC
+
+
+@dataclass
+class UsCfoList:
+    """American companies outside the watchlist whose CFO bought shares this week."""
+
+    purchases: list[CfoPurchase] = field(default_factory=list)  # largest first
+    count: int = 0  # all of them; ``purchases`` holds the largest
+    failed: bool = False  # not read this week: none is then unknown
+    incomplete: bool = False  # some filings or prices could not be read
 
 
 @dataclass
@@ -401,6 +426,7 @@ class WeeklyReport:
     overview_missing: list[str] = field(default_factory=list)
     stocks: list[StockSnapshot] = field(default_factory=list)
     insiders_failed: bool = False  # the insider register did not answer: no purchases is then unknown, not none
+    us_cfo: UsCfoList | None = None  # None: not set up
     # What could not be fetched or read this run, for the reader: "Coming up", "ABC.ST: news".
     problems: list[str] = field(default_factory=list)
     schema_version: int = SCHEMA_VERSION

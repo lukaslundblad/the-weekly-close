@@ -47,6 +47,7 @@ h3 { margin:18px 0 6px; font-size:18px; }
 nav.jump { display:flex; flex-wrap:wrap; gap:6px 14px; margin:28px 0 0; font-size:13px; color:var(--muted); }
 nav.jump a { font-weight:600; }
 .overview { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:20px; }
+.overview + .us-cfo { margin-top:20px; }
 .stocks { display:grid; grid-template-columns:repeat(auto-fill, minmax(520px, 1fr)); gap:20px; margin-top:32px; }
 section, article { background:var(--card); border:1px solid var(--rule); border-radius:6px;
                    padding:18px 22px; min-width:0; overflow-x:auto; }

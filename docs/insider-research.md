@@ -1,12 +1,14 @@
 # Looking for the insider purchases that matter
 
-The score in [insider-signals.md](insider-signals.md) did not work, so 45 other rules and two models were tested on the same ten years of Swedish insider purchases. This is what was tried and what was left.
+The score in [insider-signals.md](insider-signals.md) did not work, so 45 other rules and two models were tested on the same ten years of Swedish insider purchases, and then on Norway, Denmark, Finland and the US. This is what was tried and what was left.
 
 ## In short
 
 - **No simple rule is good enough to call a purchase strong.** Several insiders at once, the CEO, the CFO, large amounts, buying after a fall and the first purchase in a year did not reliably beat similar shares in 2016-2021.
 - **One model passed every test, narrowly.** Its top fifth beat similar shares by 2.7% over 60 trading days in 2022-2026. Against the shares most like them, and after costs, about 0.5% is left, and the advantage has shrunk since 2024.
-- **So the report still shows facts and no label.** The model gets one more test, on purchases made after this research, before anything is built on it.
+- **The model also works on purchases it had never seen.** Trained on Sweden only, its picks beat similar shares in the US (+3.6% over 60 trading days, 2006-2026) and in Norway, Denmark and Finland together (+2.3%, 2016-2026). In the US something is left after costs; in the Nordic countries it is not.
+- **A CFO buying is a strong sign in the US, and only there:** +3.2% over 60 trading days, positive in 20 of 21 years. In the Nordic countries it says nothing reliable.
+- **So the report still shows facts and no label.** What was found is real but, in the markets the watchlist is about, no bigger than the cost of trading on it.
 
 ## How it was judged
 
@@ -65,7 +67,50 @@ uv run --with scikit-learn python scripts/research_insiders.py models --since 20
 
 If the top fifth again beats its twins after costs, it is worth showing.
 
+The other countries can be run again too; `backtest_markets.py` starts with the list of its steps. The US download needs a contact address in the `SEC_CONTACT` environment variable, which the SEC asks of automated clients.
+
+## Other countries
+
+The same 45 rules and the same model were tried on four more markets, with the same way of judging (`scripts/backtest_markets.py`). The purchases come from the exchanges' announcements for Norway, Denmark and Finland, and from the SEC's Form 4 data for the US, where only directors' and officers' purchases count and those under a plan set up beforehand are left out.
+
+| Market | Years | Companies | Any purchase, 60 days | After costs | Rules that passed |
+|--------|-------|-----------|-----------------------|-------------|-------------------|
+| Norway | 2016-2026 | 214 | +1.0% (t 1.9) | -0.6% | None of the 4 that went on to the check |
+| Denmark | 2016-2026 | 56 | +1.9% (t 2.9) | +0.9% | Within 10% of the high; up over six months |
+| Finland | 2016-2026 | 112 | +0.2% (t 0.4) | -1.7% | None went on to the check |
+| US | 2006-2026 | 3,516 | +1.5% (t 7.9) | +0.4% | Most, since purchases as such do well there |
+
+In the US the rules were compared on 2006-2015 and checked on 2016-2026. Three did clearly better than purchases in general in both periods, after costs:
+
+| Rule, US | 2006-2015 | 2016-2026 | 2016-2026 after costs |
+|----------|-----------|-----------|-----------------------|
+| Any purchase, to compare with | +1.5% (t 8.9) | +1.5% (t 5.2) | +0.4% |
+| CFO bought | +3.0% (t 4.0) | +3.3% (t 6.2) | +2.2% |
+| Price is below what the insider paid | +2.5% (t 7.3) | +2.6% (t 4.4) | +1.5% |
+| Buyer's earlier purchases did very well (+5%) | +2.7% (t 4.7) | +2.6% (t 5.7) | +1.4% |
+
+The CFO rule does not travel: +1.1% in Sweden (t 2.2, and only +0.2% in 2016-2021) and -0.2% in the other three Nordic countries. Companies there are few and the CFOs who buy are fewer, 368 cases in ten years.
+
+### The Swedish model abroad
+
+This is the fairest test of the model so far: it learned from Swedish purchases of 2016-2021 and nothing was adjusted. Its picks are the purchases it ranks above the level of its top fifth in Sweden. *Twins* are the 20 shares most alike that evening that no insider had bought for a month.
+
+| Picks | Purchases | Against similar shares | After costs | Against twins | After costs | Beat similar shares |
+|-------|-----------|------------------------|-------------|---------------|-------------|---------------------|
+| Norway, Denmark, Finland | 454 | +2.3% (t 2.9) | +0.1% | +1.8% (t 2.4) | -0.5% | 55% |
+| US | 3,429 | +3.6% (t 9.5) | +1.9% | +2.9% (t 8.7) | +1.3% | 57% |
+
+- In the US its picks did better than similar shares in 20 of 21 years, and as well in shares that trade a lot (+3.5% above 10 MSEK a day).
+- In the Nordic countries it was behind in three of eleven years: 2022, 2023 and 2026.
+- The fifth it ranks lowest did worse than similar shares in the Nordic countries (-0.8%) and no better than other purchases in the US.
+
+So the pattern it found, purchases near the high, with little trading, at a price the insider has not yet gained on, is not a Swedish accident. It is still too small in the Nordic markets to pay for buying and selling.
+
 ## Limits
+
+- Abroad the missing companies matter more. Yahoo has prices for only 4,600 of the 12,900 US symbols in the filings: about a quarter of the CFO purchases in 2006 and three quarters of those in 2026 could be used. Comparing with other shares from the same set takes care of most of it, and the later years, where little is missing, look as good as the earlier ones.
+- The Nordic announcements are free text. Trades that could not be read are left out, and so are prices more than a third away from the market's.
+- The US figures cover 45 rules tried on 37,909 purchases, so even small differences give high t-values. Look at the size, not only at t.
 
 - 45 rules and two models are counted here. A handful of other model settings were tried while checking the trees; they gave between +1.4% and +3.2%.
 - Yahoo has no prices for many companies that have left the market.

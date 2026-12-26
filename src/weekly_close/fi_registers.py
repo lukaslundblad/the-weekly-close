@@ -200,6 +200,7 @@ class Purchase:
     currency: str | None
     related: bool = False  # bought by a relative or company of the insider, not the insider
     isin: str | None = None
+    source_id: str | None = None  # the announcement it was read from, outside Sweden
 
     @property
     def value(self) -> float | None:
@@ -388,10 +389,12 @@ def summarize_purchases(purchases: list[Purchase], company_name: str | None) -> 
     key = issuer_key(company_name)
     if key is None:
         return None
-    own = [p for p in purchases if issuer_key(p.issuer) == key]
-    if not own:
-        return None
-    return InsiderSummary(purchases=own, people=len({person_key(p.person) for p in own}))
+    return summary_of([p for p in purchases if issuer_key(p.issuer) == key])
+
+
+def summary_of(own: list[Purchase]) -> InsiderSummary | None:
+    """One company's purchases summed up; None when there are none."""
+    return InsiderSummary(purchases=own, people=len({person_key(p.person) for p in own})) if own else None
 
 
 # --- Short interest ----------------------------------------------------------

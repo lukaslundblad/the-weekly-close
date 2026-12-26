@@ -133,6 +133,9 @@
 </section>
 {% endif %}
 </div>
+{% if r.us_cfo %}
+{% include "us_cfo.html.j2" %}
+{% endif %}
 {% if r.stocks | length > 1 %}
 <nav class="jump">Stocks: {% for s in r.stocks %}<a href="#stock-{{ s.ticker | anchor }}">{{ s.ticker }}</a>{% if not loop.last %} {% endif %}{% endfor %}</nav>
 {% endif %}

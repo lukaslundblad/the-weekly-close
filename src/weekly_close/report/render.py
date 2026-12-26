@@ -89,8 +89,9 @@ def headline(stock: StockSnapshot) -> str:
 def quiet_week(report: WeeklyReport) -> str:
     """The "Signals this week" line when there are none; says what could not be checked."""
     kinds = "large moves, new highs or lows, or financial reports"
-    text = f"Nothing stood out among your stocks this week: no {'' if report.insiders_failed else 'insider buying, '}{kinds}."
-    if report.insiders_failed:
+    silent = report.insiders_failed
+    text = f"Nothing stood out among your stocks this week: no {'' if silent else 'insider buying, '}{kinds}."
+    if silent:
         text += " Insider purchases could not be checked: Finansinspektionen's register did not answer."
     unchecked = [stock.ticker for stock in report.stocks if not stock.has_prices]
     if unchecked:
@@ -369,7 +370,20 @@ def _environment(autoescape: bool) -> jinja2.Environment:
     )
     env.tests["pays_dividend"] = dividend_words.pays
     env.globals["site_notice"] = site_notice
+    env.globals.update(us_cfo_intro=US_CFO_INTRO, us_cfo_caution=US_CFO_CAUTION)
     return env
+
+
+# What the list is, and what the test behind it (docs/insider-research.md) can and can't say.
+US_CFO_INTRO = (
+    "American companies whose finance chief (CFO) bought the company's shares in the last seven days. "
+    "You don't follow these: they are names to look into, not tips."
+)
+US_CFO_CAUTION = (
+    "In our test of 2006 to 2026, shares like these did on average about 3% better than similar ones over the next "
+    "three months, before trading costs. Almost half did worse, and companies that have since left the market are "
+    "missing from the test, so the real figure may be lower."
+)
 
 
 def site_notice() -> str:
@@ -546,14 +560,16 @@ INSIDER_NOTE = "A reason to look closer, never a call to buy. Not investment adv
 def render_insider_alert_html(alerts: list, today: date, web_url: str | None = None) -> str:
     """The daily insider alert (``insider_alert.py``) as an HTML email."""
     return _env("html").get_template("insider_alert.html.j2").render(
-        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE, bought=any(alert.buying for alert in alerts),
+        sources=", ".join(sorted({alert.source for alert in alerts})),
     )
 
 
 def render_insider_alert_text(alerts: list, today: date, web_url: str | None = None) -> str:
     """The alert as plain text, for mail apps that don't show HTML."""
     return _env("md").get_template("insider_alert.txt.j2").render(
-        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE, bought=any(alert.buying for alert in alerts),
+        sources=", ".join(sorted({alert.source for alert in alerts})),
     )
 
 
