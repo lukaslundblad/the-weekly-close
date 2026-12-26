@@ -149,6 +149,7 @@ class TestSignals(unittest.TestCase):
         stock.press_releases.append(PressRelease(day="2026-12-03", title="Q3 report", link=None,
                                                  financial_report=True))
         self.assertEqual(stock_signals(stock, "2026-12-04"), ["Financial report published on 3 Dec: Q3 report."])
+        self.assertEqual(stock_signals(stock, "2026-12-10"), [])  # a week later: the last edition had it
 
 
 if __name__ == "__main__":
