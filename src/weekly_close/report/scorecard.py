@@ -160,7 +160,7 @@ def stock_signals(stock: StockSnapshot, prices_as_of: str) -> list[str]:
         return []
     signals = []
     buying = stock.insider_buying
-    if buying is not None and buying.purchases:
+    if buying is not None and buying.purchases and buying.is_new:
         latest = buying.purchases[0]
         who = f"{latest.role} {latest.person}".strip() if latest.role else latest.person
         amount = f" {format_compact(latest.value, latest.currency)} of" if latest.value is not None else ""
