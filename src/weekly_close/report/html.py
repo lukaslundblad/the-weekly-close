@@ -136,6 +136,8 @@ dl, dd { margin:0; }
 .stocklist td { padding-top:9px; padding-bottom:9px; }
 .stocklist td:first-child a { font-weight:600; margin-right:4px; }
 .stocklist .trend { width:150px; padding-left:32px; }
+.wide .dividends td { padding-top:7px; padding-bottom:7px; }
+.dividends .trend-words { padding-left:32px; }
 .market-columns { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 48px; margin-bottom:14px; }
 .market-columns table { table-layout:fixed; }
 .market-columns th.num { width:72px; }
@@ -213,6 +215,7 @@ article.card:target { border-color:var(--ink); }
   .brief > div { grid-template-columns:minmax(0, 1fr); }
   .stocklist .last, .stocklist .today, .stocklist .trend { display:none; }
   .stocklist .ticker { display:block; }
+  .dividends .trend-words, .dividends .yield, .dividends .num .hint { display:none; }
   .wide th, .wide td { padding-left:4px; padding-right:4px; }
   .market-columns table { font-size:13px; }
   .market-columns th.num { width:64px; }

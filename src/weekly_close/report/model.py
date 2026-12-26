@@ -137,6 +137,7 @@ class PressRelease:
     title: str
     link: str | None
     financial_report: bool = False
+    is_new: bool = False
 
 
 @dataclass
@@ -171,14 +172,27 @@ class InsiderPurchase:
     price: float | None
     currency: str | None
     value: float | None  # shares x price, in ``currency``
+    published: str | None = None  # when FI published it, ISO; None: older reports
+    related: bool = False  # bought by a relative or company of the insider
 
 
 @dataclass
 class InsiderBuying:
     purchases: list[InsiderPurchase] = field(default_factory=list)  # newest first
     people: int = 0  # different insiders who bought in the window
-    cluster: bool = False  # several insiders bought: the strongest form of the signal
-    window_days: int = 14
+    cluster: bool = False  # several insiders bought
+    window_days: int = 30
+    count: int = 0  # purchases in the window; ``purchases`` holds the newest
+    value_sek: float | None = None  # what they add up to, roughly converted; None: no prices
+    top_role: str = ""  # "CFO", "CEO", "Deputy CEO" or "Chair" if one of them bought
+    below_high: float | None = None  # how far the price is below its 52-week high, a fraction
+    since_published: float | None = None  # price change since the first of them was published
+    is_new: bool = True  # one of them was published in the last seven days
+
+    @property
+    def new_cluster(self) -> bool:
+        """Several insiders bought and at least one purchase is this week's news."""
+        return self.cluster and self.is_new
 
 
 @dataclass
@@ -265,6 +279,27 @@ class Estimates:
 
 
 @dataclass
+class DividendYear:
+    year: int
+    amount: float  # per share, the year's ordinary payments together
+    payments: int = 1
+    extra: float = 0.0  # a one-off payment on top, not in ``amount``
+
+
+@dataclass
+class Dividends:
+    """Dividends per share from Yahoo (``dividends.py``), in the stock's currency, by ex-dividend date."""
+
+    years: list[DividendYear] = field(default_factory=list)  # finished years, oldest first; empty: pays none
+    this_year: float | None = None  # paid so far, while the current year is not finished
+    last_day: str | None = None  # the latest ex-dividend day, ISO
+    last_amount: float | None = None
+    next_day: str | None = None  # the next one when it has been announced, ISO
+    months: list[int] = field(default_factory=list)  # months of the latest finished year's ex-dividend days
+    payout: float | None = None  # dividends / earnings, a fraction
+
+
+@dataclass
 class LensFigure:
     key: str  # "nav_per_share", "loan_to_value", ...
     label: str
@@ -308,6 +343,7 @@ class StockSnapshot:
     analysts: AnalystRatings | None = None
     earnings: list[str] = field(default_factory=list)
     estimates: Estimates | None = None  # None: Yahoo has no surprise or revision data
+    dividends: Dividends | None = None  # None: not known; without years: the company pays none
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable
     # Sentences on the numbers that moved since an earlier stored week (``history.py``).

@@ -225,7 +225,7 @@ def fetch_stock_metrics(ticker_symbol: str) -> dict[str, float | None]:
         "fifty_two_week_low": info.get("fiftyTwoWeekLow"),
         "fifty_two_week_high": info.get("fiftyTwoWeekHigh"),
         "average_volume": info.get("averageVolume"),
-        "currency": info.get("currency"),
+        "currency": info.get("currency") or yahoo.chart_info(ticker_symbol).get("currency"),
     }
 
 

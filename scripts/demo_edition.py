@@ -48,6 +48,15 @@ REPORT_TEXT = ("Interim report January-September 2026. Adjusted net asset value 
 fx.PRESS["Investor AB"] = [{"title": "Investor interim report January-September 2026",
     "link": "https://news.cision.com/investor/r/q3", "pubDate": "2026-10-17T07:00:00+00:00",
     "type": "FinancialReport", "content": REPORT_TEXT}]
+from weekly_close.dividends import dividends_from  # noqa: E402
+fx.DIVIDENDS["INVE-B.ST"] = dividends_from(
+    [(dt.date(y, m, d), a) for y, m, d, a in (
+        (2023, 5, 4, 3.3), (2023, 11, 3, 1.1), (2024, 5, 8, 3.6), (2024, 11, 8, 1.2), (2025, 5, 8, 3.75),
+        (2025, 11, 7, 1.45), (2026, 5, 8, 4.0), (2026, 11, 6, 1.6))], fx.NOW.date(), payout=0.41)
+fx.DIVIDENDS["ATCO-A.ST"] = dividends_from(
+    [(dt.date(y, m, d), a) for y, m, d, a in (
+        (2024, 4, 25, 1.25), (2024, 10, 18, 1.25), (2025, 4, 30, 1.5), (2025, 10, 17, 1.5),
+        (2026, 4, 29, 1.4), (2026, 10, 16, 1.4))], fx.NOW.date(), dt.date(2027, 4, 28), 0.48)
 from weekly_close.watchlist import Entry  # noqa: E402
 fx.WATCHLIST.extend([Entry("INVE-B.ST", "Investor AB", None, None), Entry("ATCO-A.ST", "Atlas Copco AB", None, None)])
 TICKERS = ["SWEC-B.ST", "VOLV-B.ST", "INVE-B.ST", "ATCO-A.ST", "NOPRICE.ST", "BROKEN.ST"]
@@ -86,12 +95,14 @@ def run(now: dt.datetime) -> str:
         sp("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in fx.NEWS.get(t, [])]),
         sp("fetch_company_snapshot", side_effect=lambda t: dict(fx.SNAPSHOTS.get(t, {}))),
         sp("fetch_company_press_releases", side_effect=fx._press),
+        sp("fetch_yahoo_press_releases", return_value=[]),
         sp("fetch_basic_ownership_info", side_effect=lambda t: dict(fx.OWNERSHIP.get(t, {}))),
         sp("fetch_insider_transactions", side_effect=lambda t, max_items=5: fx.INSIDERS.get(t, [])),
         sp("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: fx.ANALYSTS.get(t, [])),
         sp("fetch_earnings_calendar", side_effect=lambda t, max_items=5: fx.CALENDAR.get(t, [])),
         sp("prefetch_prices"),
         sp("load_watchlist", side_effect=lambda: list(fx.WATCHLIST)),
+        sp("fetch_dividends", side_effect=lambda t: fx.DIVIDENDS.get(t)),
         sp("fetch_estimates", side_effect=lambda t: fx.ESTIMATES.get(t)),
         patch("weekly_close.rates._get_json", side_effect=fx._riksbank),
         patch("weekly_close.world.fetch_world_closes", side_effect=fx._world_closes),

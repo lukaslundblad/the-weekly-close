@@ -153,6 +153,23 @@ def _estimates():
 ESTIMATES = _estimates()
 
 
+def _dividends():
+    from weekly_close.dividends import dividends_from
+
+    today = NOW.date()
+    return {
+        "SWEC-B.ST": dividends_from(
+            [(dt.date(2021, 4, 23), 2.2), (dt.date(2022, 4, 22), 2.45), (dt.date(2023, 4, 21), 2.7),
+             (dt.date(2024, 4, 22), 2.95), (dt.date(2025, 4, 30), 3.3), (dt.date(2026, 4, 23), 3.7)],
+            today, payout=0.5632,
+        ),
+        "VOLV-B.ST": dividends_from([], today),
+    }
+
+
+DIVIDENDS = _dividends()
+
+
 RIKSBANK = {
     "SECBREPOEFF": [("2026-11-20", 1.75), ("2026-11-27", 1.75), ("2026-12-04", 1.75)],
     "SETB3MBENCH": [("2026-11-26", 1.92), ("2026-11-27", 1.93), ("2026-12-04", 1.88)],
@@ -247,12 +264,14 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in NEWS.get(t, [])]))
         enter(_section_patch("fetch_company_snapshot", side_effect=lambda t: dict(SNAPSHOTS.get(t, {}))))
         enter(_section_patch("fetch_company_press_releases", side_effect=_press))
+        enter(_section_patch("fetch_yahoo_press_releases", return_value=[]))
         enter(_section_patch("fetch_basic_ownership_info", side_effect=lambda t: dict(OWNERSHIP.get(t, {}))))
         enter(_section_patch("fetch_insider_transactions", side_effect=lambda t, max_items=5: INSIDERS.get(t, [])))
         enter(_section_patch("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: ANALYSTS.get(t, [])))
         enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
         enter(_section_patch("prefetch_prices"))
         enter(_section_patch("load_watchlist", side_effect=lambda: list(WATCHLIST)))
+        enter(_section_patch("fetch_dividends", side_effect=lambda t: DIVIDENDS.get(t)))
         enter(_section_patch("fetch_estimates", side_effect=lambda t: ESTIMATES.get(t)))
         enter(patch("weekly_close.rates._get_json", side_effect=_riksbank))
         enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))
@@ -266,11 +285,14 @@ def offline_report(tmp_dir):
 
 
 def seed_seen_news(tmp_dir) -> None:
-    """Earlier state, so one Sweco news item is old and the other new."""
+    """Earlier state, so one Sweco news item and one press release are old, the others new."""
     import json
     from pathlib import Path
 
-    state = {"version": 1, "tickers": {"SWEC-B.ST": {"https://example.com/b": "2026-11-29"}}}
+    state = {"version": 1, "tickers": {"SWEC-B.ST": {
+        "https://example.com/b": "2026-11-29",
+        "press:https://news.cision.com/sweco/r/q3": "2026-11-29",
+    }}}
     (Path(tmp_dir) / "seen_news.json").write_text(json.dumps(state), encoding="utf-8")
 
 

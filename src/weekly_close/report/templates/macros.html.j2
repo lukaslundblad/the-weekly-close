@@ -3,3 +3,19 @@
 {% macro change(value) %}{{ colored(value | signed | text_direction, value | signed) }}{% endmacro %}
 {% macro tip(key) %}{% if beginner is defined and beginner and key in glossary %}<button type="button" class="tip" popovertarget="term-{{ key }}" aria-label="What is {{ glossary[key].name }}?">i</button>{% endif %}{% endmacro %}
 {% macro world_change(value, kind) %}{{ colored(value | world_change(kind) | text_direction, value | world_change(kind)) }}{% endmacro %}
+{% macro dividend_table(stocks, names) %}
+<table class="dividends">
+<thead><tr><th>Stock</th><th class="num" align="right">Per share</th><th class="num yield" align="right">Yield</th><th class="num" align="right">Change</th><th class="trend-words">Trend</th><th>Next</th></tr></thead>
+<tbody>
+{% for s in stocks %}
+{% set d = s.dividends %}
+<tr><td><a href="#stock-{{ s.ticker | anchor }}">{{ names.get(s.ticker, s.ticker) }}</a></td>
+{% if d | pays_dividend %}
+<td class="num" align="right">{% if d.years %}{{ d.years[-1].amount | currency(s.currency) }} <span class="hint">{{ d.years[-1].year }}</span>{% endif %}</td><td class="num yield" align="right">{{ s.metrics.dividend_yield | percent }}</td><td class="num" align="right">{% if d | dividend_change is not none %}{{ change(d | dividend_change) }}{% endif %}</td><td class="trend-words">{{ d | dividend_trend }}</td><td>{{ d | dividend_next }}</td></tr>
+{% else %}
+<td colspan="5" class="hint">pays no dividend</td></tr>
+{% endif %}
+{% endfor %}
+</tbody>
+</table>
+{% endmacro %}

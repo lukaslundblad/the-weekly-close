@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from statistics import median
 
 from weekly_close.report.context import range_position
+from weekly_close.report.dividends import SAME
 from weekly_close.report.model import StockSnapshot, WeeklyReport
 
 # Audiences the renderers know. "beginner" adds the lines below and a word list.
@@ -159,6 +160,20 @@ def dividend_line(dividend_yield, currency: str | None) -> str | None:
     return f"For every 100 {unit} of shares, the company paid about {y * 100:.1f} {unit} in dividends over the last year."
 
 
+def dividend_trend_line(dividends, currency: str | None) -> str | None:
+    if dividends is None or len(dividends.years) < 2:
+        return None
+    before, after = dividends.years[-2], dividends.years[-1]
+    if not after.amount or not before.amount:
+        return None
+    unit = money_word(currency)
+    moved = after.amount / before.amount - 1
+    if abs(moved) < SAME:
+        return f"Each share paid {_amount(after.amount)} {unit} in {after.year}, the same as the year before."
+    return (f"Each share paid {_amount(after.amount)} {unit} in {after.year}, {'up' if moved > 0 else 'down'} from "
+            f"{_amount(before.amount)} {unit} the year before.")
+
+
 def momentum_line(momentum) -> str | None:
     m = _number(momentum)
     if m is None:
@@ -232,6 +247,7 @@ def explain_stock(stock: StockSnapshot, peers: Peers | None = None) -> list[Expl
         ("pe_ratio", pe_line(m.pe_ratio, stock.currency, peers.pe_ratio)),
         ("ev_to_ebit", ev_ebit_line(m.ev_to_ebit, peers.ev_to_ebit)),
         ("dividend_yield", dividend_line(m.dividend_yield, stock.currency)),
+        ("dividend_growth", dividend_trend_line(stock.dividends, stock.currency)),
         ("roic", roic_line(m.roic, stock.currency)),
         ("operating_margin", margin_line(m.operating_margin, m.operating_margin_change, stock.currency)),
         ("momentum_12_1", momentum_line(m.momentum_12_1)),

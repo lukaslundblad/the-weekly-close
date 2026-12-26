@@ -139,6 +139,33 @@
 </ul>
 <p><em>From {{ lens.source_title }} ({{ lens.source_day }}), read by the AI and checked against the quoted text.</em></p>
 {% endif %}
+{% if s.dividends %}
+{% set d = s.dividends %}
+<h3>Dividends{{ tip("dividend_growth") }}</h3>
+{% if d | pays_dividend %}
+<ul>
+{% if d.years %}
+<li>{{ d.years[-1].year }}: {{ d.years[-1].amount | currency(s.currency) }} per share{% if d.years[-1].payments > 1 %} in {{ d.years[-1].payments }} payments{% endif %}{% if d.years[-1].extra %}, and {{ d.years[-1].extra | currency(s.currency) }} extra{% endif %}{% if d | dividend_trend %} · {{ d | dividend_trend }}{% endif %}{% if d | dividend_change is not none %} ({{ change(d | dividend_change) }} on {{ d.years[-2].year }}){% endif %}</li>
+{% endif %}
+{% if d.years | length > 1 %}
+<li>Earlier: {{ d | dividend_years }}</li>
+{% endif %}
+{% if d.this_year is not none %}
+<li>So far this year: {{ d.this_year | currency(s.currency) }} per share</li>
+{% endif %}
+{% if d.payout is not none %}
+<li>Share of earnings paid out: {{ d.payout | percent }}</li>
+{% endif %}
+{% if d.next_day %}
+<li>Next ex-dividend day: {{ d.next_day | short_date }} {{ d.next_day[:4] }}</li>
+{% elif d | dividend_months %}
+<li>Usually goes ex-dividend in {{ d | dividend_months }}{% if d.last_day %}; last on {{ d.last_day | short_date }} {{ d.last_day[:4] }}, {{ d.last_amount | currency(s.currency) }}{% endif %}</li>
+{% endif %}
+</ul>
+{% else %}
+<p>Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_date }} {{ d.last_day[:4] }}{% endif %}.</p>
+{% endif %}
+{% endif %}
 {% if s.news %}
 <h3>Recent news</h3>
 <ul>
@@ -151,7 +178,7 @@
 <h3>Press releases</h3>
 <ul>
 {% for pr in s.press_releases %}
-<li>{% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{{ pr.day }} · {% if pr.link %}<a href="{{ pr.link }}">{{ pr.title }}</a>{% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} <em>(financial report)</em>{% endif %}</li>
+<li>{% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{% if pr.is_new %}<strong>New</strong> · {% endif %}{{ pr.day }} · {% if pr.link %}<a href="{{ pr.link }}">{{ pr.title }}</a>{% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} <em>(financial report)</em>{% endif %}</li>
 {% endfor %}
 </ul>
 {% endif %}
@@ -184,13 +211,14 @@
 {% endif %}
 {% if s.insider_buying %}
 <h3>Insider purchases{{ tip("insider_purchases") }}</h3>
-{% if s.insider_buying.cluster %}
-<p><strong>Cluster buy:</strong> {{ s.insider_buying.people }} different insiders bought shares in the last {{ s.insider_buying.window_days }} days.</p>
-{% endif %}
+<p>{{ s.insider_buying | buying_text }}</p>
 <ul>
 {% for p in s.insider_buying.purchases %}
-<li>{{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}</li>
+<li>{{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}{% if p.related %}, through a relative or own company{% endif %}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}</li>
 {% endfor %}
+{% if s.insider_buying.count > s.insider_buying.purchases | length %}
+<li>and {{ s.insider_buying.count - s.insider_buying.purchases | length }} more</li>
+{% endif %}
 </ul>
 <p><em>Source: Finansinspektionen, purchases published in the last {{ s.insider_buying.window_days }} days.</em></p>
 {% endif %}
