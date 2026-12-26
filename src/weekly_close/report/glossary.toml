@@ -136,7 +136,7 @@ plain = "How much cash one share paid its owner over a full year, and whether th
 key = "ev_to_ebit"
 name = "EV/EBIT"
 meaning = "Enterprise value (market cap plus debt minus cash) divided by operating profit (EBIT) over the last 12 months, or the last year when Yahoo has no 12-month figure. The price of the whole business, debt included, per unit of operating profit."
-keep_in_mind = "Harder to flatter than P/E, and comparable between companies with different debt. Not shown for a loss, for banks (no EBIT), or when the accounts are in another currency than the share price."
+keep_in_mind = "Harder to flatter than P/E, and comparable between companies with different debt. Not shown for a loss, for banks and insurers (their cash is mostly customers' money), or when the accounts are in another currency than the share price."
 plain = "The price of the whole company, including its debts, compared with the profit its business makes in a year. Like P/E, but fairer between companies with and without debt."
 
 [[section.term]]
@@ -185,7 +185,7 @@ keep_in_mind = "Designed to tell winners from losers among cheap stocks. Shown o
 key = "net_debt_ebitda"
 name = "Net debt / EBITDA"
 meaning = "Debt minus cash, divided by a year's operating profit before depreciation: roughly how many years of profit would pay off the debt. \"Net cash\" means more cash than debt."
-keep_in_mind = "Above about 3 is a lot for most industries; property companies and utilities run higher on purpose."
+keep_in_mind = "Above about 3 is a lot for most industries; property companies and utilities run higher on purpose. Not shown for banks and insurers, like the other measures built on cash and debt."
 
 [[section.term]]
 key = "interest_cover"
@@ -322,7 +322,7 @@ name = "Scorecard and signals"
 key = "scorecard"
 name = "Scorecard"
 meaning = "Five rows, each 1 to 5, saying where a stock ranks **within your watchlist**: Value (cheaper on EV/EBIT and P/E), Quality (gross profit to assets, ROIC, operating margin), Momentum (12-1 month momentum, 6-month change), Sentiment (insiders buying, low and falling short interest), Risk (volatility and the largest fall from a high; 5 is the bumpiest). \"Up from 3\" compares with the last stored week."
-keep_in_mind = "A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked. A high score is a description, not a reason to buy: tested on Swedish shares since 2016, the 5s in a list of ten did better than the 1s only about half the time ([the test](scorecard-test.md))."
+keep_in_mind = "A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked, and investment companies get no Value score, since their profit mostly follows the value of what they own. A high score is a description, not a reason to buy: tested on Swedish shares since 2016, the 5s in a list of ten did better than the 1s only about half the time ([the test](scorecard-test.md))."
 plain = "Five quick grades from 1 to 5 that compare this share with the other shares on your list. Value is how cheap it is, Quality how profitable, Momentum how well the price has gone, Sentiment whether insiders buy, Risk how bumpy the price is."
 
 [[section.term]]

@@ -17,7 +17,7 @@ Average return over the next three months, against shares traded about as much:
 
 | Score | Months | 1 | 2 | 3 | 4 | 5 | 5 minus 1 | First half | Second half | Meaningless scores do as well |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Value | 40 | -0.6% | -0.4% | +1.6% | +0.9% | +2.3% | +2.9% (t 2.1) | +1.2% (t 1.0) | +4.7% (t 2.2) | 10% |
+| Value | 40 | -0.6% | -0.5% | +1.7% | +0.7% | +2.4% | +2.9% (t 2.2) | +1.2% (t 1.1) | +4.7% (t 2.2) | 10% |
 | Quality | 40 | -3.1% | -1.5% | +0.6% | +0.9% | -0.9% | +2.2% (t 0.9) | +6.4% (t 2.6) | -2.0% (t -0.6) | 51% |
 | Momentum | 121 | -1.9% | -0.1% | -0.1% | +0.7% | +1.3% | +3.3% (t 3.3) | +4.3% (t 3.5) | +2.3% (t 1.7) | under 1% |
 | Sentiment | 117 | -1.2% | -1.3% | -0.5% | +0.6% | +1.1% | +2.3% (t 1.5) | +0.1% (t 0.0) | +4.4% (t 2.2) | 17% |
@@ -27,7 +27,7 @@ The same scores given within random lists of ten larger shares, 100 lists a mont
 
 | Score | 5 minus 1 after three months | The 5s did better than the 1s in |
 |---|---|---|
-| Value | +2.0% (t 1.2) | 56% of the lists |
+| Value | +1.9% (t 1.1) | 55% of the lists |
 | Quality | +4.6% (t 1.9) | 58% of the lists |
 | Momentum | +0.6% (t 0.6) | 50% of the lists |
 | Sentiment | +0.9% (t 0.7) | 51% of the lists |
