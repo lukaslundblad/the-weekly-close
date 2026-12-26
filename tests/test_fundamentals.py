@@ -183,6 +183,17 @@ class TestFetchFundamentals(unittest.TestCase):
         self.assertIsNone(result["ev_to_ebit"])
         self.assertAlmostEqual(result["gross_profit_to_assets"], 0.2)  # same-currency ratios still shown
 
+    def test_banks_and_insurers_get_nothing_built_on_cash_and_debt(self):
+        for industry in ("Insurance - Property & Casualty", "Banks - Regional", "Asset Management", None):
+            info = {"enterpriseValue": 2500.0, "marketCap": 3000.0, "currency": "SEK", "industry": industry}
+            with self.subTest(industry=industry), \
+                    patch("weekly_close.fundamentals.yahoo.ticker", return_value=fake_ticker()), \
+                    patch("weekly_close.fundamentals.yahoo.info", return_value=info):
+                result = fetch_fundamentals("TEST.ST")
+                missing = result["ev_to_ebit"] is None and result["net_debt_to_ebitda"] is None
+                self.assertEqual(missing, industry in ("Insurance - Property & Casualty", "Banks - Regional"))
+                self.assertIsNotNone(result["roic"])
+
     @patch("weekly_close.fundamentals.yahoo.info", return_value={})
     @patch("weekly_close.fundamentals.yahoo.ticker")
     def test_empty_statements_give_nothing(self, ticker_mock, _info):

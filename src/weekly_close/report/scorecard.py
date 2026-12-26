@@ -26,6 +26,7 @@ from datetime import date, timedelta
 
 from weekly_close.report.formatting import format_compact
 from weekly_close.report.model import Score, StockSnapshot
+from weekly_close.sectors import classify
 
 # (attribute path, higher_is_more): the inputs of each row. ``higher_is_more``
 # False flips the input, e.g. a low EV/EBIT means *more* value.
@@ -71,6 +72,8 @@ def _input(stock: StockSnapshot, path: str) -> float | None:
     if path == "drawdown_depth":
         drawdown = _number(stock.metrics.max_drawdown)
         return None if drawdown is None else abs(drawdown)
+    if path == "metrics.pe_ratio" and classify(stock.ticker, None, None) == "investment":
+        return None  # their profit is mostly the year's change in what the holdings are worth
     owner, _, name = path.partition(".")
     value = _number(getattr(getattr(stock, owner), name, None))
     if value is not None and path in _POSITIVE_ONLY and value <= 0:
@@ -160,7 +163,7 @@ def stock_signals(stock: StockSnapshot, prices_as_of: str) -> list[str]:
         return []
     signals = []
     buying = stock.insider_buying
-    if buying is not None and buying.purchases:
+    if buying is not None and buying.purchases and buying.is_new:
         latest = buying.purchases[0]
         who = f"{latest.role} {latest.person}".strip() if latest.role else latest.person
         amount = f" {format_compact(latest.value, latest.currency)} of" if latest.value is not None else ""

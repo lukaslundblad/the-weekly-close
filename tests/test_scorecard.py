@@ -68,6 +68,12 @@ class TestScorecards(unittest.TestCase):
         self.assertIsNone(_scores(cards["A"])["Value"])
         self.assertEqual(_scores(cards["B"])["Value"], 5)
 
+    def test_investment_companies_are_not_ranked_on_value(self):
+        stocks = [_stock("INVE-B.ST", pe_ratio=6.0), *(_stock(t, pe_ratio=pe) for t, pe in (("B", 10.0), ("C", 20.0), ("D", 30.0)))]
+        cards = scorecards(stocks)
+        self.assertIsNone(_scores(cards["INVE-B.ST"])["Value"])
+        self.assertEqual(_scores(cards["B"])["Value"], 5)
+
     def test_sentiment_uses_insiders_and_shorts(self):
         stocks = [_stock(t) for t in ("A", "B", "C")]
         stocks[0].insider_buying = InsiderBuying(people=2, cluster=True)
@@ -116,11 +122,17 @@ class TestSignals(unittest.TestCase):
         stock.short_interest = ShortInterest(percent=0.028, as_of="2026-12-03", change=0.016)
         self.assertEqual(stock_signals(stock, "2026-12-04"), [
             "Insider purchase: CEO Åsa Bergman bought 2.0M SEK of shares on 2 Dec.",
-            "Cluster buy: 2 insiders bought in the last 14 days.",
+            "Cluster buy: 2 insiders bought in the last 30 days.",
             "Short interest rose from 1.2% to 2.8%.",
             "Fell 9.0% this week, 2.6 times its usual weekly move.",
             "At a 52-week low.",
         ])
+
+    def test_purchases_from_earlier_weeks_are_not_signals(self):
+        stock = _stock("A")
+        purchase = InsiderPurchase("2026-11-18", "Åsa Bergman", "CEO", 5000, 400.0, "SEK", 2_000_000)
+        stock.insider_buying = InsiderBuying(purchases=[purchase], people=2, cluster=True, is_new=False)
+        self.assertEqual(stock_signals(stock, "2026-12-04"), [])
 
     def test_short_interest_dropping_below_reporting(self):
         stock = _stock("A")
