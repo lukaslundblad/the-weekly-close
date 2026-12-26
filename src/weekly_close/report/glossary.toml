@@ -133,6 +133,13 @@ keep_in_mind = "A one-off extra dividend is kept apart when it stands out; Yahoo
 plain = "How much cash one share paid its owner over a full year, and whether that went up or down. You get a dividend if you own the share before the ex-dividend day."
 
 [[section.term]]
+key = "buybacks"
+name = "Buybacks"
+meaning = "What the company spent on its own shares in its latest financial year, less what it sold, divided by its market value today. Shown from 0.5%; smaller amounts mostly cover shares handed to employees."
+keep_in_mind = "Last year's figure: a programme may have ended since, or only just begun. Bought at a high price, buybacks can cost the owners more than they give."
+plain = "Some companies give money back by buying their own shares instead of, or besides, paying a dividend. There are then fewer shares, so each one owns a larger part of the company."
+
+[[section.term]]
 key = "ev_to_ebit"
 name = "EV/EBIT"
 meaning = "Enterprise value (market cap plus debt minus cash) divided by operating profit (EBIT) over the last 12 months, or the last year when Yahoo has no 12-month figure. The price of the whole business, debt included, per unit of operating profit."

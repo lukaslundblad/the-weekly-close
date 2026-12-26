@@ -38,7 +38,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 - MFN as a third press-release source (B18), for companies not covered otherwise: needs a free personal feed from MFN, and nobody has asked for one. Nasdaq Nordic's feeds were checked and carry no company releases.
 
 - US filings (SEC/EDGAR), Avanza support, finishing the Nasdaq Stockholm fetcher, Q&A beyond the CLI.
-- Corporate actions (buybacks, splits).
+- Stock splits in the report.
 
 ## Open questions
 

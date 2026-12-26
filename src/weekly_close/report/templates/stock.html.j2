@@ -201,6 +201,9 @@
 {% if d.payout is not none %}
 <li>Share of earnings paid out: {{ d.payout | percent }}</li>
 {% endif %}
+{% if d | buybacks %}
+<li>Bought back own shares in {{ d.buybacks_year }}: {{ d | buybacks | percent }} of its market value</li>
+{% endif %}
 {% if d.next_day %}
 <li>Next ex-dividend day: {{ d.next_day | short_date }} {{ d.next_day[:4] }}</li>
 {% elif d | dividend_months %}
@@ -208,7 +211,7 @@
 {% endif %}
 </ul>
 {% else %}
-<p>Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_date }} {{ d.last_day[:4] }}{% endif %}.</p>
+<p>Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_date }} {{ d.last_day[:4] }}{% endif %}.{% if d | buybacks %} It bought back own shares for {{ d | buybacks | percent }} of its market value in {{ d.buybacks_year }}.{% endif %}</p>
 {% endif %}
 {% endif %}
 {% if s.news %}

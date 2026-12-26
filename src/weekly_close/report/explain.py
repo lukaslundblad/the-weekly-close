@@ -14,6 +14,7 @@ from statistics import median
 
 from weekly_close.report.context import range_position
 from weekly_close.report.dividends import SAME
+from weekly_close.report.dividends import buybacks
 from weekly_close.report.model import StockSnapshot, WeeklyReport
 from weekly_close.sectors import classify
 
@@ -174,6 +175,14 @@ def dividend_line(dividend_yield, currency: str | None, dividends=None) -> str |
             f"{_amount(before.amount)} {unit} the year before.")
 
 
+def buyback_line(dividends, currency: str | None) -> str | None:
+    if (share := buybacks(dividends)) is None:
+        return None
+    unit = money_word(currency)
+    return (f"For every 100 {unit} of shares, the company also spent about {share * 100:.1f} {unit} on buying back its own "
+            f"in {dividends.buybacks_year}. Fewer shares make each one a larger part of the company.")
+
+
 def momentum_line(momentum) -> str | None:
     m = _number(momentum)
     if m is None:
@@ -247,6 +256,7 @@ def explain_stock(stock: StockSnapshot, peers: Peers | None = None) -> list[Expl
         ("pe_ratio", pe_line(m.pe_ratio, stock.currency, peers.pe_ratio, classify(stock.ticker, None, None) == "investment")),
         ("ev_to_ebit", ev_ebit_line(m.ev_to_ebit, peers.ev_to_ebit)),
         ("dividend_yield", dividend_line(m.dividend_yield, stock.currency, stock.dividends)),
+        ("buybacks", buyback_line(stock.dividends, stock.currency)),
         ("roic", roic_line(m.roic, stock.currency)),
         ("operating_margin", margin_line(m.operating_margin, m.operating_margin_change, stock.currency)),
         ("momentum_12_1", momentum_line(m.momentum_12_1)),

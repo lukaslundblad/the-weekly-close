@@ -356,6 +356,8 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         business_line=first_look_words.business_line,
         first_look_lines=first_look_words.lines,
         year_margin=first_look_words.margin,
+        buybacks=dividend_words.buybacks,
+        dividend_note=dividend_words.note,
         dividend_trend=dividend_words.trend_text,
         dividend_months=dividend_words.months_text,
         dividend_next=dividend_words.next_text,

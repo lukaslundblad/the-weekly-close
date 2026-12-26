@@ -21,8 +21,10 @@ from statistics import median
 
 from weekly_close import yahoo
 from weekly_close.company_data import fetch_earnings_calendar
+from weekly_close.fundamentals import statement_values
 from weekly_close.market_data import fetch_history
 from weekly_close.report.model import Dividends, DividendYear
+from weekly_close.results import read_table
 
 log = logging.getLogger(__name__)
 
@@ -113,6 +115,21 @@ def _day(value) -> date | None:
         return None
 
 
+def buybacks_from(cashflow, info: dict) -> tuple[float | None, int | None]:
+    """What the company spent on its own shares in its latest financial year over its market value, and the year.
+
+    Shares sold the same year are taken off. None without any, or when the accounts are in another currency than
+    the share.
+    """
+    value = _number(info.get("marketCap"))
+    if cashflow is None or not value or value <= 0 or info.get("currency") != info.get("financialCurrency"):
+        return None, None
+    sold = next(iter(statement_values(cashflow, ("Net Common Stock Issuance",))), None)
+    if sold is None or sold >= 0:
+        return None, None
+    return -sold / value, max(column.year for column in cashflow.columns)
+
+
 def fetch_dividends(ticker_symbol: str, today: date | None = None) -> Dividends | None:
     """The stock's dividends; None when Yahoo has no price history to read them from. Never raises."""
     today = today or date.today()
@@ -128,8 +145,11 @@ def fetch_dividends(ticker_symbol: str, today: date | None = None) -> Dividends 
         ]
         calendar = fetch_earnings_calendar(ticker_symbol)
         next_day = _day(calendar[0].get("Ex-Dividend Date")) if calendar else None
-        payout = _number(yahoo.info(ticker_symbol).get("payoutRatio"))
-        return dividends_from(payments, today, next_day, payout if payout and payout > 0 else None)
+        info = yahoo.info(ticker_symbol)
+        payout = _number(info.get("payoutRatio"))
+        found = dividends_from(payments, today, next_day, payout if payout and payout > 0 else None)
+        found.buybacks, found.buybacks_year = buybacks_from(read_table(ticker_symbol, "cashflow"), info)
+        return found
     except Exception as exc:
         log.warning("%s: dividends unavailable: %r", ticker_symbol, exc)
         return None

@@ -1,6 +1,7 @@
 """A stock's dividends in words: the change, the trend and when the next one comes (pure functions)."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 
 from weekly_close.report.model import Dividends, StockSnapshot
@@ -11,6 +12,8 @@ MONTHS = (
 )
 # A smaller change than this is the same dividend (rounding after a split).
 SAME = 0.005
+# Under this share of the market value, buybacks mostly cover the shares handed to employees.
+LEAST_BUYBACKS = 0.005
 
 
 def change(dividends: Dividends) -> float | None:
@@ -89,6 +92,26 @@ def next_text(dividends: Dividends) -> str:
         months = [MONTHS[month - 1][:3] for month in dividends.months if 1 <= month <= 12]
         return f"usually {', '.join(months)}" if months else ""
     return f"{day.day} {MONTHS[day.month - 1][:3]} {day.year}"
+
+
+def buybacks(dividends: Dividends | None) -> float | None:
+    """The latest year's buybacks as a share of the market value, when they are large enough to matter."""
+    share = dividends.buybacks if dividends else None
+    return share if share is not None and share >= LEAST_BUYBACKS else None
+
+
+def note(stocks: Iterable[StockSnapshot]) -> str:
+    """What the dividend table's columns mean."""
+    text = (
+        "Per share over the latest full year, compared with the year before. "
+        "You get a dividend if you own the share before its ex-dividend day."
+    )
+    if any(buybacks(stock.dividends) for stock in stocks):
+        text += (
+            " Buybacks: what the company spent on its own shares in its latest financial year, as a part of its market "
+            "value. Fewer shares make each one a larger part of the company."
+        )
+    return text
 
 
 def pays(dividends: Dividends | None) -> bool:

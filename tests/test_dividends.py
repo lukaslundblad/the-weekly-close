@@ -5,9 +5,11 @@ from unittest.mock import MagicMock, patch
 
 import pandas as pd
 
-from weekly_close.dividends import dividends_from, fetch_dividends
-from weekly_close.report.dividends import change, next_text, pays, trend_text, years_text
-from weekly_close.report.explain import dividend_line
+from weekly_close.dividends import buybacks_from, dividends_from, fetch_dividends
+from weekly_close.report.dividends import buybacks, change, next_text, note, pays, trend_text, years_text
+from weekly_close.report.explain import buyback_line, dividend_line
+from weekly_close.report.model import Dividends, StockSnapshot, WeeklyReport
+from weekly_close.report.render import render_markdown, render_web_edition
 
 TWICE = [
     (date(2024, 5, 8), 3.6), (date(2024, 11, 8), 1.2), (date(2025, 5, 8), 3.75), (date(2025, 11, 7), 1.45),
@@ -94,12 +96,52 @@ class TrendTests(unittest.TestCase):
         self.assertEqual(dividend_line(0.0137, "SEK", dividends_from(yearly(4.4), date(2026, 12, 26))), f"{start}.")
 
 
+class BuybackTests(unittest.TestCase):
+    INFO = {"marketCap": 68.1e9, "currency": "DKK", "financialCurrency": "DKK"}
+
+    def _cashflow(self, *net):
+        ends = [pd.Timestamp("2025-12-31"), pd.Timestamp("2024-12-31")]
+        return pd.DataFrame([net], index=["Net Common Stock Issuance"], columns=ends)
+
+    def test_the_latest_year_over_the_market_value(self):
+        share, year = buybacks_from(self._cashflow(-4.38e9, -4.01e9), self.INFO)
+        self.assertAlmostEqual(share, 4.38 / 68.1)
+        self.assertEqual(year, 2025)
+
+    def test_nothing_to_show(self):
+        nothing = (None, None)
+        self.assertEqual(buybacks_from(self._cashflow(2e9, -4e9), self.INFO), nothing)  # sold more than it bought
+        self.assertEqual(buybacks_from(self._cashflow(float("nan"), -4e9), self.INFO), nothing)  # not last year
+        self.assertEqual(buybacks_from(self._cashflow(-4e9, -4e9), {**self.INFO, "currency": "SEK"}), nothing)
+        self.assertEqual(buybacks_from(None, self.INFO), nothing)
+        self.assertIsNone(buybacks(Dividends(buybacks=0.004, buybacks_year=2025)))
+
+    def test_in_the_table_and_in_plain_words(self):
+        some = StockSnapshot("PNDORA.CO", currency="DKK", last_close=910.0,
+                             dividends=dividends_from(yearly(20.0, 22.0), date(2026, 12, 26)))
+        self.assertNotIn("Buybacks", note([some]))
+        some.dividends.buybacks, some.dividends.buybacks_year = 0.0643, 2025
+        none = StockSnapshot("X.ST", currency="SEK", last_close=1.0, dividends=Dividends(buybacks=0.0079, buybacks_year=2025))
+        report = WeeklyReport("2026-12-27 08:00:00", 52, 2026, "2026-12-25", stocks=[some, none])
+        text = render_markdown(report)
+        self.assertIn("| Yield | Buybacks | Change |", text)
+        self.assertIn("| 2.42% | 6.43% | +10.00% |", text)
+        self.assertIn("| pays none | | 0.79% | | | |", text)
+        self.assertIn("- Bought back own shares in 2025: 6.43% of its market value", text)
+        self.assertIn("Pays no dividend. It bought back own shares for 0.79% of its market value in 2025.", text)
+        page = render_web_edition(report)
+        self.assertIn(">6.43%</td>", page)
+        self.assertIn("pays no dividend, but bought own shares for 0.79% of its value", page)
+        self.assertIn("also spent about 6.4 DKK on buying back its own in 2025", buyback_line(some.dividends, "DKK"))
+
+
 class FetchTests(unittest.TestCase):
     def _fetch(self, history, calendar=None, info=None):
         with (
             patch("weekly_close.dividends.fetch_history", return_value=history),
             patch("weekly_close.dividends.fetch_earnings_calendar", return_value=calendar or []),
             patch("weekly_close.dividends.yahoo.info", return_value=info or {}),
+            patch("weekly_close.dividends.read_table", return_value=None),
         ):
             return fetch_dividends("ABC.ST", date(2026, 12, 26))
 

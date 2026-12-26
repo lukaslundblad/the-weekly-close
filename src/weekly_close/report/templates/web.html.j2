@@ -100,7 +100,7 @@
 {% if payers | map(attribute="dividends") | select("pays_dividend") | list %}
 <section class="wide"><h2>Dividends</h2>
 {{ dividend_table(payers, names) }}
-<p class="hint">Per share over the latest full year, compared with the year before. You get a dividend if you own the share before its ex-dividend day.</p>
+<p class="hint">{{ payers | dividend_note }}</p>
 </section>
 {% endif %}
 <section class="wide markets"><h2>Markets</h2>

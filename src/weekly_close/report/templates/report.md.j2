@@ -115,18 +115,19 @@ No price data: {{ r.overview_missing | join(", ") }}.
 {% if payers | map(attribute="dividends") | select("pays_dividend") | list %}
 ### Dividends
 
-| Stock | Per share | Yield | Change | Trend | Next |
-| --- | ---: | ---: | ---: | --- | --- |
+{% set bought = payers | map(attribute="dividends") | map("buybacks") | select | list %}
+| Stock | Per share | Yield |{% if bought %} Buybacks |{% endif %} Change | Trend | Next |
+| --- | ---: | ---: |{% if bought %} ---: |{% endif %} ---: | --- | --- |
 {% for s in payers %}
 {% set d = s.dividends %}
 {% if d | pays_dividend %}
-| [{{ s.ticker }}](#{{ s.ticker | anchor }}) | {% if d.years %}{{ d.years[-1].amount | currency(s.currency) }} ({{ d.years[-1].year }}){% endif %} | {{ s | dividend_yield | percent }} | {% if d | dividend_change is not none %}{{ d | dividend_change | signed }}{% endif %} | {{ d | dividend_trend }} | {{ d | dividend_next }} |
+| [{{ s.ticker }}](#{{ s.ticker | anchor }}) | {% if d.years %}{{ d.years[-1].amount | currency(s.currency) }} ({{ d.years[-1].year }}){% endif %} | {{ s | dividend_yield | percent }} |{% if bought %} {% if d | buybacks %}{{ d | buybacks | percent }}{% endif %} |{% endif %} {% if d | dividend_change is not none %}{{ d | dividend_change | signed }}{% endif %} | {{ d | dividend_trend }} | {{ d | dividend_next }} |
 {% else %}
-| [{{ s.ticker }}](#{{ s.ticker | anchor }}) | pays none | | | | |
+| [{{ s.ticker }}](#{{ s.ticker | anchor }}) | pays none | |{% if bought %} {% if d | buybacks %}{{ d | buybacks | percent }}{% endif %} |{% endif %} | | |
 {% endif %}
 {% endfor %}
 
-*Per share over the latest full year, compared with the year before. You get a dividend if you own the share before its ex-dividend day.*
+*{{ payers | dividend_note }}*
 
 {% endif %}
 {% if not r.stocks %}

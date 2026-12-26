@@ -165,6 +165,9 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% if d.payout is not none %}
 - Share of earnings paid out: {{ d.payout | percent }}
 {% endif %}
+{% if d | buybacks %}
+- Bought back own shares in {{ d.buybacks_year }}: {{ d | buybacks | percent }} of its market value
+{% endif %}
 {% if d.next_day %}
 - Next ex-dividend day: {{ d.next_day | short_date }} {{ d.next_day[:4] }}
 {% elif d | dividend_months %}
@@ -172,7 +175,8 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 
 {% endif %}
 {% else %}
-Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_date }} {{ d.last_day[:4] }}{% endif %}.
+Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_date }} {{ d.last_day[:4] }}{% endif %}.{% if d | buybacks %} It bought back own shares for {{ d | buybacks | percent }} of its market value in {{ d.buybacks_year }}.{% endif %}
+
 {% endif %}
 
 {% endif %}
