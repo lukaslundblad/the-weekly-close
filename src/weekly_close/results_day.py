@@ -78,6 +78,8 @@ STATE_VERSION = 1
 RELEASE_WAIT_DAYS = 3
 # After this the date was wrong or Yahoo has no numbers; the weekly report covers the rest.
 GIVE_UP_DAYS = 7
+# Yahoo can move on to the next quarter's date a little before the report is out.
+EARLY_DAYS = 7
 RELEASES_READ = 40
 
 
@@ -207,8 +209,8 @@ def update_expected(state: State, ticker: str, day: date | None, today: date) ->
     saved_day = iso_day(saved.day) if saved else None
     if saved_day == day == today:
         return  # today's estimates may already be the next quarter's
-    if saved_day and saved_day <= today and (day - saved_day).days >= SAME_REPORT_DAYS:
-        return  # the saved report is out, and this is the one after it
+    if saved_day and saved_day <= today + timedelta(days=EARLY_DAYS) and (day - saved_day).days >= SAME_REPORT_DAYS:
+        return  # the saved report is out or about to be, and this is the one after it
     state.expected[ticker] = fetch_coming_report(ticker, day)
 
 

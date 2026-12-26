@@ -204,6 +204,11 @@ class TestResultsDay(unittest.TestCase):
         self.assertEqual(self.run_on(DAY, FakeYahoo(later)), 0)
         self.assertEqual(results_day.load_state(results_day.results_state_path()).expected["SECU-B.ST"].day, "2027-02-05")
 
+    def test_yahoo_moving_on_early_does_not_lose_the_report(self):
+        self.run_on(date(2027, 1, 25), FakeYahoo())
+        self.run_on(EVE, FakeYahoo(date(2027, 5, 5)))
+        self.assertEqual(self.run_on(DAY, FakeYahoo(date(2027, 5, 5), out=True)), 1)
+
     def test_the_first_run_can_be_on_the_day(self):
         self.assertEqual(self.run_on(DAY, FakeYahoo(out=True)), 1)
 
