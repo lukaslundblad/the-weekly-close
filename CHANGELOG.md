@@ -37,6 +37,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Beta** compares each stock with its home market. Yahoo's compares with an American index and gave Saab 0.05, as if the share ignored the market.
 - **Sales and operating margin** for companies where Yahoo has no total: Novo Nordisk's sales were counted twice over, which halved its margin.
 - **Dividends of companies that report in another currency** are no longer called "cut" or "raised" when the exchange rate can explain the change. Equinor raised its dividend in dollars but was shown with a cut of 24% in kroner.
+- **Web edition on tablets and small windows:** tables no longer run outside the page, and "Momentum" no longer breaks in two on the cards.
 - **Operating margin** is left out for a company with hardly any sales (Flat Capital showed -1,952,760%).
 - **Dividend yield** is what the latest full year's dividends come to at today's price. Yahoo's multiplies the newest payment, which for Protector gave 3.8% instead of 4.2%.
 - **Investment companies** such as Investor get no Value score: their profit, and so their P/E, mostly follows the year's change in what they own.

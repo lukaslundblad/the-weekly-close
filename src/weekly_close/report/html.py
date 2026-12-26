@@ -156,7 +156,7 @@ article.card { padding:0; overflow:hidden; }
 article.card:target { border-color:var(--ink); }
 .card-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px; border:0; margin:0; padding:18px 20px 10px; }
 .card-head h2 { font:700 21px/1.25 var(--serif); margin:0; }
-.card-price { margin:0; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; text-align:right; }
+.card-price { margin-left:auto; margin:0; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; text-align:right; }
 .card-price strong { display:block; color:var(--ink); font-size:18px; line-height:1.45; }
 .card-trend { padding:0 20px 12px; }
 .card-trend .spark { width:100%; height:48px; }
@@ -165,8 +165,8 @@ article.card:target { border-color:var(--ink); }
 .card-block { border:0; border-radius:0; padding:12px 20px; border-top:1px solid var(--hair); overflow:visible; }
 .card-block h3 { margin:0 0 4px; font:600 14px/1.4 var(--sans); }
 .card-block p { margin:0; }
-.scorecard dl { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:8px 14px; margin-top:6px; }
-.scorecard dt { font-size:13px; color:var(--muted); }
+.scorecard dl { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:8px; margin-top:6px; }
+.scorecard dt { font-size:12.5px; color:var(--muted); }
 .scorecard dd { display:flex; align-items:center; gap:5px; min-height:16px; }
 .dots { display:grid; grid-template-columns:repeat(5, 1fr); gap:2px; flex:1; max-width:84px; }
 .dots i { height:6px; border-radius:1px; background:var(--rule); }
@@ -202,11 +202,11 @@ article.card:target { border-color:var(--ink); }
 .pricechart .cursor line { stroke:var(--muted); stroke-dasharray:3 3; }
 .pricechart .cursor circle { fill:var(--ink); }
 .pricechart figcaption { font-size:13px; color:var(--muted); min-height:1.5em; font-variant-numeric:tabular-nums; }
-@media (max-width:860px) {
+@media (max-width:960px) {
   .split, .stocks, .market-columns { grid-template-columns:minmax(0, 1fr); }
   .market-columns > div + div { margin-top:18px; }
 }
-@media (max-width:600px) {
+@media (max-width:700px) {
   .page { padding:16px 16px 40px; }
   nav.edition { margin-bottom:18px; }
   header.masthead h1 { font-size:34px; }
