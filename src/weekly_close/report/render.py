@@ -349,6 +349,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         verdict=verdict,
         surprise=surprise_text,
         revision=revision_text,
+        dividend_yield=dividend_words.table_yield,
         dividend_change=dividend_words.change,
         dividend_years=dividend_words.years_text,
         dividend_trend=dividend_words.trend_text,

@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from weekly_close import yahoo
+from weekly_close.beta import INDEXES, market_suffix
 from weekly_close.certificates import use_system_certificates
 from weekly_close.email_delivery import (
     EmailConfigError,
@@ -55,14 +56,12 @@ from weekly_close.report.model import ComingReport
 from weekly_close.report.render import render_results_html, render_results_text
 from weekly_close.report.results import Results, headline
 from weekly_close.results import (
-    INDEXES,
     SAME_REPORT_DAYS,
     as_number,
     figures_from,
     fetch_closes,
     fetch_coming_report,
     iso_day,
-    market_suffix,
     reaction_from,
     read_table,
     report_day,

@@ -222,7 +222,6 @@ def fetch_stock_metrics(ticker_symbol: str) -> dict[str, float | None]:
         "eps": info.get("epsTrailingTwelveMonths"),
         "dividend_yield": _percent_to_fraction(info.get("dividendYield")),
         "market_cap": info.get("marketCap"),
-        "beta": info.get("beta"),
         "fifty_two_week_low": info.get("fiftyTwoWeekLow"),
         "fifty_two_week_high": info.get("fiftyTwoWeekHigh"),
         "average_volume": info.get("averageVolume"),

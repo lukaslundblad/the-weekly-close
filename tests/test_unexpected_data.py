@@ -38,7 +38,7 @@ ODD_ANSWERS = {
 }
 # Every function the report gets outside data from.
 STOCK_SOURCES = (
-    "fetch_stock_metrics", "fetch_fundamentals", "fetch_momentum", "fetch_ticker_news", "fetch_company_snapshot",
+    "fetch_stock_metrics", "fetch_fundamentals", "fetch_momentum", "fetch_beta", "fetch_ticker_news", "fetch_company_snapshot",
     "fetch_company_press_releases", "fetch_yahoo_press_releases", "fetch_company_page_releases",
     "fetch_basic_ownership_info",
     "fetch_insider_transactions",
@@ -73,7 +73,7 @@ class UnexpectedDataTests(unittest.TestCase):
         """A two-stock report where the sources in ``odd`` give odd answers and the rest have nothing to say."""
         quiet = {name: {} for name in STOCK_SOURCES}
         quiet.update(
-            fetch_stock_metrics={"currency": "SEK"}, fetch_company_snapshot={"name": "ABC AB"}, fetch_momentum=0.1,
+            fetch_stock_metrics={"currency": "SEK"}, fetch_company_snapshot={"name": "ABC AB"}, fetch_momentum=0.1, fetch_beta=1.0,
             fetch_estimates=None, fetch_dividends=None, fetch_peers=None, fetch_next_report=None, latest_results=None, fetch_ticker_news=[], fetch_company_press_releases=[],
             fetch_yahoo_press_releases=[], fetch_company_page_releases=[], fetch_insider_transactions=[], fetch_analyst_recommendations=[], fetch_earnings_calendar=[],
             generate_ai_outlook={"Summary": "s", "Strengths": "", "Risks": "", "Outlook": ""},

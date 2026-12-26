@@ -16,6 +16,7 @@ from typing import Any
 import pandas as pd
 
 from weekly_close import yahoo
+from weekly_close.beta import INDEXES, market_suffix
 from weekly_close.company_data import fetch_earnings_calendar
 from weekly_close.fundamentals import NET_INCOME_ROWS, OPERATING_INCOME_ROWS, REVENUE_ROWS, statement_values
 from weekly_close.report.model import ComingReport, PressRelease
@@ -29,14 +30,6 @@ log = logging.getLogger(__name__)
 QUARTER_AGE_DAYS = 92
 # A report date that moves by less than this is the same report, moved.
 SAME_REPORT_DAYS = 45
-# The local index by ticker suffix, and how the email names it. "" is the United States.
-INDEXES = {
-    "ST": ("^OMX", "the Stockholm index"),
-    "OL": ("OSEBX.OL", "the Oslo index"),
-    "CO": ("^OMXC25", "the Copenhagen index"),
-    "HE": ("^OMXH25", "the Helsinki index"),
-    "": ("^GSPC", "the S&P 500"),
-}
 
 
 def iso_day(value: Any) -> date | None:
@@ -172,10 +165,6 @@ def fetch_closes(ticker: str, day: date) -> pd.Series | None:
         log.warning("%s: prices unavailable: %r", ticker, exc)
         return None
     return history["Close"] if isinstance(history, pd.DataFrame) and "Close" in history and len(history) else None
-
-
-def market_suffix(ticker: str) -> str:
-    return ticker.rpartition(".")[2].upper() if "." in ticker else ""
 
 
 # How long a report counts as this week's.

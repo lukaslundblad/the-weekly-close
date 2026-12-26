@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from weekly_close.report.model import Dividends
+from weekly_close.report.model import Dividends, StockSnapshot
 
 MONTHS = (
     "January", "February", "March", "April", "May", "June",
@@ -19,6 +19,16 @@ def change(dividends: Dividends) -> float | None:
     if len(years) < 2 or not years[-2].amount:
         return None
     return years[-1].amount / years[-2].amount - 1
+
+
+def table_yield(stock: StockSnapshot) -> float | None:
+    """The latest finished year's dividend over the price, so it fits the amount beside it.
+
+    Yahoo's yield is the newest payment times the payments a year, which
+    differs when they vary.
+    """
+    years = stock.dividends.years if stock.dividends else []
+    return years[-1].amount / stock.last_close if years and stock.last_close else None
 
 
 def years_text(dividends: Dividends) -> str:

@@ -25,6 +25,7 @@ from weekly_close.company_data import (
 )
 from weekly_close.fi_registers import Registers, load_registers, save_registers_state
 from weekly_close.dividends import fetch_dividends
+from weekly_close.beta import fetch_beta
 from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.history import announced_reports, apply_history
@@ -526,6 +527,7 @@ def collect_stock(
         **part("metrics", lambda: fetch_stock_metrics(ticker), {}),
         **part("fundamentals", lambda: fetch_fundamentals(ticker), {}),
         "momentum_12_1": part("momentum", lambda: fetch_momentum(ticker), None),
+        "beta": part("beta", lambda: fetch_beta(ticker), None),
     }
     performance = summarize_performance(history)
     stock = StockSnapshot(

@@ -298,6 +298,7 @@ def offline_report(tmp_dir):
         enter(_section_patch("announced_reports", return_value={}))
         enter(_section_patch("fetch_next_report", return_value=None))
         enter(_section_patch("latest_results", return_value=None))
+        enter(_section_patch("fetch_beta", side_effect=lambda t: METRICS.get(t, {}).get("beta")))
         enter(_section_patch("fetch_estimates", side_effect=lambda t: ESTIMATES.get(t)))
         enter(patch("weekly_close.rates._get_json", side_effect=_riksbank))
         enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))

@@ -163,6 +163,7 @@ def run(now: dt.datetime) -> str:
         sp("announced_reports", return_value={}),
         sp("fetch_next_report", return_value=None),
         sp("latest_results", return_value=None),
+        sp("fetch_beta", side_effect=lambda t: fx.METRICS.get(t, {}).get("beta")),
         sp("fetch_estimates", side_effect=lambda t: fx.ESTIMATES.get(t)),
         patch("weekly_close.rates._get_json", side_effect=fx._riksbank),
         patch("weekly_close.world.fetch_world_closes", side_effect=fx._world_closes),

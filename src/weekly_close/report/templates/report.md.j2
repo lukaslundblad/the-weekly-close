@@ -120,7 +120,7 @@ No price data: {{ r.overview_missing | join(", ") }}.
 {% for s in payers %}
 {% set d = s.dividends %}
 {% if d | pays_dividend %}
-| [{{ s.ticker }}](#{{ s.ticker | anchor }}) | {% if d.years %}{{ d.years[-1].amount | currency(s.currency) }} ({{ d.years[-1].year }}){% endif %} | {{ s.metrics.dividend_yield | percent }} | {% if d | dividend_change is not none %}{{ d | dividend_change | signed }}{% endif %} | {{ d | dividend_trend }} | {{ d | dividend_next }} |
+| [{{ s.ticker }}](#{{ s.ticker | anchor }}) | {% if d.years %}{{ d.years[-1].amount | currency(s.currency) }} ({{ d.years[-1].year }}){% endif %} | {{ s | dividend_yield | percent }} | {% if d | dividend_change is not none %}{{ d | dividend_change | signed }}{% endif %} | {{ d | dividend_trend }} | {{ d | dividend_next }} |
 {% else %}
 | [{{ s.ticker }}](#{{ s.ticker | anchor }}) | pays none | | | | |
 {% endif %}

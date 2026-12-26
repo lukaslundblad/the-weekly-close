@@ -78,7 +78,7 @@ No price data: NOPRICE.ST.
 
 | Stock | Per share | Yield | Change | Trend | Next |
 | --- | ---: | ---: | ---: | --- | --- |
-| [SWEC-B.ST](#swec-bst) | 3.70 SEK (2026) | 1.85% | +12.12% | raised at least 5 years in a row | usually Apr |
+| [SWEC-B.ST](#swec-bst) | 3.70 SEK (2026) | 2.06% | +12.12% | raised at least 5 years in a row | usually Apr |
 | [VOLV-B.ST](#volv-bst) | pays none | | | | |
 
 *Per share over the latest full year, compared with the year before. You get a dividend if you own the share before its ex-dividend day.*
