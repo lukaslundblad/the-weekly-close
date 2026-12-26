@@ -206,6 +206,13 @@ meaning = "Free cash flow divided by dividends paid. Above 1x means the dividend
 keep_in_mind = "Below 1x for several years means the dividend is funded by debt or savings."
 
 [[section.term]]
+key = "first_look"
+name = "First look"
+meaning = "Shown the first week a stock is on the watchlist: sales, operating margin and net profit for the financial years Yahoo has (usually four), the change in the number of shares, and up to five years of price moves with dividends, next to the home index."
+keep_in_mind = "The index is counted without its dividends (Oslo's includes them), which flatters the share by a few percentage points a year. After a split the share count is left out."
+plain = "The company's last years in short: does it sell and earn more than before, and what happened to the share? It is shown once, when a stock is new on your list."
+
+[[section.term]]
 key = "similar_companies"
 name = "Similar companies"
 meaning = "The stock's price measures next to those of three to six companies in the same business, and the middle (median) of them. P/E and EV/EBITDA (enterprise value over operating profit before depreciation) for most companies; price to book for investment companies; P/E and price to book for banks, insurers and property companies. Within 10% of the middle counts as about the same."

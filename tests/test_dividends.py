@@ -7,7 +7,7 @@ import pandas as pd
 
 from weekly_close.dividends import dividends_from, fetch_dividends
 from weekly_close.report.dividends import change, next_text, pays, trend_text, years_text
-from weekly_close.report.explain import dividend_trend_line
+from weekly_close.report.explain import dividend_line
 
 TWICE = [
     (date(2024, 5, 8), 3.6), (date(2024, 11, 8), 1.2), (date(2025, 5, 8), 3.75), (date(2025, 11, 7), 1.45),
@@ -89,8 +89,9 @@ class TrendTests(unittest.TestCase):
 
     def test_plain_line(self):
         found = dividends_from(yearly(6.1, 4.4), date(2026, 12, 26))
-        self.assertEqual(dividend_trend_line(found, "SEK"),
-                         "Each share paid 4.4 kr in 2026, down from 6.1 kr the year before.")
+        start = "For every 100 kr of shares, the company paid about 1.4 kr in dividends over the last year"
+        self.assertEqual(dividend_line(0.0137, "SEK", found), f"{start}: 4.4 kr a share, down from 6.1 kr the year before.")
+        self.assertEqual(dividend_line(0.0137, "SEK", dividends_from(yearly(4.4), date(2026, 12, 26))), f"{start}.")
 
 
 class FetchTests(unittest.TestCase):

@@ -336,6 +336,29 @@ class Dividends:
 
 
 @dataclass
+class BusinessYear:
+    year: int  # the financial year's last month falls in it
+    sales: float | None = None
+    operating_profit: float | None = None
+    net_profit: float | None = None
+
+
+@dataclass
+class FirstLook:
+    """The last years of a stock that is new on the watchlist (``first_look.py``)."""
+
+    years: list[BusinessYear] = field(default_factory=list)  # oldest first
+    currency: str | None = None  # of the yearly numbers
+    shares_change: float | None = None  # a fraction, over those years; None: unknown, or split since
+    price_years: float | None = None
+    price_change: float | None = None  # a fraction, with dividends
+    worst_fall: float | None = None  # a negative fraction, from an earlier high
+    index_name: str | None = None
+    index_change: float | None = None
+    index_dividends: bool = False  # whether the index counts its companies' dividends
+
+
+@dataclass
 class PeerCompany:
     """One company's numbers for the comparison, all from the same Yahoo fields (``peers.py``)."""
 
@@ -405,6 +428,7 @@ class StockSnapshot:
     estimates: Estimates | None = None  # None: Yahoo has no surprise or revision data
     coming_report: ComingReport | None = None  # kept in the history, so next week can compare with it
     results: str | None = None  # the past week's quarterly report in sentences; None: no report
+    first_look: FirstLook | None = None  # None: not new on the watchlist
     dividends: Dividends | None = None  # None: not known; without years: the company pays none
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable

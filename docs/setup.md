@@ -18,6 +18,7 @@ The interactive menu lets you add or remove tickers (Yahoo Finance symbols, e.g.
 The same actions work as one-off commands, for scripts and scheduled runs:
 
 ```powershell
+uv run weekly-close look VOLV-B.ST                 # its last years, before you add it
 uv run weekly-close add VOLV-B.ST --name Volvo
 uv run weekly-close list
 uv run weekly-close report --no-outlook             # prints the report's path

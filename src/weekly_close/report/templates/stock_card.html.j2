@@ -47,6 +47,19 @@
 </ul>
 </section>
 {% endif %}
+{% if s.first_look %}
+<section class="card-block" aria-label="First look">
+<h3>First look{{ tip("first_look") }} <span class="hint">new on your list</span></h3>
+{% if s.company.summary %}
+<p>{{ s.company.summary | business_line }}</p>
+{% endif %}
+<ul class="signals-list">
+{% for line in s.first_look | first_look_lines %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
 {% if s.scorecard %}
 <section class="card-block scorecard" aria-label="Scorecard">
 <h3>Scorecard{{ tip("scorecard") }}</h3>

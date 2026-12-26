@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from weekly_close.certificates import use_system_certificates
+from weekly_close.first_look import first_look_text
 from weekly_close.llm.client import LLMUnavailableError, answer_question, check_llm, is_llm_enabled
 from weekly_close.paths import DB_PATH, OUTPUT_DIR
 from weekly_close.report.builder import (
@@ -233,6 +234,9 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("check-ai", help="check that the Gemini key works")
     commands.add_parser("list", help="show the watchlist")
 
+    look = commands.add_parser("look", help="print a stock's last years, before or after adding it")
+    look.add_argument("ticker", help="Yahoo Finance symbol, e.g. VOLV-B.ST")
+
     add = commands.add_parser("add", help="add a ticker to the watchlist")
     add.add_argument("ticker", help="Yahoo Finance symbol, e.g. VOLV-B.ST")
     add.add_argument("--name", help="optional display name")
@@ -269,6 +273,13 @@ def run_command(args: argparse.Namespace, connection: sqlite3.Connection) -> int
     if args.command == "list":
         for entry in load_watchlist(connection=connection):
             print(f"{entry.ticker}\t{entry.name}" if entry.name else entry.ticker)
+        return 0
+    if args.command == "look":
+        text = first_look_text(args.ticker.strip().upper())
+        if text is None:
+            print(f"Yahoo Finance has nothing about {args.ticker.strip().upper()}.", file=sys.stderr)
+            return 1
+        print(text)
         return 0
     if args.command == "add":
         load_watchlist(connection=connection)

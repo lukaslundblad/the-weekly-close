@@ -33,6 +33,31 @@
 {% endfor %}
 </ul>
 {% endif %}
+{% if s.first_look and (not card or s.first_look.years | length > 1) %}
+{% set f = s.first_look %}
+<h3>{{ "The last years" if card else "First look: new on your list" }}{{ tip("first_look") }}</h3>
+{% if not card %}
+<ul>
+{% if s.company.summary %}
+<li>{{ s.company.summary | business_line }}</li>
+{% endif %}
+{% for line in f | first_look_lines %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if f.years | length > 1 %}
+<div class="scroll"><table class="peers">
+<thead><tr><th>Year</th>{% if f is with_sales %}<th class="num" align="right">Sales</th><th class="num" align="right">Operating margin</th>{% endif %}<th class="num" align="right">Net profit</th></tr></thead>
+<tbody>
+{% for y in f.years %}
+<tr><td>{{ y.year }}</td>{% if f is with_sales %}<td class="num" align="right">{{ y.sales | compact(f.currency) }}</td><td class="num" align="right">{{ y | year_margin | percent }}</td>{% endif %}<td class="num" align="right">{{ y.net_profit | compact(f.currency) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+{% endif %}
 {% if s.scorecard and not card %}
 <h3>Scorecard</h3>
 <p><em>Rank in your watchlist, 1 (lowest) to 5 (highest). Risk 5 is the bumpiest ride.</em></p>

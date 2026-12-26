@@ -27,8 +27,9 @@ from weekly_close.fi_registers import Registers, load_registers, save_registers_
 from weekly_close.dividends import fetch_dividends
 from weekly_close.beta import fetch_beta
 from weekly_close.estimates import fetch_estimates
+from weekly_close.first_look import fetch_first_look
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
-from weekly_close.history import announced_reports, apply_history
+from weekly_close.history import announced_reports, apply_history, stocks_seen_before
 from weekly_close.llm.client import LLMUnavailableError, explain_error, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
@@ -504,6 +505,7 @@ def collect_stock(
     registers: Registers | None = None,
     chosen_peers: Iterable[str] = (),
     announced: ComingReport | None = None,
+    is_new: bool = False,
 ) -> StockSnapshot:
     """Everything the report shows about one stock.
 
@@ -513,7 +515,8 @@ def collect_stock(
     ``registers`` holds this run's Finansinspektionen data (insider
     purchases, short interest); without it those sections are left out.
     ``chosen_peers`` are the similar companies named in the watchlist, and
-    ``announced`` the report that was still to come last week.
+    ``announced`` the report that was still to come last week. A stock that
+    ``is_new`` on the watchlist also gets a first look at its last years.
     """
     history = fetch_stock_data(ticker, 180)
     if history is None:
@@ -616,6 +619,8 @@ def collect_stock(
     stock.dividends = part("dividends", lambda: fetch_dividends(ticker), None)
     if (paid := part("dividend yield", lambda: table_yield(stock), None)) is not None:
         stock.metrics.dividend_yield = paid  # one yield everywhere, from what was really paid
+    if is_new:
+        stock.first_look = part("first look", lambda: fetch_first_look(ticker), None)
     kind = part(
         "sector", lambda: classify_sector(ticker, snapshot.get("sector"), snapshot.get("industry")), None
     )
@@ -709,6 +714,7 @@ def _collect_stock_safely(
     registers: Registers | None = None,
     chosen_peers: Iterable[str] = (),
     announced: ComingReport | None = None,
+    is_new: bool = False,
 ) -> StockSnapshot:
     """Collect one stock; an unexpected error affects only that stock.
 
@@ -719,7 +725,7 @@ def _collect_stock_safely(
     try:
         stock = collect_stock(
             ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen_peers,
-            announced=announced,
+            announced=announced, is_new=is_new,
         )
         run_summary.stock_done(ticker, ok=True)
         log.info("%s done in %.0f s", ticker, time.monotonic() - started)
@@ -863,11 +869,13 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     chosen = _chosen_peers()
     slug = f"{report.week_year:04d}-{report.week:02d}"
     announced = _stage("Last week's report dates", lambda: _expect(announced_reports(slug), {}), dict)
+    # Not a set: no earlier week is stored, so no stock can be called new.
+    known = _stage("New stocks", lambda: stocks_seen_before(slug), lambda: None)
     log.info("Stock sections (%d at a time)...", STOCK_WORKERS)
     report.stocks = map_with_deadline(
         lambda ticker: _collect_stock_safely(
             ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen.get(ticker, ()),
-            announced=announced.get(ticker),
+            announced=announced.get(ticker), is_new=isinstance(known, set) and ticker not in known,
         ),
         tickers,
         workers=STOCK_WORKERS,

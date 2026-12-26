@@ -102,6 +102,12 @@ def announced_reports(slug: str, directory: Path | None = None) -> dict[str, Com
     return {ticker: stock.coming_report for ticker, stock in stocks if stock.coming_report}
 
 
+def stocks_seen_before(slug: str, directory: Path | None = None) -> set[str] | None:
+    """Every stock in the weeks before ``slug``; None without earlier weeks, when nothing can be called new."""
+    earlier = [week for week in load_weeks(directory) if week.slug < slug and week.stocks]
+    return {ticker for week in earlier for ticker in week.stocks} if earlier else None
+
+
 def _from_dict(data: dict) -> WeekRecord | None:
     if not isinstance(data, dict) or data.get("version") != HISTORY_VERSION:
         return None

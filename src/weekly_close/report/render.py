@@ -35,6 +35,7 @@ from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, 
 from weekly_close.report.glossary import load_glossary
 from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
 from weekly_close.report import dividends as dividend_words
+from weekly_close.report import first_look as first_look_words
 from weekly_close.report import peers as peer_words
 from weekly_close.report.insiders import buying_text
 from weekly_close.report.results import results_text
@@ -352,6 +353,9 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         dividend_yield=dividend_words.table_yield,
         dividend_change=dividend_words.change,
         dividend_years=dividend_words.years_text,
+        business_line=first_look_words.business_line,
+        first_look_lines=first_look_words.lines,
+        year_margin=first_look_words.margin,
         dividend_trend=dividend_words.trend_text,
         dividend_months=dividend_words.months_text,
         dividend_next=dividend_words.next_text,
@@ -369,6 +373,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         email_changes=lambda html: Markup(email_changes(str(escape(html)))),
         plain=plain_text,
     )
+    env.tests["with_sales"] = first_look_words.has_sales
     env.tests["pays_dividend"] = dividend_words.pays
     env.globals["site_notice"] = site_notice
     env.globals.update(us_cfo_intro=US_CFO_INTRO, us_cfo_caution=US_CFO_CAUTION)

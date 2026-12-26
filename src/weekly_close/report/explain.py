@@ -156,25 +156,21 @@ def ev_ebit_line(ev_ebit, middle: float | None = None) -> str | None:
     return text
 
 
-def dividend_line(dividend_yield, currency: str | None) -> str | None:
+def dividend_line(dividend_yield, currency: str | None, dividends=None) -> str | None:
     y = _number(dividend_yield)
     if y is None or y <= 0:
         return None
     unit = money_word(currency)
-    return f"For every 100 {unit} of shares, the company paid about {y * 100:.1f} {unit} in dividends over the last year."
-
-
-def dividend_trend_line(dividends, currency: str | None) -> str | None:
+    text = f"For every 100 {unit} of shares, the company paid about {y * 100:.1f} {unit} in dividends over the last year"
     if dividends is None or len(dividends.years) < 2:
-        return None
+        return text + "."
     before, after = dividends.years[-2], dividends.years[-1]
     if not after.amount or not before.amount:
-        return None
-    unit = money_word(currency)
+        return text + "."
     moved = after.amount / before.amount - 1
     if abs(moved) < SAME:
-        return f"Each share paid {_amount(after.amount)} {unit} in {after.year}, the same as the year before."
-    return (f"Each share paid {_amount(after.amount)} {unit} in {after.year}, {'up' if moved > 0 else 'down'} from "
+        return f"{text}: {_amount(after.amount)} {unit} a share, the same as the year before."
+    return (f"{text}: {_amount(after.amount)} {unit} a share, {'up' if moved > 0 else 'down'} from "
             f"{_amount(before.amount)} {unit} the year before.")
 
 
@@ -250,8 +246,7 @@ def explain_stock(stock: StockSnapshot, peers: Peers | None = None) -> list[Expl
         ("short_interest", short_line(stock.short_interest)),
         ("pe_ratio", pe_line(m.pe_ratio, stock.currency, peers.pe_ratio, classify(stock.ticker, None, None) == "investment")),
         ("ev_to_ebit", ev_ebit_line(m.ev_to_ebit, peers.ev_to_ebit)),
-        ("dividend_yield", dividend_line(m.dividend_yield, stock.currency)),
-        ("dividend_growth", dividend_trend_line(stock.dividends, stock.currency)),
+        ("dividend_yield", dividend_line(m.dividend_yield, stock.currency, stock.dividends)),
         ("roic", roic_line(m.roic, stock.currency)),
         ("operating_margin", margin_line(m.operating_margin, m.operating_margin_change, stock.currency)),
         ("momentum_12_1", momentum_line(m.momentum_12_1)),

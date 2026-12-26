@@ -57,7 +57,13 @@ fx.DIVIDENDS["ATCO-A.ST"] = dividends_from(
     [(dt.date(y, m, d), a) for y, m, d, a in (
         (2024, 4, 25, 1.25), (2024, 10, 18, 1.25), (2025, 4, 30, 1.5), (2025, 10, 17, 1.5),
         (2026, 4, 29, 1.4), (2026, 10, 16, 1.4))], fx.NOW.date(), dt.date(2027, 4, 28), 0.48)
-from weekly_close.report.model import PeerCompany, PeerComparison  # noqa: E402
+from weekly_close.report.model import BusinessYear, FirstLook, PeerCompany, PeerComparison  # noqa: E402
+# Atlas Copco joins the watchlist in week 49, so that week shows a first look.
+FIRST_LOOK = FirstLook(
+    years=[BusinessYear(year, sales * 1e9, operating * 1e9, net * 1e9) for year, sales, operating, net in (
+        (2022, 141.3, 30.2, 23.5), (2023, 172.7, 37.1, 28.0), (2024, 176.8, 38.0, 29.8), (2025, 168.4, 34.5, 26.9))],
+    currency="SEK", shares_change=-0.001, price_years=5.0, price_change=0.62, worst_fall=-0.38,
+    index_name="the Stockholm index", index_change=0.45)
 fx.PEERS["INVE-B.ST"] = PeerComparison(
     own=PeerCompany("INVE-B.ST", "Investor AB (publ)", 8.1, None, 0.92),
     companies=[PeerCompany("INDU-C.ST", "AB Industrivärden (publ)", 6.2, None, 0.95),
@@ -117,7 +123,7 @@ OUTLOOKS = {
 }
 
 
-def run(now: dt.datetime) -> str:
+def run(now: dt.datetime, tickers=None) -> str:
     """One offline report run with "now" fixed; returns the Markdown path."""
     work = OUT / "work"
     work.mkdir(parents=True, exist_ok=True)
@@ -161,6 +167,7 @@ def run(now: dt.datetime) -> str:
         sp("fetch_dividends", side_effect=lambda t: fx.DIVIDENDS.get(t)),
         sp("fetch_peers", side_effect=lambda t, chosen=(), kind=None: fx.PEERS.get(t)),
         sp("announced_reports", return_value={}),
+        sp("fetch_first_look", return_value=FIRST_LOOK),
         sp("fetch_next_report", return_value=None),
         sp("latest_results", return_value=None),
         sp("fetch_beta", side_effect=lambda t: fx.METRICS.get(t, {}).get("beta")),
@@ -178,7 +185,7 @@ def run(now: dt.datetime) -> str:
             stack.enter_context(item)
         from weekly_close.report.builder import generate_weekly_report
 
-        return generate_weekly_report(MagicMock(), list(TICKERS), include_outlook=True)
+        return generate_weekly_report(MagicMock(), list(tickers or TICKERS), include_outlook=True)
 
 
 def main() -> None:
@@ -195,7 +202,7 @@ def main() -> None:
         history = fx.HISTORIES[ticker].copy()
         history["Close"] = history["Close"] * factor
         fx.HISTORIES[ticker] = history
-    print(run(dt.datetime(2026, 11, 29, 7, 30)))
+    print(run(dt.datetime(2026, 11, 29, 7, 30), [t for t in TICKERS if t != "ATCO-A.ST"]))
     for current, original in zip((fx.METRICS, fx.FUNDAMENTALS, fx.MOMENTUM, fx.HISTORIES), saved, strict=True):
         current.clear()
         current.update(original)
