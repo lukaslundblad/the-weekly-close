@@ -86,6 +86,7 @@ from weekly_close.report.clean import clean
 from weekly_close.report.dividends import table_yield
 from weekly_close.report.results import weekly_text
 from weekly_close.report.scorecard import apply_scorecards, apply_signals
+from weekly_close.report.splits import split_from
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
 from weekly_close.sectors import classify as classify_sector, extract_lens
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
@@ -553,6 +554,7 @@ def collect_stock(
         metrics=part("metrics table", lambda: _metrics(metrics, history), Metrics()),
     )
 
+    stock.split = part("share split", lambda: split_from(history, date.today()), None)
     news = part("news", lambda: fetch_ticker_news(ticker, max_items=3), [])
     stock.news = part("news", lambda: news_items(ticker, news, seen), [])
 

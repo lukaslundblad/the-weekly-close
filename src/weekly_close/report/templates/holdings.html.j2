@@ -16,6 +16,16 @@ section + section { margin-top:20px; }
 <body>
 <div class="page archive">
 <header><h1>Your holdings</h1><p><em>Private page. Prices from the week {{ r.week }} report, as of {{ r.prices_as_of | long_date }}. Not part of the web edition.</em></p></header>
+{% if book.splits %}
+<section class="lead"><h2>Check your number of shares</h2>
+<ul>
+{% for line in book.splits %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+<p>If you wrote the line in your holdings file before the split, change both the number of shares and what you paid for each. Until then the value here is wrong.</p>
+</section>
+{% endif %}
 {% if book.totals %}
 <section class="lead"><h2>In total</h2>
 <ul>

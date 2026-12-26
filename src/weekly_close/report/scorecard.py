@@ -26,6 +26,7 @@ from datetime import date, timedelta
 
 from weekly_close.report.formatting import format_compact
 from weekly_close.report.model import Score, StockSnapshot
+from weekly_close.report.splits import split_text
 from weekly_close.sectors import classify
 
 # (attribute path, higher_is_more): the inputs of each row. ``higher_is_more``
@@ -147,6 +148,8 @@ SHORT_CHANGE_SIGNAL = 0.003
 AT_EXTREME = 0.005
 # A financial report published within this many days of the price date.
 REPORT_DAYS = 7
+# And a share split this recent is news.
+SPLIT_DAYS = 7
 
 
 def _day(value: str) -> str:
@@ -162,6 +165,10 @@ def stock_signals(stock: StockSnapshot, prices_as_of: str) -> list[str]:
     if not stock.has_prices:
         return []
     signals = []
+    if stock.split is not None and (
+        date.fromisoformat(prices_as_of) - date.fromisoformat(stock.split.day) < timedelta(days=SPLIT_DAYS)
+    ):
+        signals.append(split_text(stock.split))
     buying = stock.insider_buying
     if buying is not None and buying.purchases and buying.is_new:
         latest = buying.purchases[0]

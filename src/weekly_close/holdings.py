@@ -28,6 +28,7 @@ from collections.abc import Sequence
 
 from weekly_close.report.dividends import next_text, pays
 from weekly_close.report.model import StockSnapshot, WeeklyReport
+from weekly_close.report.splits import split_text
 
 log = logging.getLogger(__name__)
 
@@ -106,6 +107,7 @@ class Portfolio:
     positions: list[Position] = field(default_factory=list)
     totals: list[Totals] = field(default_factory=list)  # one per currency
     unpriced: list[str] = field(default_factory=list)  # tickers without a price in the report
+    splits: list[str] = field(default_factory=list)  # recent share splits, as sentences
 
 
 def holdings_path(env=None) -> Path:
@@ -162,6 +164,8 @@ def portfolio(holdings: list[Holding], report: WeeklyReport) -> Portfolio:
         position.name = (stock.name if stock else None) or holding.ticker
         position.dividend_per_share, position.next_dividend = _dividend(stock)
         result.positions.append(position)
+        if stock and stock.split:
+            result.splits.append(f"{position.name}: {split_text(stock.split)}")
         if position.value is None:
             result.unpriced.append(holding.ticker)
             continue

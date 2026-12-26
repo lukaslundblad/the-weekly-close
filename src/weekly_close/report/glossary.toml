@@ -342,7 +342,7 @@ plain = "Five quick grades from 1 to 5 that compare this share with the other sh
 [[section.term]]
 key = "signals_this_week"
 name = "Signals this week"
-meaning = "Events only: an insider purchase published in the last seven days, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days."
+meaning = "Events only: a share split, an insider purchase published in the last seven days, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days."
 keep_in_mind = "A quiet week has none, and that is normal."
 plain = "Things that happened this week that are worth a look, like people who run the company buying shares or an unusually big price move. Most weeks most shares have none."
 

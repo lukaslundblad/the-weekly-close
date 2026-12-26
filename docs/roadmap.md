@@ -29,6 +29,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 | Test of the scorecard | Done: [what the 1 to 5 scores have been worth](scorecard-test.md) |
 | Results-day email | Done, off by default: set `RESULTS_DAY_ENABLED` ([setup](results-day.md)). Investor reports first, on 22 January |
 | First look at newly added stocks | Built: shown once, the week a stock is new on the list; `weekly-close look TICKER` before adding it |
+| Share splits | Built: a signal in the report, a reminder on the holdings page |
 | AI texts on the stock cards | Built, see *Unreleased* in the [changelog](../CHANGELOG.md); shows once the `GEMINI_API_KEY` secret holds a free Gemini key ([setup](setup.md#optional-ai-features)) |
 | Press releases for Swedencare and Protector Forsikring | Built: read from their own investor pages |
 
@@ -38,7 +39,6 @@ Candidates for **v0.4.0**; nothing is decided yet.
 - MFN as a third press-release source (B18), for companies not covered otherwise: needs a free personal feed from MFN, and nobody has asked for one. Nasdaq Nordic's feeds were checked and carry no company releases.
 
 - US filings (SEC/EDGAR), Avanza support, finishing the Nasdaq Stockholm fetcher, Q&A beyond the CLI.
-- Stock splits in the report.
 
 ## Open questions
 

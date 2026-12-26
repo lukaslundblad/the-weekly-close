@@ -411,6 +411,12 @@ class SectorLens:
 
 
 @dataclass
+class Split:
+    day: str  # the first day the share trades in its new form, ISO
+    ratio: float  # new shares per old one: 4.0, or 0.1 for ten old shares into one
+
+
+@dataclass
 class StockSnapshot:
     ticker: str
     name: str | None = None  # company name from Yahoo, e.g. "Sweco AB (publ)"
@@ -446,6 +452,7 @@ class StockSnapshot:
     scorecard: list[Score] = field(default_factory=list)  # empty: no prices, or reports before the scorecard
     signals: list[str] = field(default_factory=list)  # this week's events, plain sentences
     thesis: Thesis | None = None  # None: no thesis in the watchlist
+    split: Split | None = None  # a share split in the last 60 days
     peers: PeerComparison | None = None  # None: too few similar companies with numbers
     sector_lens: SectorLens | None = None  # investment companies, property companies and banks only
 
