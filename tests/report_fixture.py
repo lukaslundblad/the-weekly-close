@@ -247,6 +247,8 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_ticker_news", side_effect=lambda t, max_items=5: [dict(n) for n in NEWS.get(t, [])]))
         enter(_section_patch("fetch_company_snapshot", side_effect=lambda t: dict(SNAPSHOTS.get(t, {}))))
         enter(_section_patch("fetch_company_press_releases", side_effect=_press))
+        enter(_section_patch("fetch_company_page_releases", return_value=[]))
+        enter(_section_patch("fetch_yahoo_press_releases", return_value=[]))
         enter(_section_patch("fetch_basic_ownership_info", side_effect=lambda t: dict(OWNERSHIP.get(t, {}))))
         enter(_section_patch("fetch_insider_transactions", side_effect=lambda t, max_items=5: INSIDERS.get(t, [])))
         enter(_section_patch("fetch_analyst_recommendations", side_effect=lambda t, max_items=5: ANALYSTS.get(t, [])))
@@ -266,11 +268,14 @@ def offline_report(tmp_dir):
 
 
 def seed_seen_news(tmp_dir) -> None:
-    """Earlier state, so one Sweco news item is old and the other new."""
+    """Earlier state, so one Sweco news item and one press release are old, the others new."""
     import json
     from pathlib import Path
 
-    state = {"version": 1, "tickers": {"SWEC-B.ST": {"https://example.com/b": "2026-11-29"}}}
+    state = {"version": 1, "tickers": {"SWEC-B.ST": {
+        "https://example.com/b": "2026-11-29",
+        "press:https://news.cision.com/sweco/r/q3": "2026-11-29",
+    }}}
     (Path(tmp_dir) / "seen_news.json").write_text(json.dumps(state), encoding="utf-8")
 
 
