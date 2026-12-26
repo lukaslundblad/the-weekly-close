@@ -93,6 +93,12 @@ class TestWords(unittest.TestCase):
         found = FirstLook(years=[BusinessYear(2022, net_profit=-75e9), BusinessYear(2023, net_profit=127e9)], currency="SEK")
         self.assertEqual(lines(found), ["Net profit was 127.0B SEK in 2023. It made a loss in 2022."])
 
+    def test_hardly_any_sales_and_many_new_shares(self):
+        years = [BusinessYear(2023, 24e6, 5e6), BusinessYear(2024, 20e6, 4e6), BusinessYear(2025, 117e3, -2.3e9)]
+        text = " ".join(lines(FirstLook(years=years, currency="SEK", shares_change=11.4)))
+        self.assertNotIn("margin", text)
+        self.assertIn("There are 12.4 times as many shares as in 2023", text)
+
     def test_a_loss_every_year(self):
         found = FirstLook(years=[BusinessYear(2024, net_profit=-7e9), BusinessYear(2025, net_profit=-3e9)], currency="SEK")
         self.assertEqual(lines(found), ["It made a loss every year from 2024 to 2025."])

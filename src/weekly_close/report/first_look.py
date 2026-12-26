@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable
 
 from weekly_close.report.formatting import format_compact
-from weekly_close.report.model import BusinessYear, FirstLook
+from weekly_close.report.model import LEAST_MARGIN, BusinessYear, FirstLook
 
 # Under this a change reads as "about the same".
 SAME = 0.02
@@ -27,7 +27,8 @@ def business_line(summary: str | None) -> str | None:
 def margin(year: BusinessYear) -> float | None:
     if year.sales is None or year.operating_profit is None or year.sales <= 0:
         return None
-    return year.operating_profit / year.sales
+    value = year.operating_profit / year.sales
+    return value if value >= LEAST_MARGIN else None
 
 
 def _pct(value: float) -> str:
@@ -62,6 +63,8 @@ def margin_text(look: FirstLook) -> str | None:
     if len(known) < 2:
         return None
     (first, before), (last, now) = known[0], known[-1]
+    if last != look.years[-1].year:
+        return None
     return f"The operating margin was {now * 100:.1f}% in {last}, against {before * 100:.1f}% in {first}."
 
 
@@ -90,6 +93,9 @@ def shares_line(look: FirstLook) -> str | None:
     if look.shares_change is None or abs(look.shares_change) < SHARES_SAME or len(look.years) < 2:
         return None
     since = look.years[0].year
+    if look.shares_change >= 1:
+        return (f"There are {1 + look.shares_change:.1f} times as many shares as in {since}, "
+                "so each one owns a smaller part of the company.")
     if look.shares_change > 0:
         return f"There are {_pct(look.shares_change)} more shares than in {since}, so each one owns a smaller part of the company."
     return f"There are {_pct(look.shares_change)} fewer shares than in {since}, so each one owns a larger part of the company."

@@ -20,6 +20,11 @@ from typing import Any, get_args, get_origin, get_type_hints
 SCHEMA_VERSION = 1
 
 
+# A loss of more than ten times the sales means there is hardly any business to have a margin on:
+# Flat Capital, which invests in other companies, got -1,952,760%.
+LEAST_MARGIN = -10.0
+
+
 @dataclass
 class Performance:
     today: float | None = None

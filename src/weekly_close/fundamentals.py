@@ -25,6 +25,7 @@ import pandas as pd
 
 from weekly_close import yahoo
 from weekly_close.market_data import fetch_history, normalize_ticker
+from weekly_close.report.model import LEAST_MARGIN
 
 log = logging.getLogger(__name__)
 
@@ -161,11 +162,6 @@ def roic_from(income: pd.DataFrame | None, balance: pd.DataFrame | None) -> floa
     if ebit is None or invested is None or invested <= 0:
         return None
     return ebit * (1 - tax_rate_from(income)) / invested
-
-
-# A loss of more than ten times the sales means there is hardly any business to have a margin on:
-# Flat Capital, which invests in other companies, got -1,952,760%.
-LEAST_MARGIN = -10.0
 
 
 def operating_margins_from(income: pd.DataFrame | None) -> list[float]:
