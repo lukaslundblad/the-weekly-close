@@ -84,7 +84,7 @@ uv run python -m weekly_close.email_delivery          # or pass a report path
 uv run python -m weekly_close.email_delivery --dry-run   # write an .eml file, send nothing
 ```
 
-The email is a short teaser for the phone: the two-minute summary, the at-a-glance table and what is coming up. Set `WEEKLY_CLOSE_WEB_URL` to the web edition's address (or pass `--web-url`) and it links to that week's page; without it the Markdown report and its charts are attached. `WEEKLY_CLOSE_SMTP_HOST` and `WEEKLY_CLOSE_SMTP_PORT` select another SMTP-over-SSL server.
+The email is a short teaser for the phone: the two-minute summary, the week's signals, the at-a-glance table and what is coming up. Set `WEEKLY_CLOSE_WEB_URL` to the web edition's address (or pass `--web-url`) and it links to that week's page; without it the Markdown report and its charts are attached. `WEEKLY_CLOSE_SMTP_HOST` and `WEEKLY_CLOSE_SMTP_PORT` select another SMTP-over-SSL server.
 
 ## Tests
 
