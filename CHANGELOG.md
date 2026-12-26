@@ -10,6 +10,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Similar companies:** each stock's price measures next to three to six companies in the same business, with their margins and growth, and one line on the card saying whether it is priced higher or lower than the middle of them. The companies are picked by hand for some stocks (`peers.toml`), can be set per stock in the watchlist (`peers: SAND.ST, METSO.HE` after the `|`), and are otherwise Nordic companies in the same Yahoo industry.
 - **Does the scorecard work?** A backtest of the 1 to 5 scores on Swedish shares since 2016 (`scripts/backtest_scorecard.py`, [docs/scorecard-test.md](docs/scorecard-test.md)). Over the whole market, Momentum went with better returns and a high Risk score with worse ones. In a list of ten stocks, a 5 beat a 1 only about half the time, and the web edition now says so next to the scores.
 - **Results day:** an email the evening a stock reports, with the key numbers against expectations and last year, the share price's reaction and the figures from the press release. Off until `RESULTS_DAY_ENABLED` is `true` ([docs/results-day.md](docs/results-day.md)); see an earlier one with `python -m weekly_close.results_day --preview SECU-B.ST 2026-10-23`.
+### Fixed
+
+- **Short interest:** the file that is read when the table on FI's page can't be used could never be downloaded, because FI answered every request for it with "not found".
 
 ## [0.3.0] - 2026-12-27
 

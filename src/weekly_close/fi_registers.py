@@ -20,6 +20,7 @@ network returns ``None`` on failure instead of raising.
 from __future__ import annotations
 
 import csv
+import gzip
 import io
 import json
 import logging
@@ -165,10 +166,12 @@ def _number(text) -> float | None:
 def _get(url: str, params: dict[str, str] | None = None, quiet: bool = False) -> bytes | None:
     if params:
         url = f"{url}?{urllib.parse.urlencode(params)}"
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    # urllib asks for "identity" encoding by default, and FI answers that with a 404 for its files.
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-            return response.read()
+            data = response.read()
+            return gzip.decompress(data) if response.headers.get("Content-Encoding") == "gzip" else data
     except Exception as exc:  # network errors, HTTP errors, timeouts
         (log.info if quiet else log.warning)("Finansinspektionen request failed (%s): %r", url.split("?")[0], exc)
         return None
