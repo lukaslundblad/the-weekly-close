@@ -41,6 +41,7 @@ from weekly_close.report.insiders import buying_text
 from weekly_close.report.results import results_text
 from weekly_close.report.model import Event, StockSnapshot, WeeklyReport, WorldMarkets, WorldMove
 from weekly_close.report.sparkline import sparkline_svg
+from weekly_close.report.year import year_lines, year_note
 from weekly_close.world import format_world_change, format_world_last, world_flag
 
 # English names, independent of the computer's locale setting.
@@ -329,6 +330,9 @@ def _environment(autoescape: bool) -> jinja2.Environment:
     env.filters.update(
         signed=lambda value: format_fraction(value, signed=True),
         percent=format_fraction,
+        signed_or_dash=lambda value: "–" if value is None else format_fraction(value, signed=True),
+        year_lines=year_lines,
+        year_note=year_note,
         currency=format_currency,
         compact=format_compact,
         ratio=format_ratio,

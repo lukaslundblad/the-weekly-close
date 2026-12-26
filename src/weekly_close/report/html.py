@@ -163,6 +163,7 @@ article.card:target { border-color:var(--ink); }
 .card-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px; border:0; margin:0; padding:18px 20px 10px; }
 .card-head h2 { font:700 21px/1.25 var(--serif); margin:0; }
 .card-price { margin-left:auto; margin:0; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; text-align:right; }
+.card-price .nowrap { white-space:nowrap; }
 .card-price strong { display:block; color:var(--ink); font-size:18px; line-height:1.45; }
 .card-trend { padding:0 20px 12px; }
 .card-trend .spark { width:100%; height:48px; }
@@ -229,7 +230,7 @@ article.card:target { border-color:var(--ink); }
   .brief > div { grid-template-columns:minmax(0, 1fr); }
   .stocklist .last, .stocklist .today, .stocklist .trend { display:none; }
   .stocklist .ticker { display:block; }
-  .dividends .trend-words, .dividends .yield, .dividends .num .hint { display:none; }
+  .dividends .trend-words, .dividends .yield, .yeartable .yield, .dividends .num .hint { display:none; }
   .wide th, .wide td { padding-left:4px; padding-right:4px; }
   .market-columns table { font-size:13px; }
   .market-columns th.num { width:64px; }

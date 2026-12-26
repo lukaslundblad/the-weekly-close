@@ -20,3 +20,13 @@
 </tbody>
 </table>
 {% endmacro %}
+{% macro year_table(review, names) %}
+<table class="yeartable">
+<thead><tr><th>Stock</th><th class="num" align="right">{{ review.year }}</th><th class="num" align="right">Best week</th><th class="num" align="right">Worst week</th><th class="num yield" align="right">Dividends</th></tr></thead>
+<tbody>
+{% for row in review.stocks %}
+<tr><td><a href="#stock-{{ row.ticker | anchor }}">{{ names.get(row.ticker, row.ticker) }}</a></td><td class="num" align="right">{{ change(row.change) if row.change is not none else "–" }}</td><td class="num" align="right">{{ change(row.best_week) if row.best_week is not none else "–" }}</td><td class="num" align="right">{{ change(row.worst_week) if row.worst_week is not none else "–" }}</td><td class="num yield" align="right">{% if row.dividends %}{{ row.dividends | currency(row.currency) }}{% else %}–{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endmacro %}

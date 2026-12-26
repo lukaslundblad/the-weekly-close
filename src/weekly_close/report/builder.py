@@ -28,7 +28,7 @@ from weekly_close.dividends import fetch_dividends
 from weekly_close.beta import fetch_beta
 from weekly_close.estimates import fetch_estimates
 from weekly_close.first_look import fetch_first_look
-from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
+from weekly_close.fundamentals import MOMENTUM_HISTORY_DAYS, fetch_fundamentals, fetch_momentum
 from weekly_close.history import announced_reports, apply_history, stocks_seen_before
 from weekly_close.llm.client import LLMUnavailableError, explain_error, generate_ai_outlook
 from weekly_close.market_data import (
@@ -75,10 +75,12 @@ from weekly_close.report.model import (
     ShortInterest,
     StockSnapshot,
     WeeklyReport,
+    YearReview,
     WorldMarkets,
 )
 from weekly_close.report.insiders import insider_buying
 from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
+from weekly_close.report.year import this_year_change, year_review, year_to_review
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
@@ -283,11 +285,19 @@ def collect_indexes() -> list[IndexSnapshot]:
                 label=label,
                 name=INDEX_SYMBOL_NAMES.get(best_symbol, best_symbol),
                 symbol=best_symbol,
-                performance=Performance(**performance),
+                performance=Performance(**performance, this_year=_this_year(best_symbol)),
                 chart=plot_recent_history(best_history, best_symbol),
             )
         )
     return indexes
+
+
+def _this_year(symbol: str) -> float | None:
+    try:
+        return this_year_change(fetch_stock_data(symbol, YEAR_HISTORY_DAYS), date.today())
+    except Exception as exc:  # A line less, not a section less.
+        log.warning("no change this year for %s: %r", symbol, exc)
+        return None
 
 
 def collect_week_summary(tickers: Iterable[str]) -> list[str]:
@@ -322,6 +332,23 @@ def collect_week_summary(tickers: Iterable[str]) -> list[str]:
         log.warning("could not build the week summary: %r", exc)
         run_summary.section_failed("week summary")
         return []
+
+
+# Trading days of prices that hold a whole calendar year and the close before it; the same as momentum asks
+# for, so nothing extra is fetched.
+YEAR_HISTORY_DAYS = MOMENTUM_HISTORY_DAYS
+
+
+def collect_year_review(tickers: Iterable[str], today: date) -> YearReview | None:
+    """The year that just ended, in the first report of a new one; None in every other report."""
+    year = year_to_review(today)
+    if year is None:
+        return None
+    histories = {ticker: fetch_stock_data(ticker, YEAR_HISTORY_DAYS) for ticker in tickers}
+    currencies = {ticker: fetch_stock_metrics(ticker).get("currency") for ticker in histories}
+    symbol, history = _select_best_index_history("swedish", INDEX_SYMBOLS["swedish"])
+    index = fetch_stock_data(symbol, YEAR_HISTORY_DAYS) if history is not None else None
+    return year_review(year, histories, currencies, INDEX_SYMBOL_NAMES.get(symbol, symbol), index)
 
 
 def last_trading_day(day: date) -> date:
@@ -548,7 +575,7 @@ def collect_stock(
         ticker=ticker,
         currency=metrics.get("currency"),
         last_close=float(history["Close"].dropna().iloc[-1]),
-        performance=Performance(**performance),
+        performance=Performance(**performance, this_year=_this_year(ticker)),
         context=part("price context", lambda: price_context_lines(history, metrics), []),
         chart=part("price chart", lambda: plot_recent_history(history, ticker), None),
         metrics=part("metrics table", lambda: _metrics(metrics, history), Metrics()),
@@ -863,6 +890,7 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
         lambda: report.prices_as_of,
     )
     report.week_summary = _stage("The week in two minutes", lambda: collect_week_summary(tickers), list)
+    report.year = _stage("The year", lambda: collect_year_review(tickers, generated.date()), lambda: None)
     report.world = _stage("World markets", fetch_world_markets, lambda: WorldMarkets(failed=True))
     rates_day = last_trading_day(generated.date())
     report.rates = _stage("Swedish rates", lambda: fetch_rates(rates_day), lambda: None)

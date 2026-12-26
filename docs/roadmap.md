@@ -29,6 +29,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 | Test of the scorecard | Done: [what the 1 to 5 scores have been worth](scorecard-test.md) |
 | Results-day email | Done, off by default: set `RESULTS_DAY_ENABLED` ([setup](results-day.md)). Investor reports first, on 22 January |
 | First look at newly added stocks | Built: shown once, the week a stock is new on the list; `weekly-close look TICKER` before adding it |
+| The year in review | Built: comes by itself in the first report of January (3 January 2027 if this is in `main` by then); "This year" on every stock |
 | Share splits | Built: a signal in the report, a reminder on the holdings page |
 | AI texts on the stock cards | Built, see *Unreleased* in the [changelog](../CHANGELOG.md); shows once the `GEMINI_API_KEY` secret holds a free Gemini key ([setup](setup.md#optional-ai-features)) |
 | Press releases for Swedencare and Protector Forsikring | Built: read from their own investor pages |

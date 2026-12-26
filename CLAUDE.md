@@ -64,6 +64,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
 | `report/scorecard.py` | Scorecard (Value, Quality, Momentum, Sentiment, Risk: 1 to 5 by rank within the watchlist; what they have been worth: `scripts/backtest_scorecard.py`, [docs](docs/scorecard-test.md)) and "Signals this week" (pure functions; filled in `collect_report`) |
 | `report/splits.py` | Share splits of the last 60 days from the price history, as data and as a sentence (signals, holdings page, dashboard) |
+| `report/year.py` | Change so far this year, and the look back at a finished year (`WeeklyReport.year`) that only a report made 1 to 7 January has (pure functions) |
 | `report/context.py` | Price context lines: position in the 52-week range, unusual weekly volume (pure functions) |
 | `report/explain.py` | Beginner mode's "what this means" lines: one pure function per metric with fixed bands, risk first, watchlist middle once 3 stocks have the number. No advice, no LLM |
 | `report/glossary.py`, `report/glossary.toml` | The glossary as data (term, meaning, keep in mind, plain definition); generates `docs/metrics-glossary.md` |

@@ -1,4 +1,4 @@
-{% from "macros.html.j2" import colored, change, dividend_table, tip, world_change with context %}
+{% from "macros.html.j2" import colored, change, dividend_table, tip, world_change, year_table with context %}
 {% set title = "The Weekly Close: week %d, %d" | format(r.week, r.week_year) %}
 <!DOCTYPE html>
 <html lang="en">
@@ -24,6 +24,17 @@
 <li>{{ line | inline_md | color_changes }}</li>
 {% endfor %}
 </ul>
+</section>
+{% endif %}
+{% if r.year %}
+<section class="year"><h2>The year {{ r.year.year }}</h2>
+<ul>
+{% for line in r.year | year_lines %}
+<li>{{ line | inline_md | color_changes }}</li>
+{% endfor %}
+</ul>
+{{ year_table(r.year, {}) }}
+<p><em>{{ r.year | year_note }}</em></p>
 </section>
 {% endif %}
 {% set priced = r.stocks | selectattr("has_prices") | list %}
@@ -86,7 +97,7 @@
 <ul>
 {% for index in r.indexes %}
 {% if index.performance %}
-<li>{{ index.label }} ({{ index.name }}): today {{ change(index.performance.today) }}, 1 week {{ change(index.performance.one_week) }}, 6 months {{ change(index.performance.six_months) }}</li>
+<li>{{ index.label }} ({{ index.name }}): today {{ change(index.performance.today) }}, 1 week {{ change(index.performance.one_week) }}, 6 months {{ change(index.performance.six_months) }}{% if index.performance.this_year is not none %}, this year {{ change(index.performance.this_year) }}{% endif %}</li>
 {% else %}
 <li>{{ index.label }} ({{ index.name }}): data unavailable</li>
 {% endif %}

@@ -15,6 +15,9 @@
 <li>Today: {{ change(s.performance.today) }}</li>
 <li>1 week: {{ change(s.performance.one_week) }}</li>
 <li>6 months: {{ change(s.performance.six_months) }}</li>
+{% if s.performance.this_year is not none %}
+<li>This year: {{ change(s.performance.this_year) }}</li>
+{% endif %}
 </ul>
 <p><strong>Last close{{ tip("last_close") }}:</strong> {{ s.last_close | currency(s.currency) }}</p>
 {% endif %}

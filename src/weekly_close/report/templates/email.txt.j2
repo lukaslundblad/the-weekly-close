@@ -12,6 +12,14 @@ THE WEEK IN TWO MINUTES
 - {{ line | with_names(names) | plain }}
 {% endfor %}
 {% endif %}
+{% if r.year %}
+
+THE YEAR {{ r.year.year }}
+
+{% for line in r.year | year_lines %}
+- {{ line | with_names(names) | plain }}
+{% endfor %}
+{% endif %}
 {% if signalled %}
 
 SIGNALS THIS WEEK

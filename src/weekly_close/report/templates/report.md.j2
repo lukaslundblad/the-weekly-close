@@ -13,6 +13,22 @@
 - {{ line }}
 {% endfor %}
 {% endif %}
+{% if r.year %}
+
+## The year {{ r.year.year }}
+
+{% for line in r.year | year_lines %}
+- {{ line }}
+{% endfor %}
+
+| Stock | {{ r.year.year }} | Best week | Worst week | Dividends per share |
+| --- | ---: | ---: | ---: | ---: |
+{% for row in r.year.stocks %}
+| {{ row.ticker }} | {{ row.change | signed_or_dash }} | {{ row.best_week | signed_or_dash }} | {{ row.worst_week | signed_or_dash }} | {% if row.dividends %}{{ row.dividends | currency(row.currency) }}{% else %}–{% endif %} |
+{% endfor %}
+
+*{{ r.year | year_note }}*
+{% endif %}
 {% set priced = r.stocks | selectattr("has_prices") | list %}
 {% if priced %}
 
@@ -53,7 +69,7 @@ Index data is unavailable for this report.
 {% else %}
 {% for index in r.indexes %}
 {% if index.performance %}
-- {{ index.label }} ({{ index.name }}): today {{ index.performance.today | signed }}, 1 week {{ index.performance.one_week | signed }}, 6 months {{ index.performance.six_months | signed }}
+- {{ index.label }} ({{ index.name }}): today {{ index.performance.today | signed }}, 1 week {{ index.performance.one_week | signed }}, 6 months {{ index.performance.six_months | signed }}{% if index.performance.this_year is not none %}, this year {{ index.performance.this_year | signed }}{% endif +%}
 {% if index.chart %}
 
 ![{{ index.symbol }} last 30 days]({{ index.chart }})

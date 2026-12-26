@@ -30,6 +30,7 @@ class Performance:
     today: float | None = None
     one_week: float | None = None
     six_months: float | None = None
+    this_year: float | None = None  # None until the year's first close, and for a stock listed during it
 
 
 @dataclass
@@ -463,12 +464,37 @@ class StockSnapshot:
 
 
 @dataclass
+class YearStock:
+    """One stock's year (``report/year.py``). Changes include dividends."""
+
+    ticker: str
+    currency: str | None = None
+    change: float | None = None  # None: no prices for the whole year
+    best_week: float | None = None
+    best_week_end: str | None = None  # that week's last trading day, ISO
+    worst_week: float | None = None
+    worst_week_end: str | None = None
+    dividends: float | None = None  # per share, by ex-dividend day
+
+
+@dataclass
+class YearReview:
+    """The look back at a finished year, in the first report of the next one."""
+
+    year: int
+    stocks: list[YearStock] = field(default_factory=list)  # best first
+    index_name: str | None = None
+    index_change: float | None = None  # without dividends
+
+
+@dataclass
 class WeeklyReport:
     generated: str  # "YYYY-MM-DD HH:MM:SS", local time
     week: int
     week_year: int
     prices_as_of: str  # ISO date of the last trading day
     week_summary: list[str] = field(default_factory=list)
+    year: YearReview | None = None  # only in the first report of a new year
     world: WorldMarkets = field(default_factory=WorldMarkets)
     rates: RatesPanel | None = None  # None: reports from before the rates panel
     indexes: list[IndexSnapshot] = field(default_factory=list)

@@ -10,6 +10,9 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 - Today: {{ s.performance.today | signed }}
 - 1 week: {{ s.performance.one_week | signed }}
 - 6 months: {{ s.performance.six_months | signed }}
+{% if s.performance.this_year is not none %}
+- This year: {{ s.performance.this_year | signed }}
+{% endif %}
 
 **Last close:** {{ s.last_close | currency(s.currency) }}
 

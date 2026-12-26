@@ -51,6 +51,14 @@
 {% endfor %}
 </ul>
 {% endif %}
+{% if r.year %}
+<h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">The year {{ r.year.year }}</h2>
+<ul style="margin:0;padding-left:20px">
+{% for line in r.year | year_lines %}
+<li style="margin:0 0 8px">{{ line | with_names(names) | inline_md | email_changes }}</li>
+{% endfor %}
+</ul>
+{% endif %}
 {% if signalled %}
 <h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">Signals this week</h2>
 {% for s in signalled %}
