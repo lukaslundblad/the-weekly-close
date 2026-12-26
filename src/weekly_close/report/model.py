@@ -488,6 +488,45 @@ class YearReview:
 
 
 @dataclass
+class Tip:
+    """One buy or sell tip for the coming week (``report/tips.py``)."""
+
+    ticker: str
+    call: str  # "buy" or "sell"
+    name: str | None = None  # kept, so a stock that has left the list can still be named
+    price: float | None = None  # the close it was given at
+    currency: str | None = None
+    reasons: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TipResult:
+    ticker: str
+    call: str
+    name: str | None = None
+    change: float | None = None  # since the tip, dividends included; None: no prices
+    right: bool | None = None  # a buy did better than the list, or a sell worse
+
+
+@dataclass
+class TipsResult:
+    """How the previous edition's tips did until this one."""
+
+    week: int  # the edition that gave the tips
+    week_year: int
+    rule: int  # its ``RULE_VERSION``
+    since: str  # price dates, ISO
+    until: str
+    tips: list[TipResult] = field(default_factory=list)
+    list_change: float | None = None  # the average of every stock on that edition's list
+    index_change: float | None = None  # OMXS30, without dividends
+
+    def average(self, call: str) -> float | None:
+        changes = [tip.change for tip in self.tips if tip.call == call and tip.change is not None]
+        return sum(changes) / len(changes) if changes else None
+
+
+@dataclass
 class WeeklyReport:
     generated: str  # "YYYY-MM-DD HH:MM:SS", local time
     week: int
@@ -504,6 +543,9 @@ class WeeklyReport:
     overview: list[OverviewRow] = field(default_factory=list)
     overview_missing: list[str] = field(default_factory=list)
     stocks: list[StockSnapshot] = field(default_factory=list)
+    tips: list[Tip] = field(default_factory=list)  # empty: too few stocks, or reports before the tips
+    tips_rule: int = 0  # ``RULE_VERSION`` of the rule that gave them
+    tips_result: TipsResult | None = None  # None: no earlier tips, or no trading since
     insiders_failed: bool = False  # the insider register did not answer: no purchases is then unknown, not none
     us_cfo: UsCfoList | None = None  # None: not set up
     # What could not be fetched or read this run, for the reader: "Coming up", "ABC.ST: news".

@@ -63,6 +63,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
 | `report/scorecard.py` | Scorecard (Value, Quality, Momentum, Sentiment, Risk: 1 to 5 by rank within the watchlist; what they have been worth: `scripts/backtest_scorecard.py`, [docs](docs/scorecard-test.md)) and "Signals this week" (pure functions; filled in `collect_report`) |
+| `report/tips.py`, `web/tips.py` | Buy and sell tips by one fixed rule (`RULE`; change it only together with `RULE_VERSION` and a new run of `scripts/backtest_tips.py`, [docs](docs/tips-test.md)), the score of the previous edition's tips (kept in `history.py`, priced in `collect_tips_result`), and the site's tips page with the running score |
 | `report/splits.py` | Share splits of the last 60 days from the price history, as data and as a sentence (signals, holdings page, dashboard) |
 | `report/year.py` | Change so far this year, and the look back at a finished year (`WeeklyReport.year`) that only a report made 1 to 7 January has (pure functions) |
 | `report/spread.py` | How spread out the positions on the private holdings page are: largest share, swings together and one by one, most similar pair (pure functions) |

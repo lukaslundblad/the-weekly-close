@@ -42,6 +42,7 @@ from weekly_close.report.results import results_text
 from weekly_close.report.model import Event, StockSnapshot, WeeklyReport, WorldMarkets, WorldMove
 from weekly_close.report.sparkline import sparkline_svg
 from weekly_close.report.spread import spread_lines
+from weekly_close.report import tips as tip_words
 from weekly_close.report.year import year_lines, year_note
 from weekly_close.world import format_world_change, format_world_last, world_flag
 
@@ -398,6 +399,8 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         email_changes=lambda html: Markup(email_changes(str(escape(html)))),
         plain=plain_text,
     )
+    env.filters.update(tip_reasons=tip_words.reasons_text, tips_result_line=tip_words.result_line)
+    env.globals.update(tips_test=tip_words.TEST, tips_minimum=tip_words.MIN_STOCKS)
     env.tests["with_sales"] = first_look_words.has_sales
     env.tests["pays_dividend"] = dividend_words.pays
     env.globals["site_notice"] = site_notice
@@ -549,6 +552,11 @@ def render_holdings(report: WeeklyReport, book) -> str:
 def render_dashboard(data: dict) -> str:
     """The web edition's dashboard page over every stored week (``web/dashboard.py``)."""
     return _env("html").get_template("dashboard.html.j2").render(data=data, style=STYLE, web_style=WEB_STYLE)
+
+
+def render_tips(page) -> str:
+    """The web edition's tips page (``web/tips.py``)."""
+    return _env("html").get_template("tips.html.j2").render(page=page, style=STYLE, web_style=WEB_STYLE)
 
 
 def render_archive(editions) -> str:

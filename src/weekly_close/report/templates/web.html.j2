@@ -1,7 +1,7 @@
 {# One week of the web edition. Reading order: the two-minute summary, this
    week's signals and dates, your stocks, the markets, then one card per stock.
    The desktop report (report.html.j2) shows the same data in its own layout. #}
-{% from "macros.html.j2" import colored, change, dividend_table, tip, world_change, year_table with context %}
+{% from "macros.html.j2" import colored, change, dividend_table, tip, tip_columns, world_change, year_table with context %}
 {% set title = "The Weekly Close: week %d, %d" | format(r.week, r.week_year) %}
 {% set names = r | stock_names %}
 <!DOCTYPE html>
@@ -18,7 +18,7 @@
 <body>
 <div class="page">
 {% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
-<nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a><a href="../dashboard/index.html">Dashboard</a>{% if previous %}<a href="../{{ previous.slug }}/index.html" rel="prev">&larr; Week {{ previous.week }}</a>{% endif %}{% if following %}<a href="../{{ following.slug }}/index.html" rel="next">Week {{ following.week }} &rarr;</a>{% endif %}</nav>
+<nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a><a href="../tips/index.html">Tips</a><a href="../dashboard/index.html">Dashboard</a>{% if previous %}<a href="../{{ previous.slug }}/index.html" rel="prev">&larr; Week {{ previous.week }}</a>{% endif %}{% if following %}<a href="../{{ following.slug }}/index.html" rel="next">Week {{ following.week }} &rarr;</a>{% endif %}</nav>
 <header class="masthead"><h1>The Weekly Close</h1><p><strong>Week {{ r.week }}, {{ r.week_year }}</strong><span>{{ r | prices_line }}</span></p></header>
 {% if beginner %}
 <label class="switch"><input type="checkbox" id="plain-notes" checked><span>Plain-language notes: what the numbers mean, and an <span class="tip" aria-hidden="true">i</span> next to terms that explains them</span></label>
@@ -80,6 +80,17 @@
 </section>
 {% endif %}
 </div>
+{% if r.tips or r.tips_result %}
+<section class="wide" id="tips"><h2>Tips for the coming week</h2>
+{% if r.tips %}
+{{ tip_columns(r.tips) }}
+{% endif %}
+{% if r.tips_result %}
+<p><strong>Last time:</strong> {{ r.tips_result | tips_result_line }}</p>
+{% endif %}
+<p class="hint">{{ tips_test.short }} <a href="../tips/index.html">The score so far and the backtest</a></p>
+</section>
+{% endif %}
 {% if r.year %}
 <section class="wide year"><h2>The year {{ r.year.year }}</h2>
 <dl class="brief">
@@ -168,7 +179,7 @@
 {% if r.problems %}
 <p class="hint missing"><strong>Missing from this edition:</strong> {{ r.problems | join("; ") }}.</p>
 {% endif %}
-<footer>Generated {{ r.generated[:16] }}. Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
+<footer>Generated {{ r.generated[:16] }}. Any tips come from a fixed rule and are often wrong. Not investment advice.</footer>
 </div>
 <script type="application/json" id="price-series">{{ series | tojson }}</script>
 <script>

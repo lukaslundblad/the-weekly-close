@@ -9,6 +9,7 @@ Layout of the site folder (``output/site/`` by default)::
     2026-49/index.html      the week's page, rendered from report.json
     feed.xml                an Atom feed of the latest weeks
     dashboard/index.html    every stock's numbers over all stored weeks
+    tips/index.html         this week's tips and how earlier ones did
 
 Every page is rebuilt from the stored ``report.json`` on each build, so a
 template change reaches old weeks too. Adding a week whose folder already
@@ -26,9 +27,10 @@ from pathlib import Path
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.clean import clean
 from weekly_close.report.model import WeeklyReport
-from weekly_close.report.render import render_archive, render_dashboard, render_web_edition, stock_names, with_names
+from weekly_close.report.render import render_archive, render_dashboard, render_tips, render_web_edition, stock_names, with_names
 from weekly_close.web.dashboard import dashboard_data
 from weekly_close.web.feed import FEED_NAME, render_feed, site_url
+from weekly_close.web.tips import tips_page
 
 log = logging.getLogger(__name__)
 
@@ -168,6 +170,10 @@ def build_site(site_dir: Path = SITE_DIR, audience: str = "standard") -> list[Ed
     dashboard_dir.mkdir(exist_ok=True)
     data = dashboard_data([(edition.slug, report) for edition, report in loaded])
     (dashboard_dir / "index.html").write_text(render_dashboard(data), encoding="utf-8")
+    tips_dir = site_dir / "tips"
+    tips_dir.mkdir(exist_ok=True)
+    tips = tips_page([(edition.slug, report) for edition, report in loaded])
+    (tips_dir / "index.html").write_text(render_tips(tips), encoding="utf-8")
     latest_dir = site_dir / "latest"
     if editions:
         latest = editions[0]

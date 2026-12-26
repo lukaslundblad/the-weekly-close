@@ -9,6 +9,8 @@ A static site with one page per week and an archive. It is the desktop report pa
 
 - **Atom feed:** `feed.xml` lists the latest 20 weeks with their two-minute summaries, so any feed reader picks up a new edition. Set the variable `WEEKLY_CLOSE_EDITION_URL` to the site's public address to give the feed absolute links (recommended; without it links are relative to the feed).
 
+- **Tips:** `/tips/` shows this week's buy and sell tips, how the last ones did, the running score over every stored week, and [what the backtest found](tips-test.md). Built from the weeks' `report.json`.
+
 - **Dashboard:** `/dashboard/` shows every stock's numbers over all stored weeks: pick a measure (last close, P/E, EV/EBIT, ROIC, operating margin, momentum, volatility, dividend yield, short interest) and get one small chart per stock with its first and latest value. Built from the weeks' `report.json`, so it needs no extra state. Plain SVG and JavaScript, like the price charts.
 
 **Public demo:** the `Demo site` workflow (`.github/workflows/demo-pages.yml`) builds two weeks from the offline demo data and publishes them to GitHub Pages on pushes to `main`, with a banner on every page set by `WEEKLY_CLOSE_SITE_NOTICE` (any text; unset means no banner). Pages hosts one site per repository, so the workflow does nothing while `WEB_EDITION_TARGET` is `github-pages`.

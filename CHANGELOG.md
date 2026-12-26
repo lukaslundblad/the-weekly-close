@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- **Tips:** every edition says which stocks on your list to buy and which to sell, by one fixed rule, with the reasons. The next edition says how they did against your whole list and OMXS30. A new page in the web edition keeps the running score and shows the backtest ([docs/tips-test.md](docs/tips-test.md)): after one week the tips are no better than chance, after three months there is a small pattern. Needs at least four stocks.
 - **First look:** the week a stock is new on your list, its card says how sales, margin and profit have moved over the last years, whether there are more shares than before, and what the share has done in five years next to its home index. `weekly-close look VOLV-B.ST` prints the same before you add it.
 - **Dividends:** a table with what each stock paid per share over the latest full year, the yield, whether that went up or down and for how many years in a row, and when it usually pays. Each stock's section adds the earlier years, the share of earnings paid out and the next ex-dividend day once it is announced. Beginner mode puts the change in plain words.
 - **Buybacks** next to the dividends: what a company spent on its own shares last year, as a part of its market value.

@@ -24,7 +24,7 @@
 <body>
 <div class="page">
 {% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
-<nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a></nav>
+<nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a><a href="../tips/index.html">Tips</a></nav>
 <header class="masthead"><h1>Dashboard</h1><p>Every stock over the {{ data.weeks | length }} stored week{{ "" if data.weeks | length == 1 else "s" }}{% if data.weeks | length > 1 %}, week {{ data.weeks[0][5:] | int }}{% if data.weeks[0][:4] != data.weeks[-1][:4] %}, {{ data.weeks[0][:4] }},{% endif %} to week {{ data.weeks[-1][5:] | int }}, {{ data.weeks[-1][:4] }}{% endif %}. Pick a measure.</p></header>
 {% if data.stocks %}
 <div class="dash-controls" role="group" aria-label="Measure">
@@ -37,7 +37,7 @@
 {% else %}
 <p>No weeks stored yet.</p>
 {% endif %}
-<footer>Takeaways and things to watch, never buy or sell calls. Not investment advice.</footer>
+<footer>Any tips come from a fixed rule and are often wrong. Not investment advice.</footer>
 </div>
 <script type="application/json" id="dash-data">{{ data | tojson }}</script>
 <script>
