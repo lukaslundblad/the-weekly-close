@@ -53,6 +53,7 @@ def dashboard_data(reports: list[tuple[str, WeeklyReport]]) -> dict:
                 stock.ticker,
                 {"currency": stock.currency, "values": {key: [None] * len(weeks) for key, _, _ in MEASURES}},
             )
+            series["name"] = stock.name or series.get("name") or stock.ticker  # the newest week's
             for key, _, _ in MEASURES:
                 value = _value(stock, key)
                 series["values"][key][index] = None if value is None else round(float(value), 6)

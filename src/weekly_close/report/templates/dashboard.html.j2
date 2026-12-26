@@ -25,7 +25,7 @@
 <div class="page">
 {% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
 <nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a></nav>
-<header class="masthead"><h1>Dashboard</h1><p>Every stock over the {{ data.weeks | length }} stored week{{ "" if data.weeks | length == 1 else "s" }}{% if data.weeks %}, {{ data.weeks[0] }} to {{ data.weeks[-1] }}{% endif %}. Pick a measure.</p></header>
+<header class="masthead"><h1>Dashboard</h1><p>Every stock over the {{ data.weeks | length }} stored week{{ "" if data.weeks | length == 1 else "s" }}{% if data.weeks | length > 1 %}, week {{ data.weeks[0][5:] | int }}{% if data.weeks[0][:4] != data.weeks[-1][:4] %}, {{ data.weeks[0][:4] }},{% endif %} to week {{ data.weeks[-1][5:] | int }}, {{ data.weeks[-1][:4] }}{% endif %}. Pick a measure.</p></header>
 {% if data.stocks %}
 <div class="dash-controls" role="group" aria-label="Measure">
 {% for m in data.measures %}
@@ -53,17 +53,24 @@
     var text = value.toLocaleString("en-GB", kind === "price" ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 1 });
     return kind === "price" && currency ? text + " " + currency : text;
   }
+  // "2026-48" as "week 48", with the year when it is not the latest week's.
+  function week(slug) {
+    var newest = data.weeks[data.weeks.length - 1];
+    return "week " + Number(slug.slice(5)) + (slug.slice(0, 4) === newest.slice(0, 4) ? "" : ", " + slug.slice(0, 4));
+  }
   function render(key) {
     var measure = data.measures.filter(function (m) { return m.key === key; })[0];
     grid.textContent = "";
-    Object.keys(data.stocks).forEach(function (ticker) {
+    Object.keys(data.stocks).sort(function (a, b) {
+      return data.stocks[a].name.localeCompare(data.stocks[b].name);
+    }).forEach(function (ticker) {
       var stock = data.stocks[ticker], values = stock.values[key];
       var known = [];
       values.forEach(function (v, i) { if (v !== null) known.push([i, v]); });
       var card = document.createElement("section");
       card.className = "dash-card";
       var title = document.createElement("h3");
-      title.textContent = ticker;
+      title.textContent = stock.name;
       card.appendChild(title);
       var latest = document.createElement("div");
       latest.className = "latest";
@@ -72,7 +79,7 @@
       var since = document.createElement("div");
       since.className = "since";
       since.textContent = known.length > 1 ? "from " + show(known[0][1], measure.kind, stock.currency) +
-        " in " + data.weeks[known[0][0]] : "one week of data";
+        " in " + week(data.weeks[known[0][0]]) : "one week of data";
       card.appendChild(since);
       if (known.length > 1) {
         var low = Math.min.apply(null, known.map(function (p) { return p[1]; }));
@@ -82,7 +89,7 @@
         svg.setAttribute("viewBox", "0 0 " + W + " " + H);
         svg.setAttribute("preserveAspectRatio", "none");
         svg.setAttribute("role", "img");
-        svg.setAttribute("aria-label", ticker + ", " + measure.label + " by week");
+        svg.setAttribute("aria-label", stock.name + ", " + measure.label + " by week");
         var line = document.createElementNS(NS, "polyline");
         line.setAttribute("points", known.map(function (p) {
           return (P + p[0] * (W - 2 * P) / n).toFixed(1) + "," + (H - P - (p[1] - low) * (H - 2 * P) / spread).toFixed(1);

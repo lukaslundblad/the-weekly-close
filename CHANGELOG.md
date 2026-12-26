@@ -21,7 +21,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
-- **The Sunday email** has the week's signals and the next results days, and names companies instead of tickers, as does the phone push.
+- **The Sunday email** has the week's signals and the next results days, and names companies instead of tickers, as do the phone push, the list of editions, the feed and the dashboard.
 - The AI outlook is written by Gemini 3.5 Flash-Lite, since Google shuts 3.1 Flash-Lite down on 2027-05-07. It is now told the company's name, today's date and the date of each news item, and no longer sees press releases older than 180 days.
 - Requests to Gemini are spaced out to stay within the free tier's 15 a minute, and a "too many requests" answer is retried once after the wait Google asks for.
 - Press releases published as PDFs are read without installing anything extra (`pdfminer.six` is now always installed).
