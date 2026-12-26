@@ -24,6 +24,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 
 | Item | What it needs |
 |------|---------------|
+| Results-day email | Done, off by default: set `RESULTS_DAY_ENABLED` ([setup](results-day.md)). Investor reports first, on 22 January |
 | AI texts on the stock cards | A free Gemini key as the `GEMINI_API_KEY` secret; the code is there |
 | Press releases for companies on neither Cision nor Yahoo | A free personal feed from MFN, see below |
 
