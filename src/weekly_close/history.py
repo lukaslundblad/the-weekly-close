@@ -24,7 +24,10 @@ from weekly_close.seen_news import state_path
 
 log = logging.getLogger(__name__)
 
-HISTORY_VERSION = 1
+HISTORY_VERSION = 2
+# Counted another way in version 1 files (up to v0.3.0), so comparing them would show changes that didn't happen.
+_RECOUNTED_METRICS = {"dividend_yield"}
+_RECOUNTED_SCORES = {"Value"}
 HISTORY_DIR_NAME = "history"
 _FILE_RE = re.compile(r"^(\d{4})-(\d{2})\.json$")
 
@@ -109,17 +112,18 @@ def stocks_seen_before(slug: str, directory: Path | None = None) -> set[str] | N
 
 
 def _from_dict(data: dict) -> WeekRecord | None:
-    if not isinstance(data, dict) or data.get("version") != HISTORY_VERSION:
+    if not isinstance(data, dict) or data.get("version") not in (1, HISTORY_VERSION):
         return None
+    metrics_left_out, scores_left_out = (_RECOUNTED_METRICS, _RECOUNTED_SCORES) if data["version"] == 1 else ((), ())
     try:
         stocks = {
             str(ticker): StockRecord(
                 last_close=item.get("last_close"),
                 one_week=item.get("one_week"),
-                metrics=dict(item.get("metrics") or {}),
+                metrics={k: v for k, v in (item.get("metrics") or {}).items() if k not in metrics_left_out},
                 short_interest=item.get("short_interest"),
                 insider_buyers=int(item.get("insider_buyers") or 0),
-                scores={str(k): int(v) for k, v in (item.get("scores") or {}).items()},
+                scores={str(k): int(v) for k, v in (item.get("scores") or {}).items() if k not in scores_left_out},
                 coming_report=_coming_report(item.get("coming_report")),
             )
             for ticker, item in (data.get("stocks") or {}).items()
@@ -131,7 +135,7 @@ def _from_dict(data: dict) -> WeekRecord | None:
             prices_as_of=str(data.get("prices_as_of") or ""),
             stocks=stocks,
         )
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError):
         return None
 
 
