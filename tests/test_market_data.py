@@ -1,8 +1,10 @@
 import unittest
+from datetime import date
 from unittest.mock import patch
 import pandas as pd
 from weekly_close.market_data import (
     calculate_price_change,
+    calculate_week_change,
     clear_history_cache,
     fetch_history,
     fetch_stock_metrics,
@@ -33,10 +35,23 @@ class TestDataFetcher(unittest.TestCase):
         self.assertAlmostEqual(calculate_price_change(history, 1), 0.038461538461538464)
         self.assertAlmostEqual(calculate_price_change(history, 5), 0.35)
 
+    def test_one_week_in_a_week_with_holidays_counts_from_the_week_before(self):
+        days = pd.DatetimeIndex(["2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"])
+        history = pd.DataFrame({"Close": [90.0, 95.0, 100.0, 101.0, 102.0, 110.0]}, index=days)
+        # Closed on 24 and 25 December: on Sunday the week starts from Friday the 18th.
+        self.assertAlmostEqual(calculate_week_change(history, date(2026, 12, 27)), 0.10)
+        # On the Wednesday itself it is a week back, as on any weekday.
+        self.assertAlmostEqual(calculate_week_change(history, date(2026, 12, 23)), 110 / 90 - 1)
+
+    def test_one_week_the_monday_before_trading_starts_is_last_week(self):
+        history = pd.DataFrame(
+            {"Close": [100.0, 1.0, 1.0, 1.0, 1.0, 105.0]}, index=pd.bdate_range("2026-11-27", periods=6))
+        self.assertAlmostEqual(calculate_week_change(history, date(2026, 12, 7)), 0.05)
+
     def test_summarize_performance_with_enough_history(self):
         history = pd.DataFrame(
             {"Close": [100.0, 105.0, 110.0, 115.0, 120.0, 125.0]},
-            index=pd.date_range("2026-01-01", periods=6, freq="D"),
+            index=pd.bdate_range("2026-11-27", periods=6),
         )
         perf = summarize_performance(history)
         self.assertAlmostEqual(perf["today"], 0.041666666666666664)
