@@ -17,7 +17,7 @@ from weekly_close.report.model import (
     StockSnapshot,
     WeeklyReport,
 )
-from weekly_close.report.render import price_series, render_html
+from weekly_close.report.render import price_series, render_html, summary_beside_figures
 from weekly_close.report.sparkline import sparkline_points, sparkline_svg
 from weekly_close.web.__main__ import main
 from weekly_close.web.site import add_edition, build_site, load_editions, open_edition, week_slug
@@ -77,6 +77,15 @@ class SparklineTests(unittest.TestCase):
     def test_too_short_is_empty(self):
         self.assertEqual(sparkline_svg([1.0]), "")
         self.assertEqual(sparkline_svg(None), "")
+
+
+class SummaryTests(unittest.TestCase):
+    def test_what_the_figures_show_is_not_said_again(self):
+        report = _report(49)
+        report.week_summary += ["**Your watchlist:** 1 of 1 stock rose this week.", "**Over six months:** ABC.ST leads."]
+        self.assertEqual(summary_beside_figures(report), ["**Over six months:** ABC.ST leads."])
+        report.indexes, report.overview = [], []
+        self.assertEqual(len(summary_beside_figures(report)), 3)
 
 
 class OverviewSeriesTests(unittest.TestCase):
@@ -340,8 +349,23 @@ class TestStockCards(unittest.TestCase):
         self.assertNotIn("<li><span>EV/EBIT</span>", page)
         self.assertRegex(page, "Not available: .*EV/EBIT")
         self.assertNotIn("AI outlook", page)
-        stock.outlook.summary = "Margins are rising."
-        self.assertIn("<h3>AI outlook</h3>", render_web_edition(report))
+
+    def test_ai_summary_is_on_the_card_and_the_rest_folded(self):
+        from weekly_close.report.model import Outlook
+        from weekly_close.report.render import render_web_edition
+
+        report = self._card_report()
+        stock = report.stocks[0]
+        stock.outlook_requested = True
+        stock.outlook = Outlook(summary="Margins are <rising>.", strengths="Low debt.", risks="Weak demand.")
+        page = render_web_edition(report)
+        face, folded = page[page.index('class="card"'):].split("<details", 1)
+        self.assertIn('AI summary <span class="hint">can be wrong</span>', face)
+        self.assertIn("<p>Margins are &lt;rising&gt;.</p>", face)
+        self.assertNotIn("Low debt.", face)
+        self.assertIn("<h3>AI outlook</h3>", folded)
+        self.assertIn("Low debt.", folded)
+        self.assertEqual(page.count("Margins are"), 1)
 
     def test_prices_before_the_close_say_so(self):
         from weekly_close.report.render import prices_line

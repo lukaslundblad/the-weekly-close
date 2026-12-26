@@ -47,11 +47,11 @@ def alert_lines(report: WeeklyReport) -> list[str]:
             continue
         usual = volatility / math.sqrt(52)
         if usual > 0 and abs(week) >= UNUSUAL_MOVE_RATIO * usual:
-            moves.append((abs(week) / usual, f"{stock.ticker} {week * 100:+.1f}% this week, {abs(week) / usual:.1f}x its usual move"))
+            moves.append((abs(week) / usual, f"{stock.name or stock.ticker} {week * 100:+.1f}% this week, {abs(week) / usual:.1f}x its usual move"))
     lines = [text for _, text in sorted(moves, reverse=True)]
     for stock in report.stocks:
-        if stock.insider_buying is not None and stock.insider_buying.cluster:
-            lines.append(f"{stock.ticker}: {stock.insider_buying.people} insiders bought shares")
+        if stock.insider_buying is not None and stock.insider_buying.new_cluster:
+            lines.append(f"{stock.name or stock.ticker}: {stock.insider_buying.people} insiders bought shares")
     for move in report.world.moves:
         flag = world_flag(move, report.world.threshold)
         if flag:

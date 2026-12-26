@@ -216,5 +216,12 @@ class RenderTests(unittest.TestCase):
         self.assertLessEqual(targets, ids)
 
 
+class TestInvestmentCompany(unittest.TestCase):
+    def test_a_low_pe_is_not_called_low_expectations(self):
+        text = explain.pe_line(6.1, "SEK", 22.1, investment_company=True)
+        self.assertIn("says little", text)
+        self.assertNotIn("expects little growth", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,11 +23,14 @@ from weekly_close.company_data import (
     fetch_insider_transactions,
     fetch_ticker_news,
 )
-from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
+from weekly_close.fi_registers import Registers, load_registers, save_registers_state
+from weekly_close.dividends import fetch_dividends
+from weekly_close.beta import fetch_beta
 from weekly_close.estimates import fetch_estimates
-from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
-from weekly_close.history import apply_history
-from weekly_close.llm.client import LLMUnavailableError, generate_ai_outlook
+from weekly_close.first_look import fetch_first_look
+from weekly_close.fundamentals import MOMENTUM_HISTORY_DAYS, fetch_fundamentals, fetch_momentum
+from weekly_close.history import announced_reports, apply_history, stocks_seen_before
+from weekly_close.llm.client import LLMUnavailableError, explain_error, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
     fetch_index_data,
@@ -37,8 +40,12 @@ from weekly_close.market_data import (
     summarize_performance,
 )
 from weekly_close import run_summary, yahoo
+from weekly_close.peers import fetch_peers
 from weekly_close.rates import fetch_rates
+from weekly_close.results import add_own_eps, fetch_next_report, latest_results
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
+from weekly_close.news.company_pages import fetch_company_page_releases
+from weekly_close.news.yahoo_press import fetch_yahoo_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.report.formatting import (  # noqa: F401  (re-exported for callers and tests)
@@ -51,11 +58,12 @@ from weekly_close.report.formatting import (  # noqa: F401  (re-exported for cal
 )
 from weekly_close.report.model import (
     AnalystRatings,
+    ComingReport,
     Company,
     Event,
     IndexSnapshot,
     InsiderBuying,
-    InsiderPurchase,
+    UsCfoList,
     InsiderTrade,
     Metrics,
     NewsItem,
@@ -67,18 +75,25 @@ from weekly_close.report.model import (
     ShortInterest,
     StockSnapshot,
     WeeklyReport,
+    YearReview,
     WorldMarkets,
 )
+from weekly_close.report.insiders import insider_buying
 from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
+from weekly_close.report.year import this_year_change, year_review, year_to_review
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
 from weekly_close.report.clean import clean
+from weekly_close.report.dividends import table_yield
+from weekly_close.report.results import weekly_text
 from weekly_close.report.scorecard import apply_scorecards, apply_signals
+from weekly_close.report.splits import split_from
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
 from weekly_close.sectors import classify as classify_sector, extract_lens
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
 from weekly_close.storage import save_report, save_report_file
+from weekly_close import us_cfo
 from weekly_close.thesis import check as check_thesis
 from weekly_close.watchlist import load_watchlist
 from weekly_close.world import fetch_world_markets
@@ -95,8 +110,9 @@ def _short_summary(text: str | None, max_chars: int = 240) -> str | None:
     """First sentence of a company description, capped in length."""
     if not text:
         return None
-    first = re.split(r"(?<=[.!?])\s+", text.strip(), maxsplit=1)[0]
-    return first if len(first) <= max_chars else first[: max_chars - 3].rstrip() + "..."
+    # A lower-case word after the full stop is the same sentence: "Apple Inc. designs ...".
+    first = re.split(r"(?<=[a-z0-9)%][.!?])\s+(?=[A-Z])", text.strip(), maxsplit=1)[0]
+    return first if len(first) <= max_chars else first[: max_chars - 3].rsplit(" ", 1)[0].rstrip(",") + "..."
 
 
 def analyst_ratings(records: list[dict]) -> AnalystRatings | None:
@@ -156,6 +172,22 @@ def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRel
         )
         for published, release in shown
     ], note
+
+
+def mark_new_releases(
+    ticker: str, releases: list[PressRelease], note: str | None, seen: SeenNews | None = None
+) -> None:
+    """Mark the releases no earlier report showed, and remember them all.
+
+    With a ``note`` the one release shown is an old one, there so the section
+    isn't empty: it is remembered but never marked as new.
+    """
+    if seen is None:
+        return
+    items = [{"title": release.title, "link": release.link, "day": release.day} for release in releases]
+    for release, item in zip(releases, items, strict=True):
+        release.is_new = note is None and seen.is_new_release(ticker, item)
+    seen.remember_releases(ticker, items, date.today())
 
 
 INDEX_LABELS = {"swedish": "Sweden", "us": "United States"}
@@ -253,11 +285,19 @@ def collect_indexes() -> list[IndexSnapshot]:
                 label=label,
                 name=INDEX_SYMBOL_NAMES.get(best_symbol, best_symbol),
                 symbol=best_symbol,
-                performance=Performance(**performance),
+                performance=Performance(**performance, this_year=_this_year(best_symbol)),
                 chart=plot_recent_history(best_history, best_symbol),
             )
         )
     return indexes
+
+
+def _this_year(symbol: str) -> float | None:
+    try:
+        return this_year_change(fetch_stock_data(symbol, YEAR_HISTORY_DAYS), date.today())
+    except Exception as exc:  # A line less, not a section less.
+        log.warning("no change this year for %s: %r", symbol, exc)
+        return None
 
 
 def collect_week_summary(tickers: Iterable[str]) -> list[str]:
@@ -292,6 +332,23 @@ def collect_week_summary(tickers: Iterable[str]) -> list[str]:
         log.warning("could not build the week summary: %r", exc)
         run_summary.section_failed("week summary")
         return []
+
+
+# Trading days of prices that hold a whole calendar year and the close before it; the same as momentum asks
+# for, so nothing extra is fetched.
+YEAR_HISTORY_DAYS = MOMENTUM_HISTORY_DAYS
+
+
+def collect_year_review(tickers: Iterable[str], today: date) -> YearReview | None:
+    """The year that just ended, in the first report of a new one; None in every other report."""
+    year = year_to_review(today)
+    if year is None:
+        return None
+    histories = {ticker: fetch_stock_data(ticker, YEAR_HISTORY_DAYS) for ticker in tickers}
+    currencies = {ticker: fetch_stock_metrics(ticker).get("currency") for ticker in histories}
+    symbol, history = _select_best_index_history("swedish", INDEX_SYMBOLS["swedish"])
+    index = fetch_stock_data(symbol, YEAR_HISTORY_DAYS) if history is not None else None
+    return year_review(year, histories, currencies, INDEX_SYMBOL_NAMES.get(symbol, symbol), index)
 
 
 def last_trading_day(day: date) -> date:
@@ -440,29 +497,15 @@ def _insider_trades(records: list[dict]) -> list[InsiderTrade]:
     ]
 
 
-# Insider purchases shown per stock (the cluster count uses all of them).
-INSIDER_PURCHASES_SHOWN = 5
-
-
-def _insider_buying(summary) -> InsiderBuying | None:
-    if summary is None:
-        return None
-    return InsiderBuying(
-        purchases=[
-            InsiderPurchase(
-                day=p.trade_date,
-                person=p.person,
-                role=p.role,
-                shares=p.shares,
-                price=p.price,
-                currency=p.currency,
-                value=p.value,
-            )
-            for p in summary.purchases[:INSIDER_PURCHASES_SHOWN]
-        ],
-        people=summary.people,
-        cluster=summary.cluster,
-        window_days=INSIDER_WINDOW_DAYS,
+def _insider_buying(summary, history, metrics: dict, today: date) -> InsiderBuying | None:
+    """The stock's insider purchases, set against its price."""
+    closes = history["Close"].dropna()
+    return insider_buying(
+        summary,
+        today,
+        price=float(closes.iloc[-1]),
+        high=metrics.get("fifty_two_week_high"),
+        closes={day.date().isoformat(): float(close) for day, close in closes.items()},
     )
 
 
@@ -497,6 +540,9 @@ def collect_stock(
     include_outlook: bool = False,
     seen: SeenNews | None = None,
     registers: Registers | None = None,
+    chosen_peers: Iterable[str] = (),
+    announced: ComingReport | None = None,
+    is_new: bool = False,
 ) -> StockSnapshot:
     """Everything the report shows about one stock.
 
@@ -505,6 +551,9 @@ def collect_stock(
 
     ``registers`` holds this run's Finansinspektionen data (insider
     purchases, short interest); without it those sections are left out.
+    ``chosen_peers`` are the similar companies named in the watchlist, and
+    ``announced`` the report that was still to come last week. A stock that
+    ``is_new`` on the watchlist also gets a first look at its last years.
     """
     history = fetch_stock_data(ticker, 180)
     if history is None:
@@ -519,18 +568,20 @@ def collect_stock(
         **part("metrics", lambda: fetch_stock_metrics(ticker), {}),
         **part("fundamentals", lambda: fetch_fundamentals(ticker), {}),
         "momentum_12_1": part("momentum", lambda: fetch_momentum(ticker), None),
+        "beta": part("beta", lambda: fetch_beta(ticker), None),
     }
     performance = summarize_performance(history)
     stock = StockSnapshot(
         ticker=ticker,
         currency=metrics.get("currency"),
         last_close=float(history["Close"].dropna().iloc[-1]),
-        performance=Performance(**performance),
+        performance=Performance(**performance, this_year=_this_year(ticker)),
         context=part("price context", lambda: price_context_lines(history, metrics), []),
         chart=part("price chart", lambda: plot_recent_history(history, ticker), None),
         metrics=part("metrics table", lambda: _metrics(metrics, history), Metrics()),
     )
 
+    stock.split = part("share split", lambda: split_from(history, date.today()), None)
     news = part("news", lambda: fetch_ticker_news(ticker, max_items=3), [])
     stock.news = part("news", lambda: news_items(ticker, news, seen), [])
 
@@ -549,14 +600,38 @@ def collect_stock(
         if search_name
         else []
     )
+
+    def none_recent() -> bool:
+        return not part("press releases", lambda: select_press_releases(press_releases)[0], [])
+
+    if none_recent():
+        # Not on Cision, or no longer (its search still finds releases from
+        # years ago): a few companies are read from their own pages.
+        press_releases = part(
+            "press releases",
+            lambda: fetch_company_page_releases(
+                ticker, max_items=PRESS_RELEASE_FETCH_LIMIT, fetch_content=include_outlook
+            ),
+            [],
+        )
+    if search_name and none_recent():
+        # Yahoo has what the company sent through a newswire.
+        press_releases = part(
+            "press releases",
+            lambda: fetch_yahoo_press_releases(search_name, ticker, max_items=PRESS_RELEASE_FETCH_LIMIT),
+            [],
+        )
     stock.press_releases, stock.press_note = part(
         "press releases", lambda: select_press_releases(press_releases), ([], None)
     )
+    part("press releases", lambda: mark_new_releases(ticker, stock.press_releases, stock.press_note, seen), None)
     stock.company = part("company profile", lambda: _company(snapshot), Company())
     stock.name = search_name
     if registers is not None:
         stock.insider_buying = part(
-            "insider purchases", lambda: _insider_buying(registers.insiders(snapshot.get("name"))), None
+            "insider purchases",
+            lambda: _insider_buying(registers.insiders(snapshot.get("name")), history, metrics, registers.today),
+            None,
         )
         stock.short_interest = part(
             "short interest", lambda: _short_interest(registers.short_interest(ticker, snapshot.get("name"))), None
@@ -576,7 +651,20 @@ def collect_stock(
         lambda: [line for item in fetch_earnings_calendar(ticker, max_items=3) for line in _earnings_lines(item)],
         [],
     )
+    stock.coming_report = part("next report", lambda: fetch_next_report(ticker, date.today()), None)
+    stock.results = part("results", lambda: _results(stock, announced, history), None)
     stock.estimates = part("estimates", lambda: fetch_estimates(ticker), None)
+    if stock.estimates is not None:
+        part("company's own EPS", lambda: add_own_eps(ticker, stock.estimates.surprise), None)
+    stock.dividends = part("dividends", lambda: fetch_dividends(ticker), None)
+    if (paid := part("dividend yield", lambda: table_yield(stock), None)) is not None:
+        stock.metrics.dividend_yield = paid  # one yield everywhere, from what was really paid
+    if is_new:
+        stock.first_look = part("first look", lambda: fetch_first_look(ticker), None)
+    kind = part(
+        "sector", lambda: classify_sector(ticker, snapshot.get("sector"), snapshot.get("industry")), None
+    )
+    stock.peers = part("similar companies", lambda: fetch_peers(ticker, chosen_peers, kind), None)
 
     if include_outlook:
         stock.sector_lens = part(
@@ -584,9 +672,18 @@ def collect_stock(
         )
         stock.outlook_requested = True
         stock.outlook = part(
-            "AI outlook", lambda: _outlook(ticker, metrics, performance, news, ownership, press_releases), None
+            "AI outlook", lambda: _outlook(ticker, metrics, performance, news, ownership, press_releases, search_name), None
         )
     return stock
+
+
+def _results(stock: StockSnapshot, announced: ComingReport | None, history) -> str | None:
+    """The past week's quarterly report in sentences."""
+    results = latest_results(
+        stock.ticker, stock.name or stock.ticker, announced, stock.coming_report, stock.press_releases,
+        history["Close"], date.today(),
+    )
+    return weekly_text(results) if results else None
 
 
 def _sector_lens(ticker, snapshot, press_releases, price):
@@ -610,12 +707,16 @@ def _sector_lens(ticker, snapshot, press_releases, price):
     )
 
 
-def _outlook(ticker, metrics, performance, news, ownership, press_releases) -> Outlook | None:
+def _outlook(ticker, metrics, performance, news, ownership, press_releases, name=None) -> Outlook | None:
     """The AI outlook, or None when the model is unavailable."""
-    # Press release headlines and text give the LLM the company's own news.
+    # Press release headlines and text give the LLM the company's own news. Cision's
+    # search can return releases from years ago, which would read as current.
+    oldest = (date.today() - timedelta(days=PRESS_RELEASE_STALE_DAYS)).isoformat()
+    press_releases = [pr for pr in press_releases if (pr.get("pubDate") or "")[:10] >= oldest]
     press_texts = [pr["content"] for pr in press_releases if pr.get("content")]
     llm_news = list(news) + [
-        {"title": pr.get("title"), "publisher": "company press release"} for pr in press_releases
+        {"title": pr.get("title"), "publisher": "company press release", "published": pr.get("pubDate")}
+        for pr in press_releases
     ]
     try:
         fields = generate_ai_outlook(
@@ -626,9 +727,11 @@ def _outlook(ticker, metrics, performance, news, ownership, press_releases) -> O
             ownership,
             prior_texts=press_texts,
             cache_path=LLM_CACHE_PATH,
+            company=name,
+            today=date.today(),
         )
     except LLMUnavailableError as exc:
-        log.warning("%s: AI outlook unavailable: %s", ticker, str(exc)[:200])
+        log.warning("%s: AI outlook unavailable. %s", ticker, explain_error(exc))
         run_summary.outlook("unavailable")
         return None
     return Outlook(
@@ -645,7 +748,13 @@ def build_markdown_section(ticker: str, include_outlook: bool = False, seen: See
 
 
 def _collect_stock_safely(
-    ticker: str, include_outlook: bool, seen: SeenNews | None = None, registers: Registers | None = None
+    ticker: str,
+    include_outlook: bool,
+    seen: SeenNews | None = None,
+    registers: Registers | None = None,
+    chosen_peers: Iterable[str] = (),
+    announced: ComingReport | None = None,
+    is_new: bool = False,
 ) -> StockSnapshot:
     """Collect one stock; an unexpected error affects only that stock.
 
@@ -654,7 +763,10 @@ def _collect_stock_safely(
     """
     started = time.monotonic()
     try:
-        stock = collect_stock(ticker, include_outlook=include_outlook, seen=seen, registers=registers)
+        stock = collect_stock(
+            ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen_peers,
+            announced=announced, is_new=is_new,
+        )
         run_summary.stock_done(ticker, ok=True)
         log.info("%s done in %.0f s", ticker, time.monotonic() - started)
         return stock
@@ -674,9 +786,10 @@ STOCK_WORKERS = 4
 PREFETCH_SECONDS_PER_STOCK = 90
 STOCK_SECONDS = 300
 STAGE_SECONDS = 180
+US_CFO_SECONDS = us_cfo.WAIT_SECONDS + 120  # the filings, then a price for each company
 
 
-def _stage(label: str, fn, fallback):
+def _stage(label: str, fn, fallback, timeout: float | None = None):
     """Run one overview stage with a progress line and a time limit.
 
     A stage that runs out of time is counted as failed in the run summary and
@@ -689,7 +802,7 @@ def _stage(label: str, fn, fallback):
         return fallback()
 
     try:
-        return call_with_deadline(fn, timeout=STAGE_SECONDS, on_timeout=timed_out, name=label)
+        return call_with_deadline(fn, timeout=timeout or STAGE_SECONDS, on_timeout=timed_out, name=label)
     except Exception as exc:
         log.warning("%s failed: %r", label, exc)
         run_summary.section_failed(label)
@@ -767,6 +880,7 @@ def new_report(generated: datetime) -> WeeklyReport:
 def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyReport:
     """Everything the report shows, as data. Never raises for a failing source."""
     log.info("Prices for %d stock(s)...", len(tickers))
+    filings = us_cfo.start(date.today())  # takes minutes, so it runs beside everything below
     prefetch_prices(tickers)
     generated = datetime.now()
     report = new_report(generated)
@@ -776,6 +890,7 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
         lambda: report.prices_as_of,
     )
     report.week_summary = _stage("The week in two minutes", lambda: collect_week_summary(tickers), list)
+    report.year = _stage("The year", lambda: collect_year_review(tickers, generated.date()), lambda: None)
     report.world = _stage("World markets", fetch_world_markets, lambda: WorldMarkets(failed=True))
     rates_day = last_trading_day(generated.date())
     report.rates = _stage("Swedish rates", lambda: fetch_rates(rates_day), lambda: None)
@@ -798,15 +913,27 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
         lambda: _expect(collect_registers(), Registers(today=today)),
         lambda: Registers(today=today),
     )
+    chosen = _chosen_peers()
+    slug = f"{report.week_year:04d}-{report.week:02d}"
+    announced = _stage("Last week's report dates", lambda: _expect(announced_reports(slug), {}), dict)
+    # Not a set: no earlier week is stored, so no stock can be called new.
+    known = _stage("New stocks", lambda: stocks_seen_before(slug), lambda: None)
     log.info("Stock sections (%d at a time)...", STOCK_WORKERS)
     report.stocks = map_with_deadline(
-        lambda ticker: _collect_stock_safely(ticker, include_outlook=include_outlook, seen=seen, registers=registers),
+        lambda ticker: _collect_stock_safely(
+            ticker, include_outlook=include_outlook, seen=seen, registers=registers, chosen_peers=chosen.get(ticker, ()),
+            announced=announced.get(ticker), is_new=isinstance(known, set) and ticker not in known,
+        ),
         tickers,
         workers=STOCK_WORKERS,
         timeout=STOCK_SECONDS,
         on_timeout=_stock_timed_out,
     )
     _save_seen_safely(seen)
+    if filings is not None:
+        report.us_cfo = _stage(
+            "US finance chiefs", lambda: collect_us_cfo(filings), lambda: UsCfoList(failed=True), timeout=US_CFO_SECONDS
+        )
     _step("Short interest state", lambda: save_registers_state(registers))
     # Everything below reads the collected data, so it is made safe to read first.
     clean(report)
@@ -819,6 +946,15 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     report.week_summary.extend(thesis_lines(report.stocks))
     report.problems = run_summary.problems()
     return report
+
+
+def _chosen_peers() -> dict[str, tuple[str, ...]]:
+    """The similar companies named in the watchlist file, by stock; an unreadable file names none."""
+    try:
+        return {entry.ticker: entry.peers for entry in load_watchlist()}
+    except Exception as exc:
+        log.warning("could not read similar companies from the watchlist: %r", exc)
+        return {}
 
 
 def thesis_lines(stocks: list[StockSnapshot]) -> list[str]:
@@ -854,9 +990,17 @@ def collect_registers() -> Registers:
     return registers
 
 
+def collect_us_cfo(filings: us_cfo.Reading) -> UsCfoList:
+    """The week's American CFO purchases, once the filings are read."""
+    found = filings.result()
+    if found.failed:
+        run_summary.section_failed("US finance chiefs")
+    return found
+
+
 def _cluster_lines(stocks: list[StockSnapshot]) -> list[str]:
     """The summary line naming stocks where several insiders bought."""
-    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.cluster]
+    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.new_cluster]
     if not clustered:
         return []
     clusters = [(stock.ticker, stock.insider_buying.people) for stock in clustered]

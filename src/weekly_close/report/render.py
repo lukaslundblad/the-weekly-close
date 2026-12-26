@@ -34,8 +34,15 @@ from weekly_close.report.formatting import (
 from weekly_close.report.explain import AUDIENCES, Explanation, explain_report, terms_used
 from weekly_close.report.glossary import load_glossary
 from weekly_close.report.html import BEGINNER_STYLE, STYLE, WEB_STYLE, color_changes
+from weekly_close.report import dividends as dividend_words
+from weekly_close.report import first_look as first_look_words
+from weekly_close.report import peers as peer_words
+from weekly_close.report.insiders import buying_text
+from weekly_close.report.results import results_text
 from weekly_close.report.model import Event, StockSnapshot, WeeklyReport, WorldMarkets, WorldMove
 from weekly_close.report.sparkline import sparkline_svg
+from weekly_close.report.spread import spread_lines
+from weekly_close.report.year import year_lines, year_note
 from weekly_close.world import format_world_change, format_world_last, world_flag
 
 # English names, independent of the computer's locale setting.
@@ -85,8 +92,9 @@ def headline(stock: StockSnapshot) -> str:
 def quiet_week(report: WeeklyReport) -> str:
     """The "Signals this week" line when there are none; says what could not be checked."""
     kinds = "large moves, new highs or lows, or financial reports"
-    text = f"Nothing stood out among your stocks this week: no {'' if report.insiders_failed else 'insider buying, '}{kinds}."
-    if report.insiders_failed:
+    silent = report.insiders_failed
+    text = f"Nothing stood out among your stocks this week: no {'' if silent else 'insider buying, '}{kinds}."
+    if silent:
         text += " Insider purchases could not be checked: Finansinspektionen's register did not answer."
     unchecked = [stock.ticker for stock in report.stocks if not stock.has_prices]
     if unchecked:
@@ -100,6 +108,17 @@ def summary_parts(line: str) -> tuple[str, str]:
     if match is None:
         return "", line
     return match.group(1), match.group(2)[:1].upper() + match.group(2)[1:]
+
+
+def summary_beside_figures(report: WeeklyReport) -> list[str]:
+    """The two-minute summary without the lines that ``key_figures`` already shows above it."""
+    shown = {figure.name for figure in key_figures(report)}
+    repeated = set()
+    if any(index.name in shown for index in report.indexes):
+        repeated.add("Markets this week")
+    if WATCHLIST_FIGURE in shown:
+        repeated.add("Your watchlist")
+    return [line for line in report.week_summary if summary_parts(line)[0] not in repeated]
 
 
 def stock_names(report: WeeklyReport) -> dict[str, str]:
@@ -153,6 +172,9 @@ class KeyFigure:
     note: str
 
 
+WATCHLIST_FIGURE = "Your stocks, average"
+
+
 def key_figures(report: WeeklyReport) -> list[KeyFigure]:
     """The week in four numbers: the two indexes, the watchlist's average and the dollar in kronor."""
     figures = [
@@ -163,7 +185,7 @@ def key_figures(report: WeeklyReport) -> list[KeyFigure]:
     weeks = [row.one_week for row in report.overview if row.one_week is not None]
     if weeks:
         risers = sum(1 for week in weeks if week > 0)
-        figures.append(KeyFigure("Your stocks, average", sum(weeks) / len(weeks), f"{risers} of {len(weeks)} rose"))
+        figures.append(KeyFigure(WATCHLIST_FIGURE, sum(weeks) / len(weeks), f"{risers} of {len(weeks)} rose"))
     dollar = next((move for move in report.world.moves if move.symbol == "SEK=X" and move.week is not None), None)
     if dollar is not None:
         figures.append(KeyFigure(dollar.name, dollar.week, f"now {format_world_last(dollar)}"))
@@ -215,7 +237,9 @@ def surprise_text(value: float | None) -> str:
         return "in line"
     if abs(value) >= 1:  # an estimate near zero makes the percentage meaningless ("an 808.4% miss")
         return f"far {'above' if value > 0 else 'below'} it"
-    return f"a {abs(value) * 100:.1f}% {'beat' if value > 0 else 'miss'}"
+    percent = f"{abs(value) * 100:.1f}%"
+    article = "an" if percent.startswith(("8", "11.", "18.")) else "a"
+    return f"{article} {percent} {'beat' if value > 0 else 'miss'}"
 
 
 def revision_text(change: float) -> str:
@@ -307,6 +331,10 @@ def _environment(autoescape: bool) -> jinja2.Environment:
     env.filters.update(
         signed=lambda value: format_fraction(value, signed=True),
         percent=format_fraction,
+        signed_or_dash=lambda value: "–" if value is None else format_fraction(value, signed=True),
+        year_lines=year_lines,
+        spread_lines=spread_lines,
+        year_note=year_note,
         currency=format_currency,
         compact=format_compact,
         ratio=format_ratio,
@@ -330,8 +358,11 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         score_text=score_text,
         score_dots=score_dots,
         headline=headline,
+        buying_text=buying_text,
+        results_text=results_text,
         quiet_week=quiet_week,
         summary_parts=summary_parts,
+        summary_beside_figures=summary_beside_figures,
         stock_names=stock_names,
         today_changes=today_changes,
         next_reports=next_reports,
@@ -342,16 +373,48 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         verdict=verdict,
         surprise=surprise_text,
         revision=revision_text,
+        dividend_yield=dividend_words.table_yield,
+        dividend_change=dividend_words.change,
+        dividend_years=dividend_words.years_text,
+        business_line=first_look_words.business_line,
+        first_look_lines=first_look_words.lines,
+        year_margin=first_look_words.margin,
+        buybacks=dividend_words.buybacks,
+        dividend_note=dividend_words.note,
+        dividend_trend=dividend_words.trend_text,
+        dividend_months=dividend_words.months_text,
+        dividend_next=dividend_words.next_text,
+        pays_dividend=dividend_words.pays,
         lens_value=lens_value,
         nav_gap=nav_gap,
+        peer_price=peer_words.price_line,
+        peer_business=peer_words.business_line,
+        peer_columns=peer_words.columns,
+        peer_value=peer_words.value_text,
+        peer_middle=peer_words.middle_text,
         lens_name=lambda kind: {"investment": "investment company", "property": "property company"}.get(kind, kind),
         # Plain text is escaped first; Markup (from inline_md) is already safe.
         color_changes=lambda html: Markup(color_changes(str(escape(html)))),
         email_changes=lambda html: Markup(email_changes(str(escape(html)))),
         plain=plain_text,
     )
+    env.tests["with_sales"] = first_look_words.has_sales
+    env.tests["pays_dividend"] = dividend_words.pays
     env.globals["site_notice"] = site_notice
+    env.globals.update(us_cfo_intro=US_CFO_INTRO, us_cfo_caution=US_CFO_CAUTION)
     return env
+
+
+# What the list is, and what the test behind it (docs/insider-research.md) can and can't say.
+US_CFO_INTRO = (
+    "American companies whose finance chief (CFO) bought the company's shares in the last seven days. "
+    "You don't follow these: they are names to look into, not tips."
+)
+US_CFO_CAUTION = (
+    "In our test of 2006 to 2026, shares like these did on average about 3% better than similar ones over the next "
+    "three months, before trading costs. Almost half did worse, and companies that have since left the market are "
+    "missing from the test, so the real figure may be lower."
+)
 
 
 def site_notice() -> str:
@@ -501,11 +564,16 @@ EMAIL_COMING_UP_LIMIT = 5
 
 def _email_context(report: WeeklyReport, edition_url: str | None) -> dict:
     currencies = sorted({row.currency for row in report.overview if row.currency})
-    preheader = plain_text(report.week_summary[0]) if report.week_summary else ""
+    names = stock_names(report)
+    preheader = plain_text(with_names(report.week_summary[0], names)) if report.week_summary else ""
+    later = [] if report.coming_up else next_reports(report)
     return {
         "r": report,
+        "names": names,
+        "signalled": [stock for stock in report.stocks if stock.has_prices and stock.signals],
         "edition_url": edition_url,
-        "coming_up": report.coming_up[:EMAIL_COMING_UP_LIMIT],
+        "coming_up": (report.coming_up or later)[:EMAIL_COMING_UP_LIMIT],
+        "coming_later": bool(later),
         "currencies": currencies,
         "preheader": preheader,
     }
@@ -519,3 +587,43 @@ def render_email_html(report: WeeklyReport, edition_url: str | None = None) -> s
 def render_email_text(report: WeeklyReport, edition_url: str | None = None) -> str:
     """The teaser as plain text, for mail apps that don't show HTML."""
     return _env("md").get_template("email.txt.j2").render(**_email_context(report, edition_url))
+
+
+# Under every insider alert; what the backtest found is in docs/insider-signals.md.
+INSIDER_NOTE = "A reason to look closer, never a call to buy. Not investment advice."
+
+
+def render_insider_alert_html(alerts: list, today: date, web_url: str | None = None) -> str:
+    """The daily insider alert (``insider_alert.py``) as an HTML email."""
+    return _env("html").get_template("insider_alert.html.j2").render(
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE, bought=any(alert.buying for alert in alerts),
+        sources=", ".join(sorted({alert.source for alert in alerts})),
+    )
+
+
+def render_insider_alert_text(alerts: list, today: date, web_url: str | None = None) -> str:
+    """The alert as plain text, for mail apps that don't show HTML."""
+    return _env("md").get_template("insider_alert.txt.j2").render(
+        alerts=alerts, today=today, web_url=web_url, insider_note=INSIDER_NOTE, bought=any(alert.buying for alert in alerts),
+        sources=", ".join(sorted({alert.source for alert in alerts})),
+    )
+
+
+RESULTS_NOTE = (
+    "Earnings per share are counted the way analysts do, often without one-off items, so they can differ from "
+    "the report's. The first day's move is a first reaction, nothing more. Not investment advice."
+)
+
+
+def render_results_html(results: list, today: date, web_url: str | None = None) -> str:
+    """The results-day email (``results_day.py``) as HTML."""
+    return _env("html").get_template("results_day.html.j2").render(
+        results=results, today=today, web_url=web_url, results_note=RESULTS_NOTE
+    )
+
+
+def render_results_text(results: list, today: date, web_url: str | None = None) -> str:
+    """The results-day email as plain text."""
+    return _env("md").get_template("results_day.txt.j2").render(
+        results=results, today=today, web_url=web_url, results_note=RESULTS_NOTE
+    )

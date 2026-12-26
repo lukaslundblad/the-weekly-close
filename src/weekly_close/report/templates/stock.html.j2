@@ -15,6 +15,9 @@
 <li>Today: {{ change(s.performance.today) }}</li>
 <li>1 week: {{ change(s.performance.one_week) }}</li>
 <li>6 months: {{ change(s.performance.six_months) }}</li>
+{% if s.performance.this_year is not none %}
+<li>This year: {{ change(s.performance.this_year) }}</li>
+{% endif %}
 </ul>
 <p><strong>Last close{{ tip("last_close") }}:</strong> {{ s.last_close | currency(s.currency) }}</p>
 {% endif %}
@@ -32,6 +35,31 @@
 <li>{{ line }}</li>
 {% endfor %}
 </ul>
+{% endif %}
+{% if s.first_look and (not card or s.first_look.years | length > 1) %}
+{% set f = s.first_look %}
+<h3>{{ "The last years" if card else "First look: new on your list" }}{{ tip("first_look") }}</h3>
+{% if not card %}
+<ul>
+{% if s.company.summary %}
+<li>{{ s.company.summary | business_line }}</li>
+{% endif %}
+{% for line in f | first_look_lines %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if f.years | length > 1 %}
+<div class="scroll"><table class="peers">
+<thead><tr><th>Year</th>{% if f is with_sales %}<th class="num" align="right">Sales</th><th class="num" align="right">Operating margin</th>{% endif %}<th class="num" align="right">Net profit</th></tr></thead>
+<tbody>
+{% for y in f.years %}
+<tr><td>{{ y.year }}</td>{% if f is with_sales %}<td class="num" align="right">{{ y.sales | compact(f.currency) }}</td><td class="num" align="right">{{ y | year_margin | percent }}</td>{% endif %}<td class="num" align="right">{{ y.net_profit | compact(f.currency) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
 {% endif %}
 {% if s.scorecard and not card %}
 <h3>Scorecard</h3>
@@ -129,6 +157,26 @@
 </ul>
 </div>
 {% endif %}
+{% if s.peers %}
+{% set p = s.peers %}
+{% set cols = p | peer_columns %}
+<h3>Similar companies{{ tip("similar_companies") }}</h3>
+{% if not card and p | peer_price %}
+<p>{{ p | peer_price }}</p>
+{% endif %}
+<div class="scroll"><table class="peers">
+<thead><tr><th>Company</th>{% for c in cols %}<th class="num" align="right">{{ c.label }}</th>{% endfor %}</tr></thead>
+<tbody>
+<tr class="own"><td>{{ p.own.name }}</td>{% for c in cols %}<td class="num" align="right">{{ p.own | peer_value(c) }}</td>{% endfor %}</tr>
+{% for company in p.companies %}
+<tr><td>{{ company.name }}</td>{% for c in cols %}<td class="num" align="right">{{ company | peer_value(c) }}</td>{% endfor %}</tr>
+{% endfor %}
+<tr class="middle"><td>Middle of the {{ p.companies | length }}</td>{% for c in cols %}<td class="num" align="right">{{ p | peer_middle(c) }}</td>{% endfor %}</tr>
+</tbody>
+</table>
+</div>
+<p class="hint">Group: {{ p.basis }}.{% if cols | selectattr("key", "equalto", "sales_growth") | list %} Sales growth is the latest quarter against the same one a year before.{% endif %}</p>
+{% endif %}
 {% if s.sector_lens %}
 {% set lens = s.sector_lens %}
 <h3>Sector lens: {{ lens.kind | lens_name }}</h3>
@@ -138,6 +186,36 @@
 {% endfor %}
 </ul>
 <p><em>From {{ lens.source_title }} ({{ lens.source_day }}), read by the AI and checked against the quoted text.</em></p>
+{% endif %}
+{% if s.dividends %}
+{% set d = s.dividends %}
+<h3>Dividends{{ tip("dividend_growth") }}</h3>
+{% if d | pays_dividend %}
+<ul>
+{% if d.years %}
+<li>{{ d.years[-1].year }}: {{ d.years[-1].amount | currency(s.currency) }} per share{% if d.years[-1].payments > 1 %} in {{ d.years[-1].payments }} payments{% endif %}{% if d.years[-1].extra %}, and {{ d.years[-1].extra | currency(s.currency) }} extra{% endif %}{% if d | dividend_trend %} · {{ d | dividend_trend }}{% endif %}{% if d | dividend_change is not none %} ({{ change(d | dividend_change) }} on {{ d.years[-2].year }}){% endif %}</li>
+{% endif %}
+{% if d.years | length > 1 %}
+<li>Earlier: {{ d | dividend_years }}</li>
+{% endif %}
+{% if d.this_year is not none %}
+<li>So far this year: {{ d.this_year | currency(s.currency) }} per share</li>
+{% endif %}
+{% if d.payout is not none %}
+<li>Share of earnings paid out: {{ d.payout | percent }}</li>
+{% endif %}
+{% if d | buybacks %}
+<li>Bought back own shares in {{ d.buybacks_year }}: {{ d | buybacks | percent }} of its market value</li>
+{% endif %}
+{% if d.next_day %}
+<li>Next ex-dividend day: {{ d.next_day | short_date }} {{ d.next_day[:4] }}</li>
+{% elif d | dividend_months %}
+<li>Usually goes ex-dividend in {{ d | dividend_months }}{% if d.last_day %}; last on {{ d.last_day | short_date }} {{ d.last_day[:4] }}, {{ d.last_amount | currency(s.currency) }}{% endif %}</li>
+{% endif %}
+</ul>
+{% else %}
+<p>Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_date }} {{ d.last_day[:4] }}{% endif %}.{% if d | buybacks %} It bought back own shares for {{ d | buybacks | percent }} of its market value in {{ d.buybacks_year }}.{% endif %}</p>
+{% endif %}
 {% endif %}
 {% if s.news %}
 <h3>Recent news</h3>
@@ -151,7 +229,7 @@
 <h3>Press releases</h3>
 <ul>
 {% for pr in s.press_releases %}
-<li>{% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{{ pr.day }} · {% if pr.link %}<a href="{{ pr.link }}">{{ pr.title }}</a>{% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} <em>(financial report)</em>{% endif %}</li>
+<li>{% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{% if pr.is_new %}<strong>New</strong> · {% endif %}{{ pr.day }} · {% if pr.link %}<a href="{{ pr.link }}">{{ pr.title }}</a>{% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} <em>(financial report)</em>{% endif %}</li>
 {% endfor %}
 </ul>
 {% endif %}
@@ -184,15 +262,16 @@
 {% endif %}
 {% if s.insider_buying %}
 <h3>Insider purchases{{ tip("insider_purchases") }}</h3>
-{% if s.insider_buying.cluster %}
-<p><strong>Cluster buy:</strong> {{ s.insider_buying.people }} different insiders bought shares in the last {{ s.insider_buying.window_days }} days.</p>
-{% endif %}
+<p>{{ s.insider_buying | buying_text }}</p>
 <ul>
 {% for p in s.insider_buying.purchases %}
-<li>{{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}</li>
+<li>{{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}{% if p.related %}, through a relative or own company{% endif %}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}</li>
 {% endfor %}
+{% if s.insider_buying.count > s.insider_buying.purchases | length %}
+<li>and {{ s.insider_buying.count - s.insider_buying.purchases | length }} more</li>
+{% endif %}
 </ul>
-<p><em>Source: Finansinspektionen, purchases published in the last {{ s.insider_buying.window_days }} days.</em></p>
+<p><em>Source: {{ s.insider_buying.source }}, purchases published in the last {{ s.insider_buying.window_days }} days.</em></p>
 {% endif %}
 {% if s.short_interest %}
 {% set si = s.short_interest %}
@@ -202,14 +281,14 @@
 {% endif %}
 {% if s.analysts %}
 <h3>Analyst ratings{{ tip("analyst_ratings") }}</h3>
-<ul><li>{{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analysts)</li></ul>
+<ul><li>{{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analyst{{ "s" if s.analysts.total != 1 }})</li></ul>
 {% endif %}
 {% if s.estimates %}
 {% set e = s.estimates %}
 <h3>Earnings and estimates</h3>
 <ul>
 {% if e.surprise %}
-<li>Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ colored(e.surprise.surprise | direction, e.surprise.surprise | surprise) }}{% endif %}</li>
+<li>Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }}{% if e.surprise.own is not none %} as analysts count it (the company's own figure is {{ e.surprise.own | ratio }}){% endif %} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ colored(e.surprise.surprise | direction, e.surprise.surprise | surprise) }}{% endif %}</li>
 {% endif %}
 {% if e.revisions %}
 <li>Estimates for {{ e.revisions.period }}: {{ e.revisions.up_30d }} raised and {{ e.revisions.down_30d }} cut in the last 30 days{% if e.revisions.change_90d is not none %}; the average moved {{ colored(e.revisions.change_90d | signed | text_direction, e.revisions.change_90d | revision) }} in 90 days{% endif %}</li>
@@ -228,7 +307,7 @@
 {% if s.outlook_requested and not (card and s.outlook and s.outlook.rule_based) %}
 <h3>AI outlook</h3>
 {% if s.outlook %}
-{% if s.outlook.summary %}
+{% if s.outlook.summary and not card %}
 <p><strong>Summary:</strong> {{ s.outlook.summary }}</p>
 {% endif %}
 {% for label, text in [("Strengths", s.outlook.strengths), ("Risks", s.outlook.risks), ("Outlook", s.outlook.outlook)] if text %}

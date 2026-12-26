@@ -20,11 +20,17 @@ from typing import Any, get_args, get_origin, get_type_hints
 SCHEMA_VERSION = 1
 
 
+# A loss of more than ten times the sales means there is hardly any business to have a margin on:
+# Flat Capital, which invests in other companies, got -1,952,760%.
+LEAST_MARGIN = -10.0
+
+
 @dataclass
 class Performance:
     today: float | None = None
     one_week: float | None = None
     six_months: float | None = None
+    this_year: float | None = None  # None until the year's first close, and for a stock listed during it
 
 
 @dataclass
@@ -137,6 +143,7 @@ class PressRelease:
     title: str
     link: str | None
     financial_report: bool = False
+    is_new: bool = False
 
 
 @dataclass
@@ -162,7 +169,7 @@ class InsiderTrade:
 
 @dataclass
 class InsiderPurchase:
-    """One purchase of shares from Finansinspektionen's insider register."""
+    """One purchase of shares by an insider, as the register or exchange published it."""
 
     day: str  # trade date, ISO
     person: str
@@ -171,14 +178,52 @@ class InsiderPurchase:
     price: float | None
     currency: str | None
     value: float | None  # shares x price, in ``currency``
+    published: str | None = None  # when it was published, ISO; None: older reports
+    related: bool = False  # bought by a relative or company of the insider
 
 
 @dataclass
 class InsiderBuying:
     purchases: list[InsiderPurchase] = field(default_factory=list)  # newest first
     people: int = 0  # different insiders who bought in the window
-    cluster: bool = False  # several insiders bought: the strongest form of the signal
-    window_days: int = 14
+    cluster: bool = False  # several insiders bought
+    window_days: int = 30
+    count: int = 0  # purchases in the window; ``purchases`` holds the newest
+    value_sek: float | None = None  # what they add up to, roughly converted; None: no prices
+    top_role: str = ""  # "CFO", "CEO", "Deputy CEO" or "Chair" if one of them bought
+    below_high: float | None = None  # how far the price is below its 52-week high, a fraction
+    since_published: float | None = None  # price change since the first of them was published
+    is_new: bool = True  # one of them was published in the last seven days
+    source: str = "Finansinspektionen"
+
+    @property
+    def new_cluster(self) -> bool:
+        """Several insiders bought and at least one purchase is this week's news."""
+        return self.cluster and self.is_new
+
+
+@dataclass
+class CfoPurchase:
+    """An American company whose CFO bought its shares; amounts in USD."""
+
+    ticker: str
+    company: str
+    business: str  # the industry, "" when unknown
+    day: str  # the newest trade, ISO
+    value: float  # all the week's purchases together
+    paid: float  # average price per share
+    price: float  # last close
+    link: str  # the filing at the SEC
+
+
+@dataclass
+class UsCfoList:
+    """American companies outside the watchlist whose CFO bought shares this week."""
+
+    purchases: list[CfoPurchase] = field(default_factory=list)  # largest first
+    count: int = 0  # all of them; ``purchases`` holds the largest
+    failed: bool = False  # not read this week: none is then unknown
+    incomplete: bool = False  # some filings or prices could not be read
 
 
 @dataclass
@@ -246,6 +291,7 @@ class EarningsSurprise:
     actual: float  # EPS
     estimate: float  # analysts' average EPS estimate
     surprise: float | None  # (actual - estimate) / |estimate|, a fraction
+    own: float | None = None  # EPS as the company states it, when analysts count differently
 
 
 @dataclass
@@ -262,6 +308,88 @@ class Estimates:
 
     surprise: EarningsSurprise | None = None
     revisions: EstimateRevisions | None = None
+
+
+@dataclass
+class ComingReport:
+    """What is known before a quarterly report: the day, and the analysts' estimates for the quarter."""
+
+    day: str  # ISO
+    eps: float | None = None
+    eps_year_ago: float | None = None
+    revenue: float | None = None
+    revenue_year_ago: float | None = None
+
+
+@dataclass
+class DividendYear:
+    year: int
+    amount: float  # per share, the year's ordinary payments together
+    payments: int = 1
+    extra: float = 0.0  # a one-off payment on top, not in ``amount``
+
+
+@dataclass
+class Dividends:
+    """Dividends per share from Yahoo (``dividends.py``), in the stock's currency, by ex-dividend date."""
+
+    years: list[DividendYear] = field(default_factory=list)  # finished years, oldest first; empty: pays none
+    this_year: float | None = None  # paid so far, while the current year is not finished
+    last_day: str | None = None  # the latest ex-dividend day, ISO
+    last_amount: float | None = None
+    next_day: str | None = None  # the next one when it has been announced, ISO
+    months: list[int] = field(default_factory=list)  # months of the latest finished year's ex-dividend days
+    payout: float | None = None  # dividends / earnings, a fraction
+    buybacks: float | None = None  # own shares bought in the latest financial year, less new ones, / market value
+    buybacks_year: int | None = None
+    reports_in: str | None = None  # the accounts' currency when it isn't the share's
+
+
+@dataclass
+class BusinessYear:
+    year: int  # the financial year's last month falls in it
+    sales: float | None = None
+    operating_profit: float | None = None
+    net_profit: float | None = None
+
+
+@dataclass
+class FirstLook:
+    """The last years of a stock that is new on the watchlist (``first_look.py``)."""
+
+    years: list[BusinessYear] = field(default_factory=list)  # oldest first
+    currency: str | None = None  # of the yearly numbers
+    shares_change: float | None = None  # a fraction, over those years; None: unknown, or split since
+    price_years: float | None = None
+    price_change: float | None = None  # a fraction, with dividends
+    worst_fall: float | None = None  # a negative fraction, from an earlier high
+    index_name: str | None = None
+    index_change: float | None = None
+    index_dividends: bool = False  # whether the index counts its companies' dividends
+
+
+@dataclass
+class PeerCompany:
+    """One company's numbers for the comparison, all from the same Yahoo fields (``peers.py``)."""
+
+    ticker: str
+    name: str
+    pe_ratio: float | None = None
+    ev_to_ebitda: float | None = None
+    price_to_book: float | None = None
+    operating_margin: float | None = None  # a fraction, last 12 months
+    sales_growth: float | None = None  # a fraction, latest quarter on the same one last year
+    return_on_equity: float | None = None  # a fraction
+
+
+@dataclass
+class PeerComparison:
+    """The stock next to similar companies."""
+
+    own: PeerCompany
+    companies: list[PeerCompany] = field(default_factory=list)
+    basis: str = ""  # what makes them similar: "car makers", "your own choice"
+    kind: str = ""  # "investment", "financial" or other: which numbers are worth comparing
 
 
 @dataclass
@@ -282,6 +410,12 @@ class SectorLens:
     source_day: str  # ISO date of the report's release
     figures: list[LensFigure] = field(default_factory=list)
     price_to_nav: float | None = None  # negative: discount to NAV
+
+
+@dataclass
+class Split:
+    day: str  # the first day the share trades in its new form, ISO
+    ratio: float  # new shares per old one: 4.0, or 0.1 for ten old shares into one
 
 
 @dataclass
@@ -308,6 +442,10 @@ class StockSnapshot:
     analysts: AnalystRatings | None = None
     earnings: list[str] = field(default_factory=list)
     estimates: Estimates | None = None  # None: Yahoo has no surprise or revision data
+    coming_report: ComingReport | None = None  # kept in the history, so next week can compare with it
+    results: str | None = None  # the past week's quarterly report in sentences; None: no report
+    first_look: FirstLook | None = None  # None: not new on the watchlist
+    dividends: Dividends | None = None  # None: not known; without years: the company pays none
     outlook_requested: bool = False
     outlook: Outlook | None = None  # None with outlook_requested: unavailable
     # Sentences on the numbers that moved since an earlier stored week (``history.py``).
@@ -316,11 +454,37 @@ class StockSnapshot:
     scorecard: list[Score] = field(default_factory=list)  # empty: no prices, or reports before the scorecard
     signals: list[str] = field(default_factory=list)  # this week's events, plain sentences
     thesis: Thesis | None = None  # None: no thesis in the watchlist
+    split: Split | None = None  # a share split in the last 60 days
+    peers: PeerComparison | None = None  # None: too few similar companies with numbers
     sector_lens: SectorLens | None = None  # investment companies, property companies and banks only
 
     @property
     def has_prices(self) -> bool:
         return self.error is None
+
+
+@dataclass
+class YearStock:
+    """One stock's year (``report/year.py``). Changes include dividends."""
+
+    ticker: str
+    currency: str | None = None
+    change: float | None = None  # None: no prices for the whole year
+    best_week: float | None = None
+    best_week_end: str | None = None  # that week's last trading day, ISO
+    worst_week: float | None = None
+    worst_week_end: str | None = None
+    dividends: float | None = None  # per share, by ex-dividend day
+
+
+@dataclass
+class YearReview:
+    """The look back at a finished year, in the first report of the next one."""
+
+    year: int
+    stocks: list[YearStock] = field(default_factory=list)  # best first
+    index_name: str | None = None
+    index_change: float | None = None  # without dividends
 
 
 @dataclass
@@ -330,6 +494,7 @@ class WeeklyReport:
     week_year: int
     prices_as_of: str  # ISO date of the last trading day
     week_summary: list[str] = field(default_factory=list)
+    year: YearReview | None = None  # only in the first report of a new year
     world: WorldMarkets = field(default_factory=WorldMarkets)
     rates: RatesPanel | None = None  # None: reports from before the rates panel
     indexes: list[IndexSnapshot] = field(default_factory=list)
@@ -340,6 +505,7 @@ class WeeklyReport:
     overview_missing: list[str] = field(default_factory=list)
     stocks: list[StockSnapshot] = field(default_factory=list)
     insiders_failed: bool = False  # the insider register did not answer: no purchases is then unknown, not none
+    us_cfo: UsCfoList | None = None  # None: not set up
     # What could not be fetched or read this run, for the reader: "Coming up", "ABC.ST: news".
     problems: list[str] = field(default_factory=list)
     schema_version: int = SCHEMA_VERSION

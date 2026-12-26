@@ -4,7 +4,7 @@ A static site with one page per week and an archive. It is the desktop report pa
 
 - **Archive:** every week at `/YYYY-WW/` (ISO year and week), an index page with the latest two-minute summary and a list of all weeks, and `/latest/` redirecting to the newest week. Each week page links to the archive and its neighbouring weeks.
 - **Sparklines:** a six-month trend line in every row of the "At a glance" table (also in the desktop page). Plain inline SVG, no script.
-- **Stock cards:** each stock leads with a short card, laid out like the stock-card mock-up in the backlog research: company name and ticker, last close with the week's and six months' change, a six-month trend line, a one-line **What changed** (this week's first signal, else the biggest change since the last stored week, else the price context), the **Scorecard** as five dots per row with an arrow when a score moved, and **Signals this week**. Metrics, news, ownership, the chart and the AI outlook are folded under "Show metrics, news and AI outlook" (`<details>`, so it works without script and prints open). The desktop page keeps the full sections.
+- **Stock cards:** each stock leads with a short card, laid out like the stock-card mock-up in the backlog research: company name and ticker, last close with the week's and six months' change, a six-month trend line, a one-line **What changed** (this week's first signal, else the biggest change since the last stored week, else the price context), the **Scorecard** as five dots per row with an arrow when a score moved, and **Signals this week**. With a Gemini key, an **AI summary** of one or two sentences follows, marked as AI-written. Metrics, news, ownership, the chart and the rest of the AI outlook are folded under "Show metrics, news and AI outlook" (`<details>`, so it works without script and prints open). The desktop page keeps the full sections.
 - **Interactive price charts:** each stock's static chart is replaced by a chart with 1M / 3M / 6M periods and the close for any day on hover or tap. Plain JavaScript in the page, no libraries and no network requests. Without JavaScript the static PNG stays.
 
 - **Atom feed:** `feed.xml` lists the latest 20 weeks with their two-minute summaries, so any feed reader picks up a new edition. Set the variable `WEEKLY_CLOSE_EDITION_URL` to the site's public address to give the feed absolute links (recommended; without it links are relative to the feed).
@@ -30,7 +30,7 @@ uv run python -m weekly_close.web --beginner  # week pages in beginner mode
 
 `.github/workflows/weekly-publish.yml` runs the report, adds it to the site and keeps the site as the `web-edition` artifact (90 days). The next run starts from the last successful run's artifact, so the archive grows week by week without committing reports to the repository.
 
-It is **off by default**: the schedule does nothing until the repository variable `WEEKLY_PUBLISH_ENABLED` is `true`, and nothing is deployed until `WEB_EDITION_TARGET` is set. The schedule has one start an hour from Saturday afternoon to Sunday morning, because GitHub often begins scheduled runs hours late. The first start that begins on Sunday, Stockholm time, publishes and leaves a `published-YYYY-MM-DD` artifact; the others see it and stop within seconds. If an attempt fails before the site is deployed, the next start tries again. The email therefore usually arrives during the night. GitHub turns off schedules in a public repository after 60 days without activity; re-enable it under Actions if that happens.
+It is **off by default**: the schedule does nothing until the repository variable `WEEKLY_PUBLISH_ENABLED` is `true`, and nothing is deployed until `WEB_EDITION_TARGET` is set. The schedule has one start an hour from Saturday afternoon to Sunday morning, because GitHub often begins scheduled runs hours late. The first start that begins on Sunday, Stockholm time, publishes and leaves a `published-YYYY-MM-DD` artifact; the others see it and stop within seconds. If an attempt fails before the site is deployed, the next start tries again. The email therefore usually arrives during the night.
 
 A manual run (Actions > Weekly publish > Run workflow) builds and keeps the artifact; tick *Deploy* to deploy as well.
 
@@ -43,8 +43,8 @@ A manual run (Actions > Weekly publish > Run workflow) builds and keeps the arti
 | `CLOUDFLARE_PAGES_PROJECT` | variable | Cloudflare Pages project name |
 | `WEEKLY_CLOSE_EMAIL_ENABLED` | variable | `true` sends the teaser email after each deploy (no email without a deploy, so the link always works) |
 | `WEEKLY_CLOSE_WEB_URL` | variable | The deployed site's root address, e.g. `https://<project>.pages.dev`; the email links to `<root>/YYYY-WW/` |
-| `WEEKLY_CLOSE_SMTP_USER`, `WEEKLY_CLOSE_SMTP_PASSWORD`, `WEEKLY_CLOSE_EMAIL_TO` | secrets | For the email: the Gmail account, its app password, and the recipients |
-| `GEMINI_API_KEY` | secret | Optional; without it the outlook uses the rule-based fallback |
+| `WEEKLY_CLOSE_SMTP_USER`, `WEEKLY_CLOSE_SMTP_PASSWORD`, `WEEKLY_CLOSE_EMAIL_TO` | secrets | For the email: the Gmail account, its app password, and the recipients. The Gmail address is also the contact the SEC asks for, which turns on the list of [American finance chiefs buying](insider-signals.md#american-finance-chiefs-outside-the-watchlist) |
+| `GEMINI_API_KEY` | secret | Optional: AI texts on the stock cards ([how to get a free key](setup.md#optional-ai-features)). Each run's summary page says whether the key works; without one the cards have no AI texts |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | secrets | For `cloudflare`: a token with the *Cloudflare Pages: Edit* permission |
 
 **Failure alert:** when a run fails, a last job opens an issue labelled `publish-failure` (or comments on the open one). GitHub emails issue activity to the repository owner, so no extra service or secret is needed. Close the issue once fixed.
@@ -70,5 +70,5 @@ To turn it on for the Sunday run: install the ntfy app, subscribe to a long rand
 ## Known limits
 
 - The state (seen news, last week's short interest, the weekly metric history) is carried between runs as a separate `weekly-state` artifact, restored from the last successful run like the site. If no run succeeds for 90 days it expires: news is marked **New** again and "What changed" starts over.
-- GitHub pauses scheduled workflows in repositories without activity for 60 days; a run started by hand turns the schedule back on.
+- GitHub switches off scheduled workflows in public repositories after 60 days without activity. The `Keep schedules alive` workflow prevents that by enabling every workflow again once a week; one you switch off by hand stays off. GitHub doesn't document that enabling restarts the count, though other projects rely on it. If a schedule is paused anyway, GitHub emails a warning first, and **Enable workflow** on the Actions tab turns it back on.
 - If no run succeeds for 90 days the artifact chain expires and the archive starts again; the deployed site keeps the old weeks until the next deploy replaces it.

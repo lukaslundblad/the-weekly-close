@@ -26,6 +26,8 @@ from datetime import date, timedelta
 
 from weekly_close.report.formatting import format_compact
 from weekly_close.report.model import Score, StockSnapshot
+from weekly_close.report.splits import split_text
+from weekly_close.sectors import classify
 
 # (attribute path, higher_is_more): the inputs of each row. ``higher_is_more``
 # False flips the input, e.g. a low EV/EBIT means *more* value.
@@ -71,6 +73,8 @@ def _input(stock: StockSnapshot, path: str) -> float | None:
     if path == "drawdown_depth":
         drawdown = _number(stock.metrics.max_drawdown)
         return None if drawdown is None else abs(drawdown)
+    if path == "metrics.pe_ratio" and classify(stock.ticker, None, None) == "investment":
+        return None  # their profit is mostly the year's change in what the holdings are worth
     owner, _, name = path.partition(".")
     value = _number(getattr(getattr(stock, owner), name, None))
     if value is not None and path in _POSITIVE_ONLY and value <= 0:
@@ -142,8 +146,11 @@ UNUSUAL_MOVE_RATIO = 2.0
 SHORT_CHANGE_SIGNAL = 0.003
 # Within this share of the 52-week high or low counts as "at" it.
 AT_EXTREME = 0.005
-# A financial report published within this many days of the price date.
+# A financial report published less than this many days before the price date; one from the Friday before was
+# in the last edition.
 REPORT_DAYS = 7
+# And a share split this recent is news.
+SPLIT_DAYS = 7
 
 
 def _day(value: str) -> str:
@@ -159,8 +166,12 @@ def stock_signals(stock: StockSnapshot, prices_as_of: str) -> list[str]:
     if not stock.has_prices:
         return []
     signals = []
+    if stock.split is not None and (
+        date.fromisoformat(prices_as_of) - date.fromisoformat(stock.split.day) < timedelta(days=SPLIT_DAYS)
+    ):
+        signals.append(split_text(stock.split))
     buying = stock.insider_buying
-    if buying is not None and buying.purchases:
+    if buying is not None and buying.purchases and buying.is_new:
         latest = buying.purchases[0]
         who = f"{latest.role} {latest.person}".strip() if latest.role else latest.person
         amount = f" {format_compact(latest.value, latest.currency)} of" if latest.value is not None else ""
@@ -192,10 +203,13 @@ def stock_signals(stock: StockSnapshot, prices_as_of: str) -> list[str]:
     elif close is not None and low and close <= low * (1 + AT_EXTREME):
         signals.append("At a 52-week low.")
 
+    if stock.results:
+        signals.append(stock.results)
+        return signals
     as_of = date.fromisoformat(prices_as_of)
     for release in stock.press_releases:
         try:
-            recent = as_of - date.fromisoformat(release.day) <= timedelta(days=REPORT_DAYS)
+            recent = as_of - date.fromisoformat(release.day) < timedelta(days=REPORT_DAYS)
         except ValueError:
             continue
         if release.financial_report and recent:

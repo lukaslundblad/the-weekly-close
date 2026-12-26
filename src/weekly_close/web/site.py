@@ -26,7 +26,7 @@ from pathlib import Path
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.clean import clean
 from weekly_close.report.model import WeeklyReport
-from weekly_close.report.render import render_archive, render_dashboard, render_web_edition
+from weekly_close.report.render import render_archive, render_dashboard, render_web_edition, stock_names, with_names
 from weekly_close.web.dashboard import dashboard_data
 from weekly_close.web.feed import FEED_NAME, render_feed, site_url
 
@@ -107,6 +107,7 @@ def load_editions(site_dir: Path = SITE_DIR) -> list[tuple[Edition, WeeklyReport
         except (OSError, ValueError, TypeError) as exc:
             log.warning("skipping %s: %r", data_path, exc)
             continue
+        names = stock_names(report)
         editions.append((
             Edition(
                 slug=slug,
@@ -114,7 +115,7 @@ def load_editions(site_dir: Path = SITE_DIR) -> list[tuple[Edition, WeeklyReport
                 week_year=report.week_year,
                 prices_as_of=report.prices_as_of,
                 stocks=len(report.stocks),
-                summary=list(report.week_summary),
+                summary=[with_names(line, names) for line in report.week_summary],
                 generated=report.generated,
             ),
             report,

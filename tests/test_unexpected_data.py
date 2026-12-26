@@ -4,9 +4,9 @@ import logging
 import tempfile
 import unittest
 from dataclasses import fields, is_dataclass
-from datetime import date
+from datetime import date, datetime, UTC
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pandas as pd
 
@@ -38,11 +38,14 @@ ODD_ANSWERS = {
 }
 # Every function the report gets outside data from.
 STOCK_SOURCES = (
-    "fetch_stock_metrics", "fetch_fundamentals", "fetch_momentum", "fetch_ticker_news", "fetch_company_snapshot",
-    "fetch_company_press_releases", "fetch_basic_ownership_info", "fetch_insider_transactions",
-    "fetch_analyst_recommendations", "fetch_earnings_calendar", "fetch_estimates", "generate_ai_outlook",
+    "fetch_stock_metrics", "fetch_fundamentals", "fetch_momentum", "fetch_beta", "fetch_ticker_news", "fetch_company_snapshot",
+    "fetch_company_press_releases", "fetch_yahoo_press_releases", "fetch_company_page_releases",
+    "fetch_basic_ownership_info",
+    "fetch_insider_transactions",
+    "fetch_analyst_recommendations", "fetch_earnings_calendar", "fetch_estimates", "fetch_dividends", "fetch_peers", "fetch_next_report",
+    "latest_results", "generate_ai_outlook", "fetch_first_look",
 )
-OTHER_SOURCES = ("fetch_world_markets", "fetch_rates", "collect_registers", "load_watchlist", "load_seen", "save_seen")
+OTHER_SOURCES = ("announced_reports", "stocks_seen_before", "fetch_world_markets", "fetch_rates", "collect_registers", "load_watchlist", "load_seen", "save_seen")
 
 
 def _history(days=140, step=0.5):
@@ -70,18 +73,19 @@ class UnexpectedDataTests(unittest.TestCase):
         """A two-stock report where the sources in ``odd`` give odd answers and the rest have nothing to say."""
         quiet = {name: {} for name in STOCK_SOURCES}
         quiet.update(
-            fetch_stock_metrics={"currency": "SEK"}, fetch_company_snapshot={"name": "ABC AB"}, fetch_momentum=0.1,
-            fetch_estimates=None, fetch_ticker_news=[], fetch_company_press_releases=[], fetch_insider_transactions=[],
-            fetch_analyst_recommendations=[], fetch_earnings_calendar=[],
+            fetch_stock_metrics={"currency": "SEK"}, fetch_company_snapshot={"name": "ABC AB"}, fetch_momentum=0.1, fetch_beta=1.0,
+            fetch_estimates=None, fetch_dividends=None, fetch_peers=None, fetch_next_report=None, latest_results=None, fetch_first_look=None, stocks_seen_before={"OLD.ST"}, fetch_ticker_news=[], fetch_company_press_releases=[],
+            fetch_yahoo_press_releases=[], fetch_company_page_releases=[], fetch_insider_transactions=[], fetch_analyst_recommendations=[], fetch_earnings_calendar=[],
             generate_ai_outlook={"Summary": "s", "Strengths": "", "Risks": "", "Outlook": ""},
             collect_registers=Registers(today=date(2026, 12, 6)), load_watchlist=[], save_seen=None,
         )
         quiet.update({name: quiet.get(name) for name in OTHER_SOURCES if name not in quiet})
         quiet.update(fetch_rates=None, fetch_world_markets=builder.WorldMarkets(), load_seen=builder.SeenNews())
+        filings = odd.pop("us_cfo", None)
         quiet.update(odd)
         stack = [patch.object(builder, "fetch_index_data", return_value=_history()),
                  patch.object(builder, "plot_recent_history", return_value=None),
-                 patch.object(builder, "prefetch_prices"), patch.object(builder, "save_registers_state")]
+                 patch.object(builder, "prefetch_prices"), patch("weekly_close.us_cfo.start", return_value=filings), patch.object(builder, "save_registers_state")]
         if "fetch_stock_data" not in odd:
             stack.append(patch.object(builder, "fetch_stock_data", return_value=_history()))
         for name, answer in quiet.items():
@@ -97,6 +101,13 @@ class UnexpectedDataTests(unittest.TestCase):
         finally:
             for item in stack:
                 item.stop()
+
+    def test_an_odd_list_of_us_purchases_leaves_the_rest_in(self):
+        for kind, answer in ODD_ANSWERS.items():
+            with self.subTest(answer=kind):
+                report = self._collect(us_cfo=Mock(**{"result.side_effect" if callable(answer) or isinstance(answer, Exception) else "result.return_value": answer}))
+                self.assertEqual([s.ticker for s in report.stocks], ["ABC.ST", "XYZ.ST"])
+                render_web_edition(report)
 
     def test_any_odd_answer_about_a_stock_leaves_the_stock_in(self):
         for source in STOCK_SOURCES:
@@ -132,6 +143,20 @@ class UnexpectedDataTests(unittest.TestCase):
                 self.assertIn("1 of 1 stock rose", text)
                 self.assertIn("**No price data this week:** XYZ.ST.", text)
                 _render_all(report)
+
+    def test_yahoo_is_asked_only_without_releases_on_cision(self):
+        release = {"title": "Order", "link": "https://x", "pubDate": datetime.now(UTC).isoformat()}
+        with_cision = self._collect(fetch_company_press_releases=[release], fetch_yahoo_press_releases=RuntimeError("x"))
+        self.assertEqual([len(stock.press_releases) for stock in with_cision.stocks], [1, 1])
+        self.assertNotIn("ABC.ST: press releases", with_cision.problems)
+        without = self._collect(fetch_yahoo_press_releases=[release])
+        self.assertEqual([stock.press_releases[0].title for stock in without.stocks], ["Order", "Order"])
+
+    def test_yahoo_is_asked_when_cision_only_has_releases_from_years_ago(self):
+        left_cision = {"title": "Old", "link": "https://x", "pubDate": "2008-08-18T15:46:54+00:00"}
+        release = {"title": "Order", "link": "https://y", "pubDate": datetime.now(UTC).isoformat()}
+        report = self._collect(fetch_company_press_releases=[left_cision], fetch_yahoo_press_releases=[release])
+        self.assertEqual([[r.title for r in stock.press_releases] for stock in report.stocks], [["Order"], ["Order"]])
 
     def test_the_reader_is_told_what_is_missing(self):
         report = self._collect(fetch_ticker_news=RuntimeError("down"))

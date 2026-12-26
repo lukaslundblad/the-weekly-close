@@ -11,13 +11,13 @@
 - **Against OMXS30:** 1 of your 3 stocks did better than OMXS30 this week.
 - **Over six months:** SWEC-B.ST leads at +15.62%; VOLV-B.ST trails at -7.84%.
 - **No price data this week:** NOPRICE.ST.
-- **Insider cluster buys:** SWEC-B.ST (2 insiders) in the last 14 days.
+- **Insider cluster buys:** SWEC-B.ST (2 insiders) in the last 30 days.
 - **Thesis check:** your rule does not hold this week for SWEC-B.ST.
 
 ## Signals this week
 
 - **SWEC-B.ST:** Insider purchase: CEO Åsa Bergman bought 762.0K SEK of shares on 2 Dec.
-- **SWEC-B.ST:** Cluster buy: 2 insiders bought in the last 14 days.
+- **SWEC-B.ST:** Cluster buy: 2 insiders bought in the last 30 days.
 - **SWEC-B.ST:** Short interest rose from 0.9% to 1.2%.
 - **VOLV-B.ST:** Fell 2.3% this week, 2.2 times its usual weekly move.
 
@@ -74,6 +74,15 @@ Biggest moves this week, relative to each market's usual swings: Gold +5.23%, OM
 
 No price data: NOPRICE.ST.
 
+### Dividends
+
+| Stock | Per share | Yield | Change | Trend | Next |
+| --- | ---: | ---: | ---: | --- | --- |
+| [SWEC-B.ST](#swec-bst) | 3.70 SEK (2026) | 2.06% | +12.12% | raised at least 5 years in a row | usually Apr |
+| [VOLV-B.ST](#volv-bst) | pays none | | | | |
+
+*Per share over the latest full year, compared with the year before. You get a dividend if you own the share before its ex-dividend day.*
+
 ## SWEC-B.ST
 
 ### Performance
@@ -121,7 +130,7 @@ No price data: NOPRICE.ST.
 - EV/EBIT: 19.84
 - PEG ratio: N/A
 - EPS: 6.12 SEK
-- Dividend yield: 1.85%
+- Dividend yield: 2.06%
 - Market cap: 52.2B SEK
 - Gross profit to assets: 41.23%
 - Return on invested capital (ROIC): 11.87%
@@ -138,6 +147,28 @@ No price data: NOPRICE.ST.
 - Free cash flow yield: 4.61%
 - Dividend cover (free cash flow): 1.9x
 
+### Similar companies
+
+Priced higher than similar companies: P/E 18.5 against 16.0, EV/EBITDA 12.4 against 9.1.
+
+| Company | P/E | EV/EBITDA | Operating margin | Sales growth |
+| --- | ---: | ---: | ---: | ---: |
+| **Sweco AB (publ)** | 18.5 | 12.4 | 10.4% | 6.1% |
+| AFRY AB | 14.2 | 9.1 | 7.1% | 1.2% |
+| Rejlers AB (publ) | 15.8 | 8.7 | 8.2% | 4.8% |
+| WSP Global Inc. | 29.6 | 15.3 | 9.3% | 8.2% |
+| Arcadis NV | 16.1 | – | 8.8% | -0.4% |
+| *Middle of the 4* | 16.0 | 9.1 | 8.5% | 3.0% |
+
+*Group: engineering consultants. Sales growth is the latest quarter against the same one a year before.*
+
+### Dividends
+
+- 2026: 3.70 SEK per share · raised at least 5 years in a row (+12.12% on 2025)
+- Earlier: 2021 2.20, 2022 2.45, 2023 2.70, 2024 2.95, 2025 3.30
+- Share of earnings paid out: 56.32%
+- Usually goes ex-dividend in April; last on Thu 23 Apr 2026, 3.70 SEK
+
 ### Recent news
 
 - **New** · [Sweco wins <big> contract](https://example.com/a?utm=1) — Reuters
@@ -145,7 +176,7 @@ No price data: NOPRICE.ST.
 
 ### Press releases
 
-- 2026-11-20 · [Sweco appoints new CFO](https://news.cision.com/sweco/r/cfo)
+- **New** · 2026-11-20 · [Sweco appoints new CFO](https://news.cision.com/sweco/r/cfo)
 - 2026-11-12 · [Interim report January-September 2026](https://news.cision.com/sweco/r/q3) *(financial report)*
 
 ### Company
@@ -162,12 +193,12 @@ Sweco AB provides architecture and engineering consultancy services.
 
 ### Insider purchases
 
-**Cluster buy:** 2 different insiders bought shares in the last 14 days.
+2 insiders, including the CFO, bought shares for 939.6K SEK in the last 30 days. The price has fallen 1.4% since the first of these purchases was published.
 
 - 2026-12-02 · Åsa Bergman (CEO) bought 5,000 shares for 762.0K SEK
 - 2026-11-26 · Jonas Eriksson (CFO) bought 1,200 shares for 177.6K SEK
 
-*Source: Finansinspektionen, purchases published in the last 14 days.*
+*Source: Finansinspektionen, purchases published in the last 30 days.*
 
 ### Short interest
 
@@ -257,6 +288,10 @@ Neutral-to-moderate upside if market conditions stabilize.
 - Interest cover: N/A
 - Free cash flow yield: N/A
 - Dividend cover (free cash flow): N/A
+
+### Dividends
+
+Pays no dividend.
 
 ### Insider activity
 

@@ -1,9 +1,10 @@
 import unittest
+from datetime import date
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
 
-from weekly_close.estimates import fetch_estimates, latest_surprise_from, revisions_from
+from weekly_close.estimates import fetch_estimates, fetch_forward_pe, forward_pe_from, latest_surprise_from, revisions_from
 from weekly_close.report.render import revision_text, surprise_text
 
 HISTORY = pd.DataFrame(
@@ -39,6 +40,7 @@ class TestSurprise(unittest.TestCase):
 
     def test_wording(self):
         self.assertEqual(surprise_text(0.0909), "a 9.1% beat")
+        self.assertEqual(surprise_text(-0.085), "an 8.5% miss")
         self.assertEqual(surprise_text(-0.031), "a 3.1% miss")
         self.assertEqual(surprise_text(0.001), "in line")
         self.assertEqual(surprise_text(None), "N/A")
@@ -86,6 +88,41 @@ class TestFetch(unittest.TestCase):
     def test_never_raises(self, _ticker):
         with self.assertLogs("weekly_close.estimates", level="WARNING"):
             self.assertIsNone(fetch_estimates("TEST.ST"))
+
+
+class TestForwardPE(unittest.TestCase):
+    YEAR_END = date(2025, 12, 31)
+
+    def table(self, this=10.0, following=20.0, analysts=5, currency="SEK"):
+        return pd.DataFrame(
+            {"avg": [this, following], "numberOfAnalysts": [analysts, analysts], "currency": [currency] * 2},
+            index=["0y", "+1y"],
+        )
+
+    def pe(self, today, price=300.0, **table):
+        return forward_pe_from(self.table(**table), price, "SEK", self.YEAR_END, today)
+
+    def test_the_two_years_are_weighted_by_time_left(self):
+        self.assertAlmostEqual(self.pe(date(2026, 12, 31)), 15.0)  # all of it falls in next year
+        self.assertAlmostEqual(self.pe(date(2027, 1, 20)), 15.0)  # the year is over but not reported
+        self.assertAlmostEqual(self.pe(date(2025, 12, 31)), 30.0)
+        self.assertAlmostEqual(self.pe(date(2026, 7, 2)), 300 / 15, delta=0.1)
+
+    def test_none_when_it_would_mislead(self):
+        today = date(2026, 7, 2)
+        self.assertIsNone(self.pe(today, analysts=1))
+        self.assertIsNone(self.pe(today, currency="USD"))
+        self.assertIsNone(self.pe(today, this=-30.0))
+        self.assertIsNone(self.pe(today, following=float("nan")))
+        self.assertIsNone(self.pe(today, price=None))
+        self.assertIsNone(forward_pe_from(None, 300.0, "SEK", self.YEAR_END, today))
+        self.assertIsNone(forward_pe_from(self.table(), 300.0, "SEK", None, today))
+
+    def test_fetch_ignores_yahoos_own_number(self):
+        info = {"forwardPE": 76.0, "currentPrice": 300.0, "currency": "SEK", "lastFiscalYearEnd": 1767139200}
+        with patch("weekly_close.yahoo.yf.Ticker", return_value=MagicMock(earnings_estimate=self.table())):
+            self.assertAlmostEqual(fetch_forward_pe("SAAB-B.ST", info, date(2026, 12, 31)), 15.0)
+            self.assertIsNone(fetch_forward_pe("SAAB-B.ST", {"forwardPE": 76.0}))
 
 
 if __name__ == "__main__":

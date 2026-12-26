@@ -63,8 +63,8 @@ flowchart LR
 2. **Signals this week**: events per stock (insider purchases, short interest moves, unusually large moves, new highs or lows, reports).
 3. **World markets** and **Swedish rates**: 14 indexes, currencies, commodities and rates, with moves that are unusual for that market flagged; the Riksbank policy rate, 3-month treasury bill and government bond yields.
 4. **Index summary** and **Coming up**: OMXS30 and S&P 500 with charts; reports and dividends in the next 14 days.
-5. **Watchlist at a glance**: one table, best week first, with six-month sparklines.
-6. **One section per stock** (a card on the web edition): what changed since the last stored week, scorecard, your thesis, sector lens, performance and chart, price context, metrics, earnings and estimates, news (new items first), press releases, company profile, ownership, insider purchases and short interest, analyst ratings, earnings calendar and an AI outlook. Beginner mode adds "What this means" lines and a word list.
+5. **Watchlist at a glance**: one table, best week first, with six-month sparklines; and one with each stock's dividend, its trend and when it is paid.
+6. **One section per stock** (a card on the web edition): a first look at its last years the week it is new, what changed since the last stored week, scorecard, your thesis, similar companies, sector lens, performance and chart, price context, metrics, earnings and estimates, dividends and buybacks, news (new items first), press releases, company profile, ownership, insider purchases and short interest, analyst ratings, earnings calendar and an AI outlook. Beginner mode adds "What this means" lines and a word list.
 
 ## Design principles
 

@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from weekly_close.news.cision import (
+    _classify_announcement,
     _is_financial_report,
     company_search_name,
     fetch_company_press_releases,
@@ -100,6 +101,7 @@ class TestFinancialReportDetection(unittest.TestCase):
             "Volvo Group – the third quarter 2026",
             "Volvo Cars Q3 2026: taking decisive action",
             "Year-end report 2026",
+            "Interim report Q2 2026: new financial targets",
             "Bravida delårsrapport januari–september",
         ):
             self.assertTrue(_is_financial_report(title), title)
@@ -109,8 +111,22 @@ class TestFinancialReportDetection(unittest.TestCase):
             "New number of votes in AB Volvo", "AQ1 sensor launched", "", None,
             "Invitation to Epiroc’s results presentation for Q4 2026 on January 26",
             "Inbjudan till presentation av delårsrapport",
+            "Securitas AB to publish the Interim Report July-September 2026 on October 23, 2026",
+            "Q3 report 2026 and invitation to the conference call October 22",
+            "Bolaget publicerar delårsrapport för tredje kvartalet den 23 oktober",
+            "Securitas sets 2030 strategy with updated financial targets to accelerate earnings growth",
         ):
             self.assertFalse(_is_financial_report(title), title)
+
+
+class ComingQuarterTests(unittest.TestCase):
+    def test_a_forecast_for_a_coming_quarter_is_not_a_report(self):
+        title = "BTS Group expects significant increase in revenue in Q1 2027"
+        self.assertEqual(_classify_announcement(title, "2026-12-14T07:00:00Z"), "News")
+        self.assertEqual(_classify_announcement(title, "2027-04-01T07:00:00Z"), "FinancialReport")
+        self.assertEqual(_classify_announcement("Volvo Cars Q4 2026", "2027-02-05T07:00:00Z"), "FinancialReport")
+        self.assertEqual(_classify_announcement("Growth in Q3", "2026-11-04T07:00:00Z"), "FinancialReport")
+        self.assertEqual(_classify_announcement("Volvo Cars Q3 2026", None), "FinancialReport")
 
 
 if __name__ == "__main__":

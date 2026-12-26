@@ -4,17 +4,73 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
-### Changed
-
-- New look for the web edition: the week in four numbers, "The week in two minutes" next to signals and coming dates, your stocks by company name in one table, world markets and Swedish rates in one section, and compact stock cards. It fits a phone without scrolling sideways. Missing metrics are listed in one line instead of as rows of "N/A", weeks without events show the next results days, and prices fetched before the market closed are marked as such. The archive and dashboard follow the same style.
-
 ### Added
 
-- Unexpected data can no longer take down more than the part it belongs to. Prices are checked and put in one shape as they arrive; each part of a stock (news, metrics, press releases, ...), each stock and each section fails on its own; and before anything is drawn, every value is checked against the type the report expects, so text, NaN or "Infinity" where a number should be becomes "N/A". The end of the report lists what is missing. If the new week's page itself can't be built, the publish run fails and the live site stays as it was.
+- **First look:** the week a stock is new on your list, its card says how sales, margin and profit have moved over the last years, whether there are more shares than before, and what the share has done in five years next to its home index. `weekly-close look VOLV-B.ST` prints the same before you add it.
+- **Dividends:** a table with what each stock paid per share over the latest full year, the yield, whether that went up or down and for how many years in a row, and when it usually pays. Each stock's section adds the earlier years, the share of earnings paid out and the next ex-dividend day once it is announced. Beginner mode puts the change in plain words.
+- **Buybacks** next to the dividends: what a company spent on its own shares last year, as a part of its market value.
+- **Your holdings page** says what your shares pay in dividends a year, and when, and how spread out they are: the largest one's part, how much they swing together against one by one, and the two that move most alike.
+- **The year:** the first report after New Year looks back at the year that ended: how many of your stocks rose, the whole list against OMXS30, the best and worst stock and week, and what each paid in dividends. All year round, each stock and index also shows its change so far this year.
+- **Share splits:** a line under "Signals this week" when one of your stocks has split its shares, a reminder on the private holdings page to change your number of shares, and no false crash in the dashboard.
+- **Similar companies:** each stock's price measures next to three to six companies in the same business, with their margins and growth, and one line on the card saying whether it is priced higher or lower than the middle of them. The companies are picked by hand for some stocks (`peers.toml`), can be set per stock in the watchlist (`peers: SAND.ST, METSO.HE` after the `|`), and are otherwise Nordic companies in the same Yahoo industry.
+- **Results day:** an email the evening a stock reports, with the key numbers against expectations and last year, the share price's reaction and the figures from the press release. Off until `RESULTS_DAY_ENABLED` is `true` ([docs/results-day.md](docs/results-day.md)); see an earlier one with `python -m weekly_close.results_day --preview SECU-B.ST 2026-10-23`.
+- **Results in the weekly report:** when a stock has reported during the week, its card and "Signals this week" say how the quarter compared with what analysts expected and how the share took it, instead of only naming the press release.
+- **AI summary on the stock cards** (needs a free Gemini key): one or two sentences on what matters most for the company right now, marked as AI-written. Strengths, risks and outlook stay in the folded details. Without a key the cards look as before.
+- **Insider purchases in Norway, Denmark and Finland, in the daily alert.** Stocks in Oslo, Copenhagen and Helsinki, such as Protector and Pandora, are now part of the insider alert, read from the exchanges' announcements and from the forms Danish companies attach as PDFs. What can't be read, such as a scanned page, is linked to. They are not in the report, which is on the web: Oslo Børs allows private use only ([docs/insider-signals.md](docs/insider-signals.md)).
+- **American finance chiefs buying:** a short weekly list of American companies, outside your own stocks, whose CFO bought shares in the last seven days, with how well that has worked and how uncertain it is. Needs an email address the SEC can see; the Sunday run uses the one the report is sent from (`WEEKLY_CLOSE_SMTP_USER`) ([docs/insider-signals.md](docs/insider-signals.md)).
+- Press releases for Swedencare and Protector Forsikring, read from the companies' own investor pages. Protector's routine notices of insider trades and bond interest are left out.
+- **Does the scorecard work?** A backtest of the 1 to 5 scores on Swedish shares since 2016 (`scripts/backtest_scorecard.py`, [docs/scorecard-test.md](docs/scorecard-test.md)). Over the whole market, Momentum went with better returns and a high Risk score with worse ones. In a list of ten stocks, a 5 beat a 1 only about half the time, and the web edition now says so next to the scores.
+- `weekly-close check-ai` tells in one sentence whether the Gemini key works, or why not. The Sunday run does the same check and writes the answer on its summary page.
+- The insider research repeated on Norway, Denmark, Finland and the US ([docs/insider-research.md](docs/insider-research.md)).
+
+### Changed
+
+- **The top of the web edition** no longer says the index and watchlist figures twice, and the dates coming up use the full width in a quiet week.
+- **The Sunday email** has the week's signals and the next results days, and names companies instead of tickers, as do the phone push, the list of editions, the feed and the dashboard.
+- The AI outlook is written by Gemini 3.5 Flash-Lite, since Google shuts 3.1 Flash-Lite down on 2027-05-07. It is now told the company's name, today's date and the date of each news item, and no longer sees press releases older than 180 days.
+- Requests to Gemini are spaced out to stay within the free tier's 15 a minute, and a "too many requests" answer is retried once after the wait Google asks for.
+- Press releases published as PDFs are read without installing anything extra (`pdfminer.six` is now always installed).
 
 ### Fixed
 
 - Weeks with a holiday: "1 week" counts from the last close of the week before (it was five trading days back, so Christmas week reached into the week before it), and the report is dated on the last day with prices instead of on the holiday.
+- **Short interest:** the file that is read when the table on FI's page can't be used could never be downloaded, because FI answered every request for it with "not found".
+- **Forward P/E** is now worked out from today's analyst estimates. Yahoo's own figure rests on old ones for some stocks: it said 76 for Saab when the estimates gave 39, and 36 for Epiroc. Without at least two analysts it is not shown.
+- **Banks and insurers** no longer get EV/EBIT, net debt and cash flow measures that count their customers' money as their own. Protector looked like the cheapest stock on the list for that reason (EV/EBIT 5 with a P/E of 18).
+- **Beta** compares each stock with its home market. Yahoo's compares with an American index and gave Saab 0.05, as if the share ignored the market.
+- **Sales and operating margin** for companies where Yahoo has no total: Novo Nordisk's sales were counted twice over, which halved its margin.
+- **Dividends of companies that report in another currency** are no longer called "cut" or "raised" when the exchange rate can explain the change. Equinor raised its dividend in dollars but was shown with a cut of 24% in kroner.
+- **Web edition on tablets and small windows:** tables no longer run outside the page, and "Momentum" no longer breaks in two on the cards.
+- **A notice of a coming report** ("Securitas AB to publish the Interim Report on October 23") is no longer taken for the report itself, and a report from the Friday before is not repeated the week after.
+- **Quarterly results as the company states them:** operating profit is the one in the company's report (Yahoo's own version said -4.8B for Volvo Car's third quarter, the report -5.6B), and earnings per share are given both ways when analysts count without one-off items (Securitas 3.28 and 3.68).
+- **Operating margin** is left out for a company with hardly any sales (Flat Capital showed -1,952,760%).
+- **Dividend yield** is what the latest full year's dividends come to at today's price. Yahoo's multiplies the newest payment, which for Protector gave 3.8% instead of 4.2%.
+- **Investment companies** such as Investor get no Value score: their profit, and so their P/E, mostly follows the year's change in what they own.
+
+## [0.3.0] - 2026-12-27
+
+### Changed
+
+- New look for the web edition: the week in four numbers, "The week in two minutes" next to signals and coming dates, your stocks by company name in one table, world markets and Swedish rates in one section, and compact stock cards. It fits a phone without scrolling sideways. Missing metrics are listed in one line instead of as rows of "N/A", weeks without events show the next results days, and prices fetched before the market closed are marked as such. The archive and dashboard follow the same style.
+- Insider purchases cover the last 30 days instead of 14, with one insider's purchases on the same day added up. "Signals this week", the two-minute summary and the phone push only mention those published in the last seven days.
+
+### Added
+
+- Press releases for companies that don't publish on Cision, such as BTS Group and Pandora, from Yahoo Finance's newswire list. Only releases that name the company up front are kept, and one sent through two newswires shows once.
+- Press releases that no earlier report showed are marked **New**, like news items already were. The first report after this change marks none, since every release would count as new.
+- **Insider alert:** a daily email when insiders buy shares in a stock on the watchlist, so it doesn't wait for Sunday. Nothing is sent on days without news. Off until the repository variable `INSIDER_ALERT_ENABLED` is `true` ([docs/insider-signals.md](docs/insider-signals.md)).
+- Insider purchases say more: how many insiders bought and for how much in total, whether the CFO, CEO or chair is among them, how far the price is below its 52-week high and how it has moved since the first purchase was published.
+- A backtest of insider purchases on Finansinspektionen's register since 2016 (`scripts/backtest_insiders.py`). A score built on published research did not pick better purchases on Swedish data, so the report shows facts and no score.
+- Unexpected data can no longer take down more than the part it belongs to. Prices are checked and put in one shape as they arrive; each part of a stock (news, metrics, press releases, ...), each stock and each section fails on its own; and before anything is drawn, every value is checked against the type the report expects, so text, NaN or "Infinity" where a number should be becomes "N/A". The end of the report lists what is missing. If the new week's page itself can't be built, the publish run fails and the live site stays as it was.
+
+### Development
+
+- The new `Keep schedules alive` workflow stops GitHub from pausing the Sunday run after 60 days without activity in the repository.
+
+### Fixed
+
+- A press release about a coming quarter ("expects an increase in Q1 2027") is no longer listed as a financial report.
+- "Recent news" shows news again. yfinance changed the shape of its news items, so every one was dropped and the section was missing for all stocks. News older than 30 days is left out.
 - The Sunday edition is ready before 09:00 Stockholm time. GitHub started the single scheduled run up to 15 hours late, so the workflow now has a start every hour during the night and publishes once.
 - "The week in two minutes" no longer disappears when one stock's prices can't be read: that stock is listed under "No price data this week" and the rest of the summary stays. The cause is fixed too: prices fetched through the fallback download came in a different table shape, which also made that stock's own section fail.
 - "Signals this week" no longer says there was no insider buying when Finansinspektionen's register did not answer, names stocks that could not be checked, and makes clear it is about your stocks, not the world markets. A register timeout is tried once more, and an unavailable register no longer pulls the Sentiment score towards the middle.
@@ -23,6 +79,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Employee representatives in Finansinspektionen's insider register are no longer shown with their Swedish title.
 - An earnings surprise or estimate change measured against an estimate near zero is put in words ("far below it") instead of as "an 808.4% miss".
 - Insider roles from Finansinspektionen are in English again (its no-break spaces hid them from the translation, and made long roles run off a phone screen), and an invitation to a results presentation is no longer listed as a published report.
+- An insider listed with and without a middle name no longer counts as two people, a board member who is also CFO is shown as CFO, and shares received for free no longer count as a purchase.
+- Share programmes no longer look like several insiders choosing to buy: purchases made by three or more insiders on the same day at the same price are left out, since companies often report them without marking the programme.
+- A stock Yahoo gives no company details for keeps its name and currency, and is still matched to Finansinspektionen's registers: both then come from Yahoo's price chart. The insider alert checks a stock again on the next run if that fails too, instead of missing its purchases.
 - A change that rounds to zero is shown without a sign or colour ("0 bp" for a bond yield was orange, as if it had fallen).
 - A failed email now says which step failed (connecting, logging in or sending) and the error type, instead of only the SMTP message, which for errors like "Connection unexpectedly closed" didn't say where it stopped. A failed Gmail login also names the two settings to check.
 

@@ -13,6 +13,7 @@ from weekly_close.fundamentals import (
     momentum_12_1,
     operating_margins_from,
     roic_from,
+    sales_values,
     statement_values,
     tax_rate_from,
 )
@@ -53,6 +54,16 @@ class TestStatementValues(unittest.TestCase):
         self.assertEqual(statement_values(INCOME, ("Nope",)), [])
         self.assertEqual(statement_values(None, ("EBIT",)), [])
         self.assertEqual(statement_values(pd.DataFrame(), ("EBIT",)), [])
+
+    def test_sales_without_yahoos_total(self):
+        self.assertEqual(sales_values(INCOME), [1000.0, 900.0, 800.0])
+        novo = statement({"Operating Revenue": [729.4, 680.6, 608.6], "Gross Profit": [250.3, 245.9, None],
+                          "Cost Of Revenue": [58.8, 44.5, 35.8]})
+        self.assertEqual(sales_values(novo), [250.3 + 58.8, 245.9 + 44.5, None])
+        self.assertEqual(sales_values(novo.loc[["Operating Revenue"]]), [729.4, 680.6, 608.6])
+        novo.loc["Total Revenue"] = [309.0, None, None]
+        self.assertEqual(sales_values(novo), [309.0, 245.9 + 44.5, None])
+        self.assertEqual(sales_values(None), [])
 
     def test_nan_is_none(self):
         income = statement({"EBIT": [float("nan"), 92.0, 66.0]})
@@ -103,6 +114,10 @@ class TestRatios(unittest.TestCase):
     def test_operating_margins_stop_at_a_gap(self):
         income = statement({"Total Revenue": [1000.0, None, 800.0], "Operating Income": [100.0, 90.0, 80.0]})
         self.assertEqual(operating_margins_from(income), [0.1])
+
+    def test_no_margin_when_there_are_hardly_any_sales(self):
+        income = statement({"Total Revenue": [0.02, 0.02, 0.02], "Operating Income": [-390.0, 90.0, 1.0]})
+        self.assertEqual(operating_margins_from(income), [])
 
     def test_format_points(self):
         self.assertEqual(format_points(0.012), "+1.2 pp")
@@ -182,6 +197,17 @@ class TestFetchFundamentals(unittest.TestCase):
         result = fetch_fundamentals("TEST.ST")
         self.assertIsNone(result["ev_to_ebit"])
         self.assertAlmostEqual(result["gross_profit_to_assets"], 0.2)  # same-currency ratios still shown
+
+    def test_banks_and_insurers_get_nothing_built_on_cash_and_debt(self):
+        for industry in ("Insurance - Property & Casualty", "Banks - Regional", "Asset Management", None):
+            info = {"enterpriseValue": 2500.0, "marketCap": 3000.0, "currency": "SEK", "industry": industry}
+            with self.subTest(industry=industry), \
+                    patch("weekly_close.fundamentals.yahoo.ticker", return_value=fake_ticker()), \
+                    patch("weekly_close.fundamentals.yahoo.info", return_value=info):
+                result = fetch_fundamentals("TEST.ST")
+                missing = result["ev_to_ebit"] is None and result["net_debt_to_ebitda"] is None
+                self.assertEqual(missing, industry in ("Insurance - Property & Casualty", "Banks - Regional"))
+                self.assertIsNotNone(result["roic"])
 
     @patch("weekly_close.fundamentals.yahoo.info", return_value={})
     @patch("weekly_close.fundamentals.yahoo.ticker")

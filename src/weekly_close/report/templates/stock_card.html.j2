@@ -8,7 +8,7 @@
 {% if s.name %}<span class="ticker">{{ s.ticker }}</span>{% endif %}
 </div>
 {% if s.has_prices %}
-<p class="card-price"><strong>{{ s.last_close | currency(s.currency) }}</strong><span>{{ change(s.performance.one_week) }} this week · {{ change(s.performance.six_months) }} in 6 months</span></p>
+<p class="card-price"><strong>{{ s.last_close | currency(s.currency) }}</strong><span>{{ change(s.performance.one_week) }} this week · {{ change(s.performance.six_months) }} in 6 months{% if s.performance.this_year is not none %} · <span class="nowrap">{{ change(s.performance.this_year) }} this year</span>{% endif %}</span></p>
 {% endif %}
 </header>
 {% if s.has_prices %}
@@ -29,6 +29,13 @@
 <p>{{ headline }}</p>
 {% endif %}
 </section>
+{# Written by the model; the rules' stand-in for it would say nothing new. #}
+{% if s.outlook and s.outlook.summary and not s.outlook.rule_based %}
+<section class="card-block" aria-label="AI summary">
+<h3>AI summary <span class="hint">can be wrong</span></h3>
+<p>{{ s.outlook.summary }}</p>
+</section>
+{% endif %}
 {% set explain = explanations.get(s.ticker, []) if explanations is defined else [] %}
 {% if explain %}
 <section class="card-block plain" aria-label="What this means">
@@ -36,6 +43,19 @@
 <ul class="signals-list">
 {% for line in explain %}
 <li>{{ line.text }}{{ tip(line.term) }}</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+{% if s.first_look %}
+<section class="card-block" aria-label="First look">
+<h3>First look{{ tip("first_look") }} <span class="hint">new on your list</span></h3>
+{% if s.company.summary %}
+<p>{{ s.company.summary | business_line }}</p>
+{% endif %}
+<ul class="signals-list">
+{% for line in s.first_look | first_look_lines %}
+<li>{{ line }}</li>
 {% endfor %}
 </ul>
 </section>
@@ -48,6 +68,12 @@
 <div><dt>{{ score.name }}</dt><dd>{{ score | score_dots }}</dd></div>
 {% endfor %}
 </dl>
+</section>
+{% endif %}
+{% if s.peers and s.peers | peer_price %}
+<section class="card-block" aria-label="Against similar companies">
+<h3>Against similar companies{{ tip("similar_companies") }} <span class="hint">{{ s.peers.basis }}</span></h3>
+<p>{{ s.peers | peer_price(short=true) }}{% if s.peers | peer_business %} {{ s.peers | peer_business }}{% endif %}</p>
 </section>
 {% endif %}
 {% if s.thesis %}
@@ -80,7 +106,7 @@
 </section>
 {% endif %}
 <details class="card-more">
-<summary>Show all metrics{% if s.outlook and not s.outlook.rule_based %}, news and the AI outlook{% else %} and news{% endif %}</summary>
+<summary>Show all metrics{% if s.outlook and not s.outlook.rule_based %}, news and the full AI outlook{% else %} and news{% endif %}</summary>
 {% include "stock.html.j2" %}
 </details>
 {% elif s.error == "no_prices" %}

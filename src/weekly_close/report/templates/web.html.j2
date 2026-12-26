@@ -1,7 +1,7 @@
 {# One week of the web edition. Reading order: the two-minute summary, this
    week's signals and dates, your stocks, the markets, then one card per stock.
    The desktop report (report.html.j2) shows the same data in its own layout. #}
-{% from "macros.html.j2" import colored, change, tip, world_change with context %}
+{% from "macros.html.j2" import colored, change, dividend_table, tip, world_change, year_table with context %}
 {% set title = "The Weekly Close: week %d, %d" | format(r.week, r.week_year) %}
 {% set names = r | stock_names %}
 <!DOCTYPE html>
@@ -31,11 +31,14 @@
 {% endfor %}
 </dl>
 {% endif %}
-<div class="split">
+{% set signal_lines = r.stocks | selectattr("has_prices") | map(attribute="signals") | sum(start=[]) %}
+<div class="split{% if signal_lines | length > 5 %} busy{% endif %}">
+{% set summary = r | summary_beside_figures %}
+{% if summary or not r.week_summary %}
 <section class="lead"><h2>The week in two minutes</h2>
-{% if r.week_summary %}
+{% if summary %}
 <dl class="brief">
-{% for label, text in r.week_summary | map("summary_parts") %}
+{% for label, text in summary | map("summary_parts") %}
 <div><dt>{{ label }}</dt><dd>{{ text | with_names(names) | inline_md | color_changes }}</dd></div>
 {% endfor %}
 </dl>
@@ -43,7 +46,7 @@
 <p>The summary could not be built for this edition. The numbers below are unaffected.</p>
 {% endif %}
 </section>
-<div class="stack">
+{% endif %}
 {% set priced = r.stocks | selectattr("has_prices") | list %}
 {% if priced %}
 <section class="signals"><h2>Signals this week</h2>
@@ -65,7 +68,7 @@
 {% endif %}
 {% set later = [] if r.coming_up else r | next_reports %}
 {% if r.coming_up or later %}
-<section><h2>Coming up</h2>
+<section class="coming"><h2>Coming up</h2>
 {% if later %}
 <p>Nothing in the next {{ r.coming_up_days }} days. The next results after that:</p>
 {% endif %}
@@ -77,7 +80,17 @@
 </section>
 {% endif %}
 </div>
-</div>
+{% if r.year %}
+<section class="wide year"><h2>The year {{ r.year.year }}</h2>
+<dl class="brief">
+{% for label, text in r.year | year_lines | map("summary_parts") %}
+<div><dt>{{ label }}</dt><dd>{{ text | with_names(names) | inline_md | color_changes }}</dd></div>
+{% endfor %}
+</dl>
+{{ year_table(r.year, names) }}
+<p class="hint">{{ r.year | year_note }}</p>
+</section>
+{% endif %}
 {% if r.overview or r.overview_missing %}
 <section class="wide"><h2>Your stocks</h2>
 {% if r.overview %}
@@ -94,6 +107,13 @@
 {% if r.overview_missing %}
 <p class="hint">No price data: {{ r.overview_missing | join(", ") }}.</p>
 {% endif %}
+</section>
+{% endif %}
+{% set payers = r.stocks | selectattr("dividends") | list %}
+{% if payers | map(attribute="dividends") | select("pays_dividend") | list %}
+<section class="wide"><h2>Dividends</h2>
+{{ dividend_table(payers, names) }}
+<p class="hint">{{ payers | dividend_note }}</p>
 </section>
 {% endif %}
 <section class="wide markets"><h2>Markets</h2>
@@ -129,8 +149,11 @@
 {% endif %}
 <p class="hint">A large move is over {{ "%g" | format(r.world.threshold) }} times the market's typical move in the last six months. Closing dates differ by time zone.{% if r.world.missing %} No data: {{ r.world.missing | join(", ") }}.{% endif %}{% if r.rates %}{% if r.rates.failed or not r.rates.rows %} Swedish rates are unavailable for this edition.{% else %} Swedish rates: Sveriges Riksbank, up to {{ r.rates.rows | map(attribute="as_of") | max | short_date }}.{% if r.rates.missing %} No data: {{ r.rates.missing | join(", ") }}.{% endif %}{% endif %}{% endif %}</p>
 </section>
+{% if r.us_cfo %}
+{% include "us_cfo.html.j2" %}
+{% endif %}
 {% if r.stocks %}
-<div class="stocks-head"><h2>Stock by stock</h2><p class="hint">Scores rank each stock within your watchlist: 1 is lowest, 5 highest. Risk 5 is the bumpiest ride.</p></div>
+<div class="stocks-head"><h2>Stock by stock</h2><p class="hint">Scores rank each stock within your watchlist: 1 is lowest, 5 highest. Risk 5 is the bumpiest ride. They describe, they don't predict: on ten years of Swedish shares, the 5s in a list of ten did better than the 1s about half the time.</p></div>
 <div class="stocks">
 {% for s in r.stocks | sort(attribute="has_prices", reverse=true) %}
 {% include "stock_card.html.j2" %}

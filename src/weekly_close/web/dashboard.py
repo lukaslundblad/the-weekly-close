@@ -36,6 +36,17 @@ def _value(stock, key: str) -> float | None:
     return getattr(stock.metrics, key, None)
 
 
+def _in_new_shares(ordered: list[tuple[str, WeeklyReport]], stocks: dict[str, dict]) -> None:
+    """Closes from before a share split are divided by its ratio, or the chart would show a crash."""
+    splits = {(stock.ticker, stock.split.day): stock.split.ratio
+              for _, report in ordered for stock in report.stocks if stock.split}
+    for (ticker, day), ratio in splits.items():
+        closes = stocks[ticker]["values"]["last_close"] if ticker in stocks else []
+        for index, close in enumerate(closes):
+            if close is not None and ordered[index][1].prices_as_of < day:
+                closes[index] = round(close / ratio, 6)
+
+
 def dashboard_data(reports: list[tuple[str, WeeklyReport]]) -> dict:
     """``reports`` as (slug, report) pairs in any order -> the page's data, oldest week first.
 
@@ -53,9 +64,11 @@ def dashboard_data(reports: list[tuple[str, WeeklyReport]]) -> dict:
                 stock.ticker,
                 {"currency": stock.currency, "values": {key: [None] * len(weeks) for key, _, _ in MEASURES}},
             )
+            series["name"] = stock.name or series.get("name") or stock.ticker  # the newest week's
             for key, _, _ in MEASURES:
                 value = _value(stock, key)
                 series["values"][key][index] = None if value is None else round(float(value), 6)
+    _in_new_shares(ordered, stocks)
     return {
         "weeks": weeks,
         "measures": [{"key": key, "label": label, "kind": kind} for key, label, kind in MEASURES],

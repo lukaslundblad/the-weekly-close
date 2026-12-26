@@ -13,7 +13,9 @@ from dataclasses import dataclass
 from statistics import median
 
 from weekly_close.report.context import range_position
+from weekly_close.report.dividends import SAME, buybacks, may_be_currency
 from weekly_close.report.model import StockSnapshot, WeeklyReport
+from weekly_close.sectors import classify
 
 # Audiences the renderers know. "beginner" adds the lines below and a word list.
 AUDIENCES = ("standard", "beginner")
@@ -128,11 +130,14 @@ def beta_line(beta) -> str | None:
     return f"When the whole market moves 1%, this share has tended to move about {b:.1f}%."
 
 
-def pe_line(pe, currency: str | None, middle: float | None = None) -> str | None:
+def pe_line(pe, currency: str | None, middle: float | None = None, investment_company: bool = False) -> str | None:
     p = _number(pe)
     if p is None or p <= 0:
         return None
     unit = money_word(currency)
+    if investment_company:
+        return (f"You pay {p:.1f} {unit} for every 1 {unit} the company earned over the last year, but its profit is "
+                "mostly how much the shares it owns went up. That changes a lot from year to year, so this number says little.")
     text = (f"You pay {p:.1f} {unit} for every 1 {unit} the company earned over the last year. "
             f"That is {_band(p, PE_BANDS)}.")
     if middle is not None:
@@ -151,12 +156,30 @@ def ev_ebit_line(ev_ebit, middle: float | None = None) -> str | None:
     return text
 
 
-def dividend_line(dividend_yield, currency: str | None) -> str | None:
+def dividend_line(dividend_yield, currency: str | None, dividends=None) -> str | None:
     y = _number(dividend_yield)
     if y is None or y <= 0:
         return None
     unit = money_word(currency)
-    return f"For every 100 {unit} of shares, the company paid about {y * 100:.1f} {unit} in dividends over the last year."
+    text = f"For every 100 {unit} of shares, the company paid about {y * 100:.1f} {unit} in dividends over the last year"
+    if dividends is None or len(dividends.years) < 2:
+        return text + "."
+    before, after = dividends.years[-2], dividends.years[-1]
+    if not after.amount or not before.amount:
+        return text + "."
+    moved = after.amount / before.amount - 1
+    if abs(moved) < SAME:
+        return f"{text}: {_amount(after.amount)} {unit} a share, the same as the year before."
+    return (f"{text}: {_amount(after.amount)} {unit} a share, {'up' if moved > 0 else 'down'} from "
+            f"{_amount(before.amount)} {unit} the year before{', which may be the exchange rate' if may_be_currency(dividends) else ''}.")
+
+
+def buyback_line(dividends, currency: str | None) -> str | None:
+    if (share := buybacks(dividends)) is None:
+        return None
+    unit = money_word(currency)
+    return (f"For every 100 {unit} of shares, the company also spent about {share * 100:.1f} {unit} on buying back its own "
+            f"in {dividends.buybacks_year}. Fewer shares make each one a larger part of the company.")
 
 
 def momentum_line(momentum) -> str | None:
@@ -229,9 +252,10 @@ def explain_stock(stock: StockSnapshot, peers: Peers | None = None) -> list[Expl
         ("range_52w", range_line(stock.last_close, m.fifty_two_week_low, m.fifty_two_week_high, stock.currency)),
         ("beta", beta_line(m.beta)),
         ("short_interest", short_line(stock.short_interest)),
-        ("pe_ratio", pe_line(m.pe_ratio, stock.currency, peers.pe_ratio)),
+        ("pe_ratio", pe_line(m.pe_ratio, stock.currency, peers.pe_ratio, classify(stock.ticker, None, None) == "investment")),
         ("ev_to_ebit", ev_ebit_line(m.ev_to_ebit, peers.ev_to_ebit)),
-        ("dividend_yield", dividend_line(m.dividend_yield, stock.currency)),
+        ("dividend_yield", dividend_line(m.dividend_yield, stock.currency, stock.dividends)),
+        ("buybacks", buyback_line(stock.dividends, stock.currency)),
         ("roic", roic_line(m.roic, stock.currency)),
         ("operating_margin", margin_line(m.operating_margin, m.operating_margin_change, stock.currency)),
         ("momentum_12_1", momentum_line(m.momentum_12_1)),

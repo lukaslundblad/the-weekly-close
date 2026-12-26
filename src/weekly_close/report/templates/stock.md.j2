@@ -10,6 +10,9 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 - Today: {{ s.performance.today | signed }}
 - 1 week: {{ s.performance.one_week | signed }}
 - 6 months: {{ s.performance.six_months | signed }}
+{% if s.performance.this_year is not none %}
+- This year: {{ s.performance.this_year | signed }}
+{% endif %}
 
 **Last close:** {{ s.last_close | currency(s.currency) }}
 
@@ -26,6 +29,26 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 - {{ line }}
 {% endfor %}
 
+{% endif %}
+{% if s.first_look %}
+{% set f = s.first_look %}
+### First look: new on your list
+
+{% if s.company.summary %}
+- {{ s.company.summary | business_line }}
+{% endif %}
+{% for line in f | first_look_lines %}
+- {{ line }}
+{% endfor %}
+
+{% if f.years | length > 1 %}
+| Year |{% if f is with_sales %} Sales | Operating margin |{% endif %} Net profit |
+| --- |{% if f is with_sales %} ---: | ---: |{% endif %} ---: |
+{% for y in f.years %}
+| {{ y.year }} |{% if f is with_sales %} {{ y.sales | compact(f.currency) }} | {{ y | year_margin | percent }} |{% endif %} {{ y.net_profit | compact(f.currency) }} |
+{% endfor %}
+
+{% endif %}
 {% endif %}
 {% if s.scorecard %}
 ### Scorecard
@@ -91,6 +114,31 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% endfor %}
 
 {% endif %}
+{% if s.peers %}
+{% set p = s.peers %}
+{% set cols = p | peer_columns %}
+### Similar companies
+
+{% if p | peer_price %}
+{{ p | peer_price }}
+
+{% endif %}
+| Company |{% for c in cols %} {{ c.label }} |{% endfor %}
+
+| --- |{% for c in cols %} ---: |{% endfor %}
+
+| **{{ p.own.name }}** |{% for c in cols %} {{ p.own | peer_value(c) }} |{% endfor %}
+
+{% for company in p.companies %}
+| {{ company.name }} |{% for c in cols %} {{ company | peer_value(c) }} |{% endfor %}
+
+{% endfor %}
+| *Middle of the {{ p.companies | length }}* |{% for c in cols %} {{ p | peer_middle(c) }} |{% endfor %}
+
+
+*Group: {{ p.basis }}.{% if cols | selectattr("key", "equalto", "sales_growth") | list %} Sales growth is the latest quarter against the same one a year before.{% endif %}*
+
+{% endif %}
 {% if s.sector_lens %}
 {% set lens = s.sector_lens %}
 ### Sector lens: {{ lens.kind | lens_name }}
@@ -100,6 +148,39 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% endfor %}
 
 *From {{ lens.source_title }} ({{ lens.source_day }}), read by the AI and checked against the quoted text.*
+
+{% endif %}
+{% if s.dividends %}
+{% set d = s.dividends %}
+### Dividends
+
+{% if d | pays_dividend %}
+{% if d.years %}
+- {{ d.years[-1].year }}: {{ d.years[-1].amount | currency(s.currency) }} per share{% if d.years[-1].payments > 1 %} in {{ d.years[-1].payments }} payments{% endif %}{% if d.years[-1].extra %}, and {{ d.years[-1].extra | currency(s.currency) }} extra{% endif %}{% if d | dividend_trend %} · {{ d | dividend_trend }}{% endif %}{% if d | dividend_change is not none %} ({{ d | dividend_change | signed }} on {{ d.years[-2].year }}){% endif %}
+
+{% endif %}
+{% if d.years | length > 1 %}
+- Earlier: {{ d | dividend_years }}
+{% endif %}
+{% if d.this_year is not none %}
+- So far this year: {{ d.this_year | currency(s.currency) }} per share
+{% endif %}
+{% if d.payout is not none %}
+- Share of earnings paid out: {{ d.payout | percent }}
+{% endif %}
+{% if d | buybacks %}
+- Bought back own shares in {{ d.buybacks_year }}: {{ d | buybacks | percent }} of its market value
+{% endif %}
+{% if d.next_day %}
+- Next ex-dividend day: {{ d.next_day | short_date }} {{ d.next_day[:4] }}
+{% elif d | dividend_months %}
+- Usually goes ex-dividend in {{ d | dividend_months }}{% if d.last_day %}; last on {{ d.last_day | short_date }} {{ d.last_day[:4] }}, {{ d.last_amount | currency(s.currency) }}{% endif %}
+
+{% endif %}
+{% else %}
+Pays no dividend{% if d.last_day %}; the last one was on {{ d.last_day | short_date }} {{ d.last_day[:4] }}{% endif %}.{% if d | buybacks %} It bought back own shares for {{ d | buybacks | percent }} of its market value in {{ d.buybacks_year }}.{% endif %}
+
+{% endif %}
 
 {% endif %}
 {% if s.news %}
@@ -114,7 +195,7 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 ### Press releases
 
 {% for pr in s.press_releases %}
-- {% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{{ pr.day }} · {% if pr.link %}[{{ pr.title }}]({{ pr.link }}){% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} *(financial report)*{% endif %}
+- {% if s.press_note %}{{ s.press_note }} Latest: {% endif %}{% if pr.is_new %}**New** · {% endif %}{{ pr.day }} · {% if pr.link %}[{{ pr.title }}]({{ pr.link }}){% else %}{{ pr.title }}{% endif %}{% if pr.financial_report %} *(financial report)*{% endif %}
 
 {% endfor %}
 
@@ -152,16 +233,17 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% if s.insider_buying %}
 ### Insider purchases
 
-{% if s.insider_buying.cluster %}
-**Cluster buy:** {{ s.insider_buying.people }} different insiders bought shares in the last {{ s.insider_buying.window_days }} days.
+{{ s.insider_buying | buying_text }}
 
-{% endif %}
 {% for p in s.insider_buying.purchases %}
-- {{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}
+- {{ p.day }} · {{ p.person }}{% if p.role %} ({{ p.role }}{% if p.related %}, through a relative or own company{% endif %}){% endif %} bought {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}
 
 {% endfor %}
+{% if s.insider_buying.count > s.insider_buying.purchases | length %}
+- and {{ s.insider_buying.count - s.insider_buying.purchases | length }} more
+{% endif %}
 
-*Source: Finansinspektionen, purchases published in the last {{ s.insider_buying.window_days }} days.*
+*Source: {{ s.insider_buying.source }}, purchases published in the last {{ s.insider_buying.window_days }} days.*
 
 {% endif %}
 {% if s.short_interest %}
@@ -177,7 +259,7 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% if s.analysts %}
 ### Analyst ratings
 
-- {{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analysts)
+- {{ s.analysts.buy }} buy · {{ s.analysts.hold }} hold · {{ s.analysts.sell }} sell ({{ s.analysts.total }} analyst{{ "s" if s.analysts.total != 1 }})
 
 {% endif %}
 {% if s.estimates %}
@@ -185,7 +267,7 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 ### Earnings and estimates
 
 {% if e.surprise %}
-- Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ e.surprise.surprise | surprise }}{% endif %}
+- Latest results ({{ e.surprise.quarter }}): EPS {{ e.surprise.actual | ratio }}{% if e.surprise.own is not none %} as analysts count it (the company's own figure is {{ e.surprise.own | ratio }}){% endif %} against an estimate of {{ e.surprise.estimate | ratio }}{% if e.surprise.surprise is not none %}, {{ e.surprise.surprise | surprise }}{% endif %}
 
 {% endif %}
 {% if e.revisions %}

@@ -1,0 +1,55 @@
+{# The daily insider alert: one column, phone first, styles inline (several mail apps drop <style>). #}
+{% set serif = "font-family:Georgia,'Times New Roman',serif" %}
+{% set sans = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Insider purchases</title>
+<style>
+@media (prefers-color-scheme: dark) {
+  .wc-body, .wc-card { background:#1F2226 !important; color:#E8E6E1 !important; }
+  .wc-muted { color:#A3A09A !important; }
+}
+</style>
+</head>
+<body class="wc-body" style="margin:0;padding:0;background:#F7F5F0;color:#1B1B1B">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td align="center" style="padding:16px 12px">
+<table role="presentation" class="wc-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#FFFFFF;border:1px solid #D9D5CC;border-radius:8px">
+<tr><td style="padding:20px 20px 8px;{{ sans }};font-size:16px;line-height:1.5">
+<h1 style="margin:0;{{ serif }};font-size:26px;line-height:1.2">{{ "Insiders bought shares" if bought else "Insider announcement to read" }}</h1>
+<p class="wc-muted" style="margin:6px 0 0;color:#5C5A55;font-size:14px">{{ today | long_date }}</p>
+{% for a in alerts %}
+<h2 style="margin:22px 0 4px;{{ serif }};font-size:21px">{{ a.name }}</h2>
+<p class="wc-muted" style="margin:0 0 8px;color:#5C5A55;font-size:14px">{{ a.ticker }}{% if a.price is not none %} · {{ a.price | currency(a.currency) }}{% endif %}</p>
+{% if a.buying %}
+<p style="margin:0 0 8px">{{ a.buying | buying_text }}</p>
+<ul style="margin:0;padding-left:20px;font-size:15px">
+{% for p in a.buying.purchases %}
+<li style="margin:0 0 4px">{{ p.day | short_date }}: {{ p.person }}{% if p.role %} ({{ p.role }}{% if p.related %}, through a relative or own company{% endif %}){% endif %}, {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}</li>
+{% endfor %}
+{% if a.buying.count > a.buying.purchases | length %}
+<li>and {{ a.buying.count - a.buying.purchases | length }} more</li>
+{% endif %}
+</ul>
+{% endif %}
+{% for n in a.unread %}
+<p style="margin:8px 0 0">An announcement of insiders' trades from {{ n.day | short_date }} could not be read, so it may be a purchase or a sale. <a href="{{ n.link }}" style="color:#1F5FA8">Read it at {{ n.source }}</a></p>
+{% endfor %}
+{% endfor %}
+{% if web_url %}
+<p style="margin:20px 0 0"><a href="{{ web_url }}" style="color:#1F5FA8">Open The Weekly Close</a></p>
+{% endif %}
+</td></tr>
+<tr><td class="wc-muted" style="padding:12px 20px 20px;{{ sans }};font-size:12px;line-height:1.5;color:#5C5A55">
+{{ insider_note }} Source: {{ sources }}.
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

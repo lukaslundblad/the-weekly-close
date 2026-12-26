@@ -38,8 +38,8 @@ plain = "A basket of 500 large US companies. It shows how the biggest stock mark
 
 [[section.term]]
 key = "change"
-name = "Today / 1 week / 6 months"
-meaning = "Price change from the close at the start of the period to the latest close, as a percentage. Uses Yahoo's adjusted prices, so splits and dividend payouts do not show up as drops. In a finished week, 1 week counts from the last close of the week before, also when a holiday made the week shorter."
+name = "Today / 1 week / 6 months / This year"
+meaning = "Price change from the close at the start of the period to the latest close, as a percentage. Uses Yahoo's adjusted prices, so splits and dividend payouts do not show up as drops. In a finished week, 1 week counts from the last close of the week before, also when a holiday made the week shorter. This year counts from the last close of the year before."
 plain = "How much the price moved over that period. +2% means a share worth 100 kr is now worth 102 kr."
 
 [[section]]
@@ -100,9 +100,9 @@ plain = "How many kronor you pay for each krona of yearly profit. A higher numbe
 [[section.term]]
 key = "forward_pe"
 name = "Forward P/E"
-meaning = "The same, but using analysts' estimate of next year's earnings."
-keep_in_mind = "Only as good as the estimate."
-plain = "Like P/E, but using what analysts guess the company will earn next year instead of what it earned last year."
+meaning = "The same, but using what analysts expect the company to earn per share over the next 12 months."
+keep_in_mind = "Only as good as the estimates. Not shown when fewer than two analysts follow the company, when they expect a loss, or when the company reports in another currency than the share's."
+plain = "Like P/E, but using what analysts guess the company will earn over the next 12 months instead of what it earned last year."
 
 [[section.term]]
 key = "peg_ratio"
@@ -126,10 +126,24 @@ keep_in_mind = "Based on past dividends; a falling price raises the yield."
 plain = "A dividend is cash the company pays its owners. The yield says how much, per year, compared with the share price: 3% means 3 kr for every 100 kr of shares."
 
 [[section.term]]
+key = "dividend_growth"
+name = "Dividend per share and its trend"
+meaning = "All dividends of a calendar year per share, by ex-dividend day, compared with the year before. The ex-dividend day is the first day a buyer no longer gets the coming payment."
+keep_in_mind = "A one-off extra dividend is kept apart when it stands out; Yahoo does not mark them, so one can be missed. Boards propose dividends once a year; nothing is promised."
+plain = "How much cash one share paid its owner over a full year, and whether that went up or down. You get a dividend if you own the share before the ex-dividend day."
+
+[[section.term]]
+key = "buybacks"
+name = "Buybacks"
+meaning = "What the company spent on its own shares in its latest financial year, less what it sold, divided by its market value today. Shown from 0.5%; smaller amounts mostly cover shares handed to employees."
+keep_in_mind = "Last year's figure: a programme may have ended since, or only just begun. Bought at a high price, buybacks can cost the owners more than they give."
+plain = "Some companies give money back by buying their own shares instead of, or besides, paying a dividend. There are then fewer shares, so each one owns a larger part of the company."
+
+[[section.term]]
 key = "ev_to_ebit"
 name = "EV/EBIT"
 meaning = "Enterprise value (market cap plus debt minus cash) divided by operating profit (EBIT) over the last 12 months, or the last year when Yahoo has no 12-month figure. The price of the whole business, debt included, per unit of operating profit."
-keep_in_mind = "Harder to flatter than P/E, and comparable between companies with different debt. Not shown for a loss, for banks (no EBIT), or when the accounts are in another currency than the share price."
+keep_in_mind = "Harder to flatter than P/E, and comparable between companies with different debt. Not shown for a loss, for banks and insurers (their cash is mostly customers' money), or when the accounts are in another currency than the share price."
 plain = "The price of the whole company, including its debts, compared with the profit its business makes in a year. Like P/E, but fairer between companies with and without debt."
 
 [[section.term]]
@@ -178,7 +192,7 @@ keep_in_mind = "Designed to tell winners from losers among cheap stocks. Shown o
 key = "net_debt_ebitda"
 name = "Net debt / EBITDA"
 meaning = "Debt minus cash, divided by a year's operating profit before depreciation: roughly how many years of profit would pay off the debt. \"Net cash\" means more cash than debt."
-keep_in_mind = "Above about 3 is a lot for most industries; property companies and utilities run higher on purpose."
+keep_in_mind = "Above about 3 is a lot for most industries; property companies and utilities run higher on purpose. Not shown for banks and insurers, like the other measures built on cash and debt."
 
 [[section.term]]
 key = "interest_cover"
@@ -198,6 +212,20 @@ name = "Dividend cover (free cash flow)"
 meaning = "Free cash flow divided by dividends paid. Above 1x means the dividend was paid from the year's cash."
 keep_in_mind = "Below 1x for several years means the dividend is funded by debt or savings."
 
+[[section.term]]
+key = "first_look"
+name = "First look"
+meaning = "Shown the first week a stock is on the watchlist: sales, operating margin and net profit for the financial years Yahoo has (usually four), the change in the number of shares, and up to five years of price moves with dividends, next to the home index."
+keep_in_mind = "The index is counted without its dividends (Oslo's includes them), which flatters the share by a few percentage points a year. After a split the share count is left out."
+plain = "The company's last years in short: does it sell and earn more than before, and what happened to the share? It is shown once, when a stock is new on your list."
+
+[[section.term]]
+key = "similar_companies"
+name = "Similar companies"
+meaning = "The stock's price measures next to those of three to six companies in the same business, and the middle (median) of them. P/E and EV/EBITDA (enterprise value over operating profit before depreciation) for most companies; price to book for investment companies; P/E and price to book for banks, insurers and property companies. Within 10% of the middle counts as about the same."
+keep_in_mind = "No two companies are the same, and a higher price often comes with higher margins or growth, which is why those stand next to it. A few unusual companies can move the middle."
+plain = "Is the share priced higher or lower than other companies that do the same thing? A higher price is not wrong by itself: people often pay more for a company that earns or grows more."
+
 [[section]]
 name = "Momentum"
 
@@ -214,8 +242,8 @@ name = "Risk"
 [[section.term]]
 key = "beta"
 name = "Beta"
-meaning = "How much the stock tends to move when the market moves. 1 = like the market, above 1 = more, below 1 = less."
-keep_in_mind = "Measured against a US index by Yahoo, and on past data."
+meaning = "How much the stock tends to move when its home market moves (the Stockholm index for Swedish shares), from weekly closes over about a year and a half. 1 = like the market, above 1 = more, below 1 = less."
+keep_in_mind = "Only the part of the swings that follows the market: a share can have a low beta and still be bumpy, so read it with the volatility. Based on the past."
 plain = "How much the share tends to move when the whole market moves. Above 1 means bigger swings than the market, below 1 smaller."
 
 [[section.term]]
@@ -283,16 +311,16 @@ intro = "From Finansinspektionen (FI), the Swedish financial regulator, which pu
 [[section.term]]
 key = "insider_purchases"
 name = "Insider purchases"
-meaning = "Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published by FI in the last 14 days. Trades tied to share programmes are left out."
-keep_in_mind = "Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. Insiders only have to report once their trades pass EUR 20,000 in a year."
+meaning = "Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published in the last 30 days by FI. Trades tied to share programmes are left out, as are purchases three or more insiders made on the same day at the same price, and one insider's purchases on the same day are added up."
+keep_in_mind = "Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. The effect is small: in our own test on Swedish shares since 2016 it was a percent or two over the next months, before trading costs. Insiders only have to report once their trades pass EUR 20,000 in a year."
 plain = "People who run the company buying its shares with their own money. They know the company best, so a purchase can be a sign they think the price is too low."
 
 [[section.term]]
 key = "cluster_buy"
 name = "Cluster buy"
-meaning = "Two or more different insiders bought shares in the same 14 days."
-keep_in_mind = "The strongest form of the signal, and also highlighted in \"The week in two minutes\"."
-plain = "Several different people who run the company bought shares at about the same time. That says more than one person buying."
+meaning = "Two or more different insiders bought shares in the same 30 days."
+keep_in_mind = "American studies find that this says more than a single buyer. Our own test on Swedish shares since 2016 did not, so read it as a fact, not as a stronger signal. New ones are also listed in \"The week in two minutes\"."
+plain = "Several different people who run the company bought shares at about the same time."
 
 [[section.term]]
 key = "short_interest"
@@ -308,13 +336,13 @@ name = "Scorecard and signals"
 key = "scorecard"
 name = "Scorecard"
 meaning = "Five rows, each 1 to 5, saying where a stock ranks **within your watchlist**: Value (cheaper on EV/EBIT and P/E), Quality (gross profit to assets, ROIC, operating margin), Momentum (12-1 month momentum, 6-month change), Sentiment (insiders buying, low and falling short interest), Risk (volatility and the largest fall from a high; 5 is the bumpiest). \"Up from 3\" compares with the last stored week."
-keep_in_mind = "A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked. A high score is a description, not a reason to buy."
+keep_in_mind = "A rank among your own stocks, not the market. With fewer than three stocks that have a number, the row is not ranked, and investment companies get no Value score, since their profit mostly follows the value of what they own. A high score is a description, not a reason to buy: tested on Swedish shares since 2016, the 5s in a list of ten did better than the 1s only about half the time ([the test](scorecard-test.md))."
 plain = "Five quick grades from 1 to 5 that compare this share with the other shares on your list. Value is how cheap it is, Quality how profitable, Momentum how well the price has gone, Sentiment whether insiders buy, Risk how bumpy the price is."
 
 [[section.term]]
 key = "signals_this_week"
 name = "Signals this week"
-meaning = "Events only: an insider purchase, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days."
+meaning = "Events only: a share split, an insider purchase published in the last seven days, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days."
 keep_in_mind = "A quiet week has none, and that is normal."
 plain = "Things that happened this week that are worth a look, like people who run the company buying shares or an unusually big price move. Most weeks most shares have none."
 
@@ -380,4 +408,4 @@ keep_in_mind = "The main profitability measure for banks."
 
 [[section]]
 name = "AI outlook"
-text = "The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook* and can be wrong. When the model is unavailable, a short rule-based summary is shown instead."
+text = "The optional outlook is written by a language model from the numbers, news and press releases above. It appears under the heading *AI outlook*, and its first lines as *AI summary* on the web edition's stock cards. It can be wrong. When the model is unavailable, a short rule-based summary is shown instead."

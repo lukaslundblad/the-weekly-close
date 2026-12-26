@@ -1,6 +1,6 @@
 [project]
 name = "weekly-close"
-version = "0.2.0"
+version = "0.3.0"
 description = "Market briefing for a personal watchlist, with a focus on Swedish equities."
 readme = "README.md"
 license = "MIT"
@@ -12,12 +12,11 @@ dependencies = [
     "markdown>=3.11.4",
     "jinja2>=3.1",
     "truststore>=0.10",
+    "pdfminer.six>=20221105",
 ]
 
 [project.optional-dependencies]
-pdf = [
-    "pdfminer.six>=20221105"
-]
+pdf = []  # now always installed; kept so that `uv sync --extra pdf` still works
 
 [project.scripts]
 weekly-close = "weekly_close.cli:run"
@@ -30,6 +29,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"weekly_close" = ["peers.toml"]
 # The report templates ship with the package (read through jinja2.PackageLoader).
 "weekly_close.report" = ["templates/*.j2", "templates/*.js", "glossary.toml"]
 
