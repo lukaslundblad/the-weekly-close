@@ -4,6 +4,11 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Banks and insurers** no longer get EV/EBIT, net debt and cash flow measures that count their customers' money as their own. Protector looked like the cheapest stock on the list for that reason (EV/EBIT 5 with a P/E of 18).
+- **Investment companies** such as Investor get no Value score: their profit, and so their P/E, mostly follows the year's change in what they own.
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed

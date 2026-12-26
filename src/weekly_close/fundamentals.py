@@ -298,6 +298,15 @@ def _statement(handle, name: str) -> pd.DataFrame | None:
     return frame if isinstance(frame, pd.DataFrame) and not frame.empty else None
 
 
+# Yahoo's industries whose cash belongs to customers.
+_CUSTOMER_MONEY_INDUSTRIES = ("insurance", "banks", "financial conglomerates")
+
+
+def holds_customer_money(industry) -> bool:
+    """Banks and insurers: enterprise value, net debt and free cash flow count customers' money as theirs."""
+    return str(industry or "").lower().startswith(_CUSTOMER_MONEY_INDUSTRIES)
+
+
 def fetch_fundamentals(ticker_symbol: str) -> dict[str, float | None]:
     """Value, quality and balance sheet measures for one stock. Never raises.
 
@@ -305,6 +314,7 @@ def fetch_fundamentals(ticker_symbol: str) -> dict[str, float | None]:
     the latest year's. EV/EBIT and the free cash flow yield are left out
     when the statements are in another currency than the share price
     (Yahoo's ``financialCurrency``), since the ratio would mix the two.
+    For banks and insurers everything built on cash and debt is left out.
     """
     symbol = normalize_ticker(ticker_symbol)
     empty = {
@@ -345,6 +355,10 @@ def fetch_fundamentals(ticker_symbol: str) -> dict[str, float | None]:
     result["interest_cover"] = interest_cover_from(income)
     result["dividend_cover"] = dividend_cover_from(cashflow)
 
+    if holds_customer_money(info.get("industry")):
+        for key in ("net_debt_to_ebitda", "interest_cover", "dividend_cover"):
+            result[key] = None
+        return result
     price_currency = info.get("currency")
     statement_currency = info.get("financialCurrency")
     if not (price_currency and statement_currency and price_currency != statement_currency):
