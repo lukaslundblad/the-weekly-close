@@ -23,11 +23,11 @@ from weekly_close.company_data import (
     fetch_insider_transactions,
     fetch_ticker_news,
 )
-from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, Registers, load_registers, save_registers_state
+from weekly_close.fi_registers import Registers, load_registers, save_registers_state
 from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.history import apply_history
-from weekly_close.llm.client import LLMUnavailableError, generate_ai_outlook
+from weekly_close.llm.client import LLMUnavailableError, explain_error, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
     fetch_index_data,
@@ -39,6 +39,7 @@ from weekly_close.market_data import (
 from weekly_close import run_summary, yahoo
 from weekly_close.rates import fetch_rates
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases
+from weekly_close.news.yahoo_press import fetch_yahoo_press_releases
 from weekly_close.llm.cache import CACHE_PATH as LLM_CACHE_PATH
 from weekly_close.paths import GRAPHS_DIR, OUTPUT_DIR
 from weekly_close.report.formatting import (  # noqa: F401  (re-exported for callers and tests)
@@ -55,7 +56,6 @@ from weekly_close.report.model import (
     Event,
     IndexSnapshot,
     InsiderBuying,
-    InsiderPurchase,
     InsiderTrade,
     Metrics,
     NewsItem,
@@ -69,6 +69,7 @@ from weekly_close.report.model import (
     WeeklyReport,
     WorldMarkets,
 )
+from weekly_close.report.insiders import insider_buying
 from weekly_close.report.render import render_html, render_markdown, render_stock_markdown, report_audience
 from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lines
 from weekly_close.report.context import price_context_lines
@@ -156,6 +157,22 @@ def select_press_releases(releases: list[dict], now=None) -> tuple[list[PressRel
         )
         for published, release in shown
     ], note
+
+
+def mark_new_releases(
+    ticker: str, releases: list[PressRelease], note: str | None, seen: SeenNews | None = None
+) -> None:
+    """Mark the releases no earlier report showed, and remember them all.
+
+    With a ``note`` the one release shown is an old one, there so the section
+    isn't empty: it is remembered but never marked as new.
+    """
+    if seen is None:
+        return
+    items = [{"title": release.title, "link": release.link, "day": release.day} for release in releases]
+    for release, item in zip(releases, items, strict=True):
+        release.is_new = note is None and seen.is_new_release(ticker, item)
+    seen.remember_releases(ticker, items, date.today())
 
 
 INDEX_LABELS = {"swedish": "Sweden", "us": "United States"}
@@ -440,29 +457,15 @@ def _insider_trades(records: list[dict]) -> list[InsiderTrade]:
     ]
 
 
-# Insider purchases shown per stock (the cluster count uses all of them).
-INSIDER_PURCHASES_SHOWN = 5
-
-
-def _insider_buying(summary) -> InsiderBuying | None:
-    if summary is None:
-        return None
-    return InsiderBuying(
-        purchases=[
-            InsiderPurchase(
-                day=p.trade_date,
-                person=p.person,
-                role=p.role,
-                shares=p.shares,
-                price=p.price,
-                currency=p.currency,
-                value=p.value,
-            )
-            for p in summary.purchases[:INSIDER_PURCHASES_SHOWN]
-        ],
-        people=summary.people,
-        cluster=summary.cluster,
-        window_days=INSIDER_WINDOW_DAYS,
+def _insider_buying(summary, history, metrics: dict, today: date) -> InsiderBuying | None:
+    """The stock's insider purchases, set against its price."""
+    closes = history["Close"].dropna()
+    return insider_buying(
+        summary,
+        today,
+        price=float(closes.iloc[-1]),
+        high=metrics.get("fifty_two_week_high"),
+        closes={day.date().isoformat(): float(close) for day, close in closes.items()},
     )
 
 
@@ -549,14 +552,25 @@ def collect_stock(
         if search_name
         else []
     )
+    if search_name and not part("press releases", lambda: select_press_releases(press_releases)[0], []):
+        # Not on Cision, or no longer (its search still finds releases from
+        # years ago): Yahoo has what the company sent through a newswire.
+        press_releases = part(
+            "press releases",
+            lambda: fetch_yahoo_press_releases(search_name, ticker, max_items=PRESS_RELEASE_FETCH_LIMIT),
+            [],
+        )
     stock.press_releases, stock.press_note = part(
         "press releases", lambda: select_press_releases(press_releases), ([], None)
     )
+    part("press releases", lambda: mark_new_releases(ticker, stock.press_releases, stock.press_note, seen), None)
     stock.company = part("company profile", lambda: _company(snapshot), Company())
     stock.name = search_name
     if registers is not None:
         stock.insider_buying = part(
-            "insider purchases", lambda: _insider_buying(registers.insiders(snapshot.get("name"))), None
+            "insider purchases",
+            lambda: _insider_buying(registers.insiders(snapshot.get("name")), history, metrics, registers.today),
+            None,
         )
         stock.short_interest = part(
             "short interest", lambda: _short_interest(registers.short_interest(ticker, snapshot.get("name"))), None
@@ -584,7 +598,7 @@ def collect_stock(
         )
         stock.outlook_requested = True
         stock.outlook = part(
-            "AI outlook", lambda: _outlook(ticker, metrics, performance, news, ownership, press_releases), None
+            "AI outlook", lambda: _outlook(ticker, metrics, performance, news, ownership, press_releases, search_name), None
         )
     return stock
 
@@ -610,12 +624,16 @@ def _sector_lens(ticker, snapshot, press_releases, price):
     )
 
 
-def _outlook(ticker, metrics, performance, news, ownership, press_releases) -> Outlook | None:
+def _outlook(ticker, metrics, performance, news, ownership, press_releases, name=None) -> Outlook | None:
     """The AI outlook, or None when the model is unavailable."""
-    # Press release headlines and text give the LLM the company's own news.
+    # Press release headlines and text give the LLM the company's own news. Cision's
+    # search can return releases from years ago, which would read as current.
+    oldest = (date.today() - timedelta(days=PRESS_RELEASE_STALE_DAYS)).isoformat()
+    press_releases = [pr for pr in press_releases if (pr.get("pubDate") or "")[:10] >= oldest]
     press_texts = [pr["content"] for pr in press_releases if pr.get("content")]
     llm_news = list(news) + [
-        {"title": pr.get("title"), "publisher": "company press release"} for pr in press_releases
+        {"title": pr.get("title"), "publisher": "company press release", "published": pr.get("pubDate")}
+        for pr in press_releases
     ]
     try:
         fields = generate_ai_outlook(
@@ -626,9 +644,11 @@ def _outlook(ticker, metrics, performance, news, ownership, press_releases) -> O
             ownership,
             prior_texts=press_texts,
             cache_path=LLM_CACHE_PATH,
+            company=name,
+            today=date.today(),
         )
     except LLMUnavailableError as exc:
-        log.warning("%s: AI outlook unavailable: %s", ticker, str(exc)[:200])
+        log.warning("%s: AI outlook unavailable. %s", ticker, explain_error(exc))
         run_summary.outlook("unavailable")
         return None
     return Outlook(
@@ -856,7 +876,7 @@ def collect_registers() -> Registers:
 
 def _cluster_lines(stocks: list[StockSnapshot]) -> list[str]:
     """The summary line naming stocks where several insiders bought."""
-    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.cluster]
+    clustered = [stock for stock in stocks if stock.insider_buying is not None and stock.insider_buying.new_cluster]
     if not clustered:
         return []
     clusters = [(stock.ticker, stock.insider_buying.people) for stock in clustered]

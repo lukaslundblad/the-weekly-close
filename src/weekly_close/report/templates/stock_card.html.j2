@@ -29,6 +29,13 @@
 <p>{{ headline }}</p>
 {% endif %}
 </section>
+{# Written by the model; the rules' stand-in for it would say nothing new. #}
+{% if s.outlook and s.outlook.summary and not s.outlook.rule_based %}
+<section class="card-block" aria-label="AI summary">
+<h3>AI summary <span class="hint">can be wrong</span></h3>
+<p>{{ s.outlook.summary }}</p>
+</section>
+{% endif %}
 {% set explain = explanations.get(s.ticker, []) if explanations is defined else [] %}
 {% if explain %}
 <section class="card-block plain" aria-label="What this means">
@@ -80,7 +87,7 @@
 </section>
 {% endif %}
 <details class="card-more">
-<summary>Show all metrics{% if s.outlook and not s.outlook.rule_based %}, news and the AI outlook{% else %} and news{% endif %}</summary>
+<summary>Show all metrics{% if s.outlook and not s.outlook.rule_based %}, news and the full AI outlook{% else %} and news{% endif %}</summary>
 {% include "stock.html.j2" %}
 </details>
 {% elif s.error == "no_prices" %}
