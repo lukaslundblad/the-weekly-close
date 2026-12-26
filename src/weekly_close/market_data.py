@@ -4,6 +4,7 @@ import math
 import time
 
 import threading
+from datetime import date, timedelta
 
 import pandas as pd
 import yfinance as yf
@@ -178,6 +179,33 @@ def calculate_price_change(history, lookback_days: int):
     return (latest - start) / start if start != 0 else None
 
 
+def close_a_week_before(closes, today: date | None = None) -> float | None:
+    """The close that "1 week" is counted from: the last one at least seven days before the week's end.
+
+    Once the trading week is over that end is its Friday, even when exchanges
+    were closed then. Five trading days back would reach into the week before
+    in every week with a holiday. During the week the end is the latest close.
+    """
+    if len(closes) < 2:
+        return None
+    end = closes.index[-1].date()
+    friday = end + timedelta(days=4 - end.weekday())
+    if (today or date.today()) > friday > end:
+        end = friday
+    earlier = closes[[day.date() <= end - timedelta(days=7) for day in closes.index]]
+    return float(earlier.iloc[-1] if len(earlier) else closes.iloc[0])
+
+
+def calculate_week_change(history, today: date | None = None) -> float | None:
+    if history is None or history.empty:
+        return None
+    closes = history["Close"].dropna()
+    if not isinstance(closes.index, pd.DatetimeIndex):
+        return calculate_price_change(history, 5)
+    start = close_a_week_before(closes, today)
+    return float(closes.iloc[-1]) / start - 1 if start else None
+
+
 def calculate_intraday_change(history):
     if history is None or history.empty:
         return None
@@ -235,7 +263,7 @@ def summarize_performance(history):
 
     performance = {
         "today": calculate_price_change(history, 1),
-        "one_week": calculate_price_change(history, 5),
+        "one_week": calculate_week_change(history),
         "six_months": calculate_price_change(history, SIX_MONTHS_DAYS),
     }
     if performance["today"] is None:

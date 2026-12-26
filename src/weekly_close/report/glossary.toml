@@ -39,7 +39,7 @@ plain = "A basket of 500 large US companies. It shows how the biggest stock mark
 [[section.term]]
 key = "change"
 name = "Today / 1 week / 6 months"
-meaning = "Price change from the close at the start of the period to the latest close, as a percentage. Uses Yahoo's adjusted prices, so splits and dividend payouts do not show up as drops."
+meaning = "Price change from the close at the start of the period to the latest close, as a percentage. Uses Yahoo's adjusted prices, so splits and dividend payouts do not show up as drops. In a finished week, 1 week counts from the last close of the week before, also when a holiday made the week shorter."
 plain = "How much the price moved over that period. +2% means a share worth 100 kr is now worth 102 kr."
 
 [[section]]
