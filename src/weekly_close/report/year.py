@@ -126,6 +126,8 @@ def year_note(review: YearReview) -> str:
     if review.index_name:
         note += f" and {review.index_name} without, which flatters the stocks by the index's dividends, a few percent a year"
     note += ". This is today's list, whenever you added each stock."
+    if len({row.currency for row in review.stocks if row.currency}) > 1:
+        note += " Each stock is counted in its own currency, so exchange rates play no part."
     if any(row.change is None for row in review.stocks):
         note += " A dash means that prices for the whole year are missing, as for a stock listed during it."
     return note

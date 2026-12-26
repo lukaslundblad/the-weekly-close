@@ -94,6 +94,11 @@ class TestTheCompanysOwnFigures(unittest.TestCase):
         self.assertTrue(text.startswith("Earnings per share were -1.27, below the -0.14 analysts expected. "
                                         "The company's own figure is -1.63"), text)
 
+    def test_a_year_is_compared_with_the_same_row(self):
+        self.statement[pd.Timestamp("2025-09-30")] = [86.4e9, 6.4e9, float("nan"), 5.2e9, 1.75]
+        found = self.figures()["operating_profit"]
+        self.assertEqual((found.now, found.year_ago), (-4.84e9, 6.4e9))
+
     def test_nothing_extra_when_they_agree_or_the_currency_differs(self):
         self.assertIsNone(self.figures(same_currency=False)["eps"].own)
         self.statement.loc["Basic EPS"] = -1.28

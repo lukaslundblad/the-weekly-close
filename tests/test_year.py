@@ -62,6 +62,9 @@ class TestYearReview(unittest.TestCase):
         self.assertEqual(lines[1], "**Best and worst:** UP.ST +50.00%, DOWN.ST -20.00%.")
         self.assertIn("UP.ST -20.00% in the week to 16 January", lines[2])
         self.assertIn("A dash means", year_note(review))
+        self.assertNotIn("exchange rates", year_note(review))
+        review.stocks[0].currency, review.stocks[1].currency = "SEK", "NOK"
+        self.assertIn("exchange rates", year_note(review))
 
     def test_no_review_without_a_whole_year(self):
         self.assertIsNone(year_review(2026, {"NEW.ST": LISTED_IN_JUNE, "GONE.ST": None}, {}))

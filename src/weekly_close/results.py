@@ -140,6 +140,10 @@ def figures_from(
             if now is None:
                 continue
             then = value(before) if before is not None else None
+            if key == "operating_profit" and before is not None:
+                # Both quarters from the same row: the reported one can be missing for one of them.
+                pairs = [(value(label, (row,)), value(before, (row,))) for row in REPORTED_OPERATING_ROWS]
+                now, then = next((pair for pair in pairs if None not in pair), (now, None))
             if key == "sales":
                 then = then or expected.revenue_year_ago
             figures.append(Figure(key, title, now, then, expected.revenue if key == "sales" else None))
