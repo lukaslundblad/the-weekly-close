@@ -146,7 +146,8 @@ UNUSUAL_MOVE_RATIO = 2.0
 SHORT_CHANGE_SIGNAL = 0.003
 # Within this share of the 52-week high or low counts as "at" it.
 AT_EXTREME = 0.005
-# A financial report published within this many days of the price date.
+# A financial report published less than this many days before the price date; one from the Friday before was
+# in the last edition.
 REPORT_DAYS = 7
 # And a share split this recent is news.
 SPLIT_DAYS = 7
@@ -208,7 +209,7 @@ def stock_signals(stock: StockSnapshot, prices_as_of: str) -> list[str]:
     as_of = date.fromisoformat(prices_as_of)
     for release in stock.press_releases:
         try:
-            recent = as_of - date.fromisoformat(release.day) <= timedelta(days=REPORT_DAYS)
+            recent = as_of - date.fromisoformat(release.day) < timedelta(days=REPORT_DAYS)
         except ValueError:
             continue
         if release.financial_report and recent:

@@ -101,6 +101,7 @@ class TestFinancialReportDetection(unittest.TestCase):
             "Volvo Group – the third quarter 2026",
             "Volvo Cars Q3 2026: taking decisive action",
             "Year-end report 2026",
+            "Interim report Q2 2026: new financial targets",
             "Bravida delårsrapport januari–september",
         ):
             self.assertTrue(_is_financial_report(title), title)
@@ -110,6 +111,10 @@ class TestFinancialReportDetection(unittest.TestCase):
             "New number of votes in AB Volvo", "AQ1 sensor launched", "", None,
             "Invitation to Epiroc’s results presentation for Q4 2026 on January 26",
             "Inbjudan till presentation av delårsrapport",
+            "Securitas AB to publish the Interim Report July-September 2026 on October 23, 2026",
+            "Q3 report 2026 and invitation to the conference call October 22",
+            "Bolaget publicerar delårsrapport för tredje kvartalet den 23 oktober",
+            "Securitas sets 2030 strategy with updated financial targets to accelerate earnings growth",
         ):
             self.assertFalse(_is_financial_report(title), title)
 

@@ -41,6 +41,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Sales and operating margin** for companies where Yahoo has no total: Novo Nordisk's sales were counted twice over, which halved its margin.
 - **Dividends of companies that report in another currency** are no longer called "cut" or "raised" when the exchange rate can explain the change. Equinor raised its dividend in dollars but was shown with a cut of 24% in kroner.
 - **Web edition on tablets and small windows:** tables no longer run outside the page, and "Momentum" no longer breaks in two on the cards.
+- **A notice of a coming report** ("Securitas AB to publish the Interim Report on October 23") is no longer taken for the report itself, and a report from the Friday before is not repeated the week after.
 - **Quarterly results as the company states them:** operating profit is the one in the company's report (Yahoo's own version said -4.8B for Volvo Car's third quarter, the report -5.6B), and earnings per share are given both ways when analysts count without one-off items (Securitas 3.28 and 3.68).
 - **Operating margin** is left out for a company with hardly any sales (Flat Capital showed -1,952,760%).
 - **Dividend yield** is what the latest full year's dividends come to at today's price. Yahoo's multiplies the newest payment, which for Protector gave 3.8% instead of 4.2%.

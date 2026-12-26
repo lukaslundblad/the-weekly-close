@@ -230,6 +230,15 @@ SWEDISH_REPORT_KEYWORDS = (
 # isn't out yet. The Swedish words match Swedish-language titles.
 INVITATION_PREFIXES = ('invitation', 'save the date', 'inbjudan', 'välkommen till')
 
+# The same anywhere in the title: "Securitas AB to publish the Interim Report ... on October 23, 2026" (sent nine
+# days before), "Q3 report 2026 and invitation to the conference call October 22". Swedish words for Swedish titles.
+_COMING_REPORT_RE = re.compile(
+    r'\b(?:to|will) (?:publish|release|announce|present|host)\b|\binvitation to\b|\binbjudan till\b|\bpublicerar\b.*\bden \d',
+)
+# New goals are not results: "sets 2030 strategy with updated financial targets to accelerate earnings growth".
+_TARGETS_RE = re.compile(r'\bfinancial targets\b|\bfinansiella mål\b')
+_REPORT_WORD_RE = re.compile(r'\breport|rapport|\bresults\b|bokslut')
+
 # "Q1".."Q4" as a word, so "Q3 2026" matches but a product name like "AQ1" does not.
 _QUARTER_RE = re.compile(r'\bq[1-4]\b')
 
@@ -239,7 +248,9 @@ def _is_financial_report(title: str | None) -> bool:
     if not title:
         return False
     title_lower = title.lower().strip()
-    if title_lower.startswith(INVITATION_PREFIXES):
+    if title_lower.startswith(INVITATION_PREFIXES) or _COMING_REPORT_RE.search(title_lower):
+        return False
+    if _TARGETS_RE.search(title_lower) and not _REPORT_WORD_RE.search(title_lower):
         return False
     if _QUARTER_RE.search(title_lower):
         return True
