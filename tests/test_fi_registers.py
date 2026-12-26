@@ -1,3 +1,4 @@
+import gzip
 import io
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from weekly_close.fi_registers import (
+    _get,
     INSIDER_EXPORT_CAP,
     Purchase,
     Registers,
@@ -388,6 +390,19 @@ class TestShortRegister(unittest.TestCase):
             self.assertIsNone(fetch_short_positions())
         with patch("weekly_close.fi_registers._get", return_value=None):
             self.assertIsNone(fetch_short_positions())
+
+
+class TestRequests(unittest.TestCase):
+    def test_asks_for_gzip_and_unpacks_it(self):
+        # FI answers 404 for its files when a request asks for "identity", which urllib does by default,
+        # and compresses its pages when it may. The files themselves come as they are.
+        for encoding, body in (("gzip", gzip.compress(b"<table>")), (None, b"<table>")):
+            with patch("weekly_close.fi_registers.urllib.request.urlopen") as urlopen:
+                response = urlopen.return_value.__enter__.return_value
+                response.read.return_value = body
+                response.headers = {"Content-Encoding": encoding} if encoding else {}
+                self.assertEqual(_get("https://www.fi.se/file"), b"<table>")
+            self.assertEqual(urlopen.call_args.args[0].get_header("Accept-encoding"), "gzip")
 
 
 class TestShortHistory(unittest.TestCase):
