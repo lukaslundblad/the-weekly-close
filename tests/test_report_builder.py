@@ -482,6 +482,7 @@ class HeaderTests(unittest.TestCase):
             "A.ST": pd.DataFrame({"Close": [1.0, 2.0]}, index=pd.DatetimeIndex(["2026-12-22", "2026-12-23"])),
             "B.CO": pd.DataFrame({"Close": [1.0, 2.0]}, index=pd.DatetimeIndex(["2026-12-21", "2026-12-22"])),
             "GONE.ST": None,
+            "EMPTY.ST": pd.DataFrame({"Close": [float("nan")]}, index=pd.DatetimeIndex(["2026-12-23"])),
         }
         with patch.object(builder, "fetch_stock_data", lambda ticker, days: histories[ticker]):
             self.assertEqual(builder.latest_price_day(histories, date(2026, 12, 27)), date(2026, 12, 23))
@@ -562,6 +563,7 @@ class TestRunTimeLimits(unittest.TestCase):
     @patch("weekly_close.report.builder.collect_week_summary", return_value=[])
     @patch("weekly_close.report.builder.collect_indexes")
     @patch("weekly_close.report.builder.collect_stock")
+    @patch("weekly_close.report.builder.latest_price_day", new=lambda tickers, today: today)
     def test_stuck_index_charts_and_stock_are_skipped(self, stock_mock, index_mock, *_unused):
         import threading
         import time

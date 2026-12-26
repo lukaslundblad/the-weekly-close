@@ -336,8 +336,9 @@ def latest_price_day(tickers: Iterable[str], today: date) -> date:
     days = []
     for ticker in tickers:
         history = fetch_stock_data(ticker, 180)
-        if history is not None and not history.empty:
-            days.append(history["Close"].dropna().index[-1].date())
+        closes = () if history is None else history["Close"].dropna()
+        if len(closes):
+            days.append(closes.index[-1].date())
     return min(max(days), latest) if days else latest
 
 
