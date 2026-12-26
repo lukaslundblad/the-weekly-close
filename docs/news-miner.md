@@ -73,7 +73,18 @@ uv run python scripts/smoke_extraction_snippets.py   # prints extracted text sni
 
 When Cision has nothing from the last 180 days for a company (some left it years ago, and the search still finds their old releases), `news/yahoo_press.py` reads Yahoo Finance's press release list for the ticker. It carries GlobeNewswire, PR Newswire and others, but also releases that only mention the stock. A release is kept when the company is named in the title, or in the first 200 characters of the text and it isn't market research. A third party's release with the company in its title (a credit rating, a partner's news) still gets through. Links go to Yahoo's copy.
 
-Checked live on 2026-12-22: BTS Group and Pandora are covered. Swedencare and Protector Forsikring are not; both appear to publish through MFN (below), and Protector's releases are also on Oslo Børs' NewsWeb. Nasdaq Nordic's [RSS feeds](https://subscribe.news.eu.nasdaq.com/rss) don't help: they hold the exchange's own news and trading notices, not company releases.
+Checked live on 2026-12-22: BTS Group and Pandora are covered. Swedencare and Protector Forsikring are not, and are read from their own pages (below). Nasdaq Nordic's [RSS feeds](https://subscribe.news.eu.nasdaq.com/rss) don't help: they hold the exchange's own news and trading notices, not company releases.
+
+## Companies read from their own pages
+
+`news/company_pages.py` reads the investor pages of the companies in `COMPANY_PAGES`, when Cision has nothing recent and before Yahoo is asked. It takes each release's date, title and link, and looks for no class names, only a date followed by a title and a link into the release folder.
+
+- **Swedencare:** the full list is drawn by a script, so the front page (the newest release) and the financials page (all reports) are read. When two other releases come out in the same week, only the newest is seen.
+- **Protector Forsikring:** the page lists the last 100. Notices of insider trades and of bond interest are left out, since there are several a week.
+
+To add a company, check its robots.txt and any terms first, then add an entry and try it live. A page where nothing is found logs a warning, because a redesign is the likely cause.
+
+The exchanges' services are not used: [NewsWeb](https://newsweb.oslobors.no/disclaimer)'s copyright notice allows private use only, and [Nasdaq's terms](https://www.nasdaq.com/legal) forbid automated capture.
 
 ## Coverage and a second source (MFN)
 
