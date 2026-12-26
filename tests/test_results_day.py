@@ -85,6 +85,7 @@ class TestResultsDay(unittest.TestCase):
             patch.object(results_day, "OUTPUT_DIR", self.folder),
             patch.object(results_day, "load_watchlist", return_value=[Entry("SECU-B.ST", "Securitas")]),
             patch.object(results_day, "fetch_company_press_releases", side_effect=lambda *a, **k: self.releases),
+            patch.object(results_day, "fetch_company_page_releases", return_value=[]),
             patch.object(results_day, "fetch_yahoo_press_releases", return_value=[]),
             patch.object(results_day, "fetch_key_figures", side_effect=lambda url: self.quoted),
             patch("weekly_close.yahoo.info", return_value=info),
@@ -141,6 +142,13 @@ class TestResultsDay(unittest.TestCase):
         self.assertIn("- Total sales MSEK 39 000 (38 422)", text)
         self.assertIn("Year-end report &lt;2026&gt;", self.sent[0].get_body(("html",)).get_content())
         self.assertEqual(self.run_on(date(2027, 1, 28), FakeYahoo(out=True)), 0)
+
+    def test_a_release_from_the_evening_before_counts(self):
+        self.run_on(EVE, FakeYahoo())
+        self.releases = [{"type": "FinancialReport", "title": "Q4 2026", "link": "https://example.com/r",
+                          "pubDate": "2027-01-26T18:00:00+00:00"}]
+        self.quoted = ["Combined ratio 82.7% (83.1)"]
+        self.assertEqual(self.run_on(DAY, FakeYahoo()), 1)
 
     def test_a_release_without_figures_waits_for_the_numbers(self):
         self.run_on(EVE, FakeYahoo())

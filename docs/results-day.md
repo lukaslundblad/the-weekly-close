@@ -7,13 +7,13 @@
 - **Against expectations:** earnings per share and sales next to what analysts expected before the report.
 - **Against last year:** sales, operating profit, net profit and earnings per share.
 - **The share price:** the close on the day of the report against the close before it, next to the local index. American companies often report after the close, so for them it includes the day after.
-- **From the report:** the figures at the top of the press release, as the company writes them, when it publishes on Cision; and a link to the release.
+- **From the report:** the figures at the top of the press release, as the company writes them, when it publishes on Cision or its own page is read (Swedencare and Protector); and a link to the release.
 
 It gives no verdict. For investment companies such as Investor it leaves out sales and says to look for net asset value per share, because their profit mostly follows the value of what they own.
 
 ## When it arrives
 
-The same evening when the numbers are there, otherwise an evening or two later. They come from Yahoo's quarterly statements, or from the press release for companies on Cision, whichever is first. If there is nothing after a week, no email is sent and the weekly report covers it.
+The same evening when the numbers are there, otherwise an evening or two later. They come from Yahoo's quarterly statements, or from the press release, whichever is first. If there is nothing after a week, no email is sent and the weekly report covers it.
 
 Yahoo replaces the analysts' estimates with the next quarter's once a company has reported. The runs on ordinary evenings therefore save them beforehand, so turn it on at least a day before the first report you want.
 

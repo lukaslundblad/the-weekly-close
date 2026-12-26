@@ -8,23 +8,24 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - **Dividends:** a table with what each stock paid per share over the latest full year, the yield, whether that went up or down and for how many years in a row, and when it usually pays. Each stock's section adds the earlier years, the share of earnings paid out and the next ex-dividend day once it is announced. Beginner mode puts the change in plain words.
 - **Similar companies:** each stock's price measures next to three to six companies in the same business, with their margins and growth, and one line on the card saying whether it is priced higher or lower than the middle of them. The companies are picked by hand for some stocks (`peers.toml`), can be set per stock in the watchlist (`peers: SAND.ST, METSO.HE` after the `|`), and are otherwise Nordic companies in the same Yahoo industry.
-- **Does the scorecard work?** A backtest of the 1 to 5 scores on Swedish shares since 2016 (`scripts/backtest_scorecard.py`, [docs/scorecard-test.md](docs/scorecard-test.md)). Over the whole market, Momentum went with better returns and a high Risk score with worse ones. In a list of ten stocks, a 5 beat a 1 only about half the time, and the web edition now says so next to the scores.
 - **Results day:** an email the evening a stock reports, with the key numbers against expectations and last year, the share price's reaction and the figures from the press release. Off until `RESULTS_DAY_ENABLED` is `true` ([docs/results-day.md](docs/results-day.md)); see an earlier one with `python -m weekly_close.results_day --preview SECU-B.ST 2026-10-23`.
-### Fixed
-
-- **Short interest:** the file that is read when the table on FI's page can't be used could never be downloaded, because FI answered every request for it with "not found".
+- **AI summary on the stock cards** (needs a free Gemini key): one or two sentences on what matters most for the company right now, marked as AI-written. Strengths, risks and outlook stay in the folded details. Without a key the cards look as before.
 - **Insider purchases in Norway, Denmark and Finland, in the daily alert.** Stocks in Oslo, Copenhagen and Helsinki, such as Protector and Pandora, are now part of the insider alert, read from the exchanges' announcements and from the forms Danish companies attach as PDFs. What can't be read, such as a scanned page, is linked to. They are not in the report, which is on the web: Oslo Børs allows private use only ([docs/insider-signals.md](docs/insider-signals.md)).
 - **American finance chiefs buying:** a short weekly list of American companies, outside your own stocks, whose CFO bought shares in the last seven days, with how well that has worked and how uncertain it is. Needs an email address the SEC can see; the Sunday run uses the one the report is sent from (`WEEKLY_CLOSE_SMTP_USER`) ([docs/insider-signals.md](docs/insider-signals.md)).
-- Press releases published as PDFs are read without installing anything extra (`pdfminer.six` is now always installed).
-- The insider research repeated on Norway, Denmark, Finland and the US ([docs/insider-research.md](docs/insider-research.md)).
-- **AI summary on the stock cards** (needs a free Gemini key): one or two sentences on what matters most for the company right now, marked as AI-written. Strengths, risks and outlook stay in the folded details. Without a key the cards look as before.
+- Press releases for Swedencare and Protector Forsikring, read from the companies' own investor pages. Protector's routine notices of insider trades and bond interest are left out.
+- **Does the scorecard work?** A backtest of the 1 to 5 scores on Swedish shares since 2016 (`scripts/backtest_scorecard.py`, [docs/scorecard-test.md](docs/scorecard-test.md)). Over the whole market, Momentum went with better returns and a high Risk score with worse ones. In a list of ten stocks, a 5 beat a 1 only about half the time, and the web edition now says so next to the scores.
 - `weekly-close check-ai` tells in one sentence whether the Gemini key works, or why not. The Sunday run does the same check and writes the answer on its summary page.
+- The insider research repeated on Norway, Denmark, Finland and the US ([docs/insider-research.md](docs/insider-research.md)).
 
 ### Changed
 
 - The AI outlook is written by Gemini 3.5 Flash-Lite, since Google shuts 3.1 Flash-Lite down on 2027-05-07. It is now told the company's name, today's date and the date of each news item, and no longer sees press releases older than 180 days.
 - Requests to Gemini are spaced out to stay within the free tier's 15 a minute, and a "too many requests" answer is retried once after the wait Google asks for.
-- Press releases for Swedencare and Protector Forsikring, read from the companies' own investor pages. Protector's routine notices of insider trades and bond interest are left out.
+- Press releases published as PDFs are read without installing anything extra (`pdfminer.six` is now always installed).
+
+### Fixed
+
+- **Short interest:** the file that is read when the table on FI's page can't be used could never be downloaded, because FI answered every request for it with "not found".
 
 ## [0.3.0] - 2026-12-27
 

@@ -462,7 +462,7 @@ def key_figures_from(page: str) -> list[str]:
     for raw in text.split("\n"):
         line = " ".join(html_lib.unescape(_HTML_TAG_RE.sub(" ", raw)).replace("\xad", "").split())
         line = line.lstrip("•·-–* ").rstrip("* ")
-        if len(line) > KEY_FIGURE_MAX_CHARS or not _KEY_FIGURE_RE.search(line):
+        if len(line) > KEY_FIGURE_MAX_CHARS or line.endswith(":") or not _KEY_FIGURE_RE.search(line):
             continue
         label = re.sub(r"[\d\s.,–-]", "", line.split("(")[0]).casefold()
         if label in labels:

@@ -8,7 +8,8 @@ year and against what analysts expected, and what the share price did.
   ``results_day.json`` next to the seen-news file, because Yahoo replaces them
   with the next quarter's as soon as the company has reported.
 - **The numbers** come from Yahoo's quarterly statements and, when the company
-  publishes on Cision, from the figures at the top of its press release. The
+  publishes on Cision or has its own page in ``news/company_pages.py``, from the
+  figures at the top of its press release. The
   email goes out when either is there, which can be an evening or two after the
   report. A quarter counts as the reported one when it ended at most
   ``QUARTER_AGE_DAYS`` before the report: the quarter before it is older.
@@ -51,6 +52,7 @@ from weekly_close.email_delivery import (
 )
 from weekly_close.fundamentals import NET_INCOME_ROWS, OPERATING_INCOME_ROWS, REVENUE_ROWS, statement_values
 from weekly_close.news.cision import company_search_name, fetch_company_press_releases, fetch_key_figures
+from weekly_close.news.company_pages import fetch_company_page_releases
 from weekly_close.news.yahoo_press import fetch_yahoo_press_releases
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.render import render_results_html, render_results_text
@@ -285,11 +287,12 @@ def _suffix(ticker: str) -> str:
 
 
 def find_release(ticker: str, name: str | None, day: date) -> dict[str, Any] | None:
-    """The company's press release with the report, from Cision or Yahoo's newswires."""
+    """The company's press release with the report, from Cision, its own page or Yahoo's newswires."""
     if not name:
         return None
     for fetch in (
         lambda: fetch_company_press_releases(name, ticker=ticker, max_items=RELEASES_READ, fetch_content=False),
+        lambda: fetch_company_page_releases(ticker, max_items=RELEASES_READ),
         lambda: fetch_yahoo_press_releases(name, ticker, max_items=RELEASES_READ),
     ):
         try:
@@ -297,9 +300,11 @@ def find_release(ticker: str, name: str | None, day: date) -> dict[str, Any] | N
         except Exception as exc:
             log.warning("%s: press releases unavailable: %r", ticker, exc)
             continue
-        for release in releases:
-            if release.get("type") == "FinancialReport" and str(release.get("pubDate"))[:10] == day.isoformat():
-                return release
+        # Some companies send it the evening before the day in the calendar.
+        for sent in (day, day - timedelta(days=1)):
+            for release in releases:
+                if release.get("type") == "FinancialReport" and str(release.get("pubDate"))[:10] == sent.isoformat():
+                    return release
     return None
 
 
@@ -315,7 +320,7 @@ def collect(entry: Entry, expected: Expected, today: date) -> Results | None:
     ended, figures = figures_from(_read(ticker, "quarterly_income_stmt"), _read(ticker, "earnings_history"), expected, day)
     release = find_release(ticker, company_search_name(full_name) or entry.name, day)
     link = (release or {}).get("link") or None
-    quoted = fetch_key_figures(link) if link and "cision.com" in link else []
+    quoted = fetch_key_figures(link) if link and "yahoo.com" not in link else []
     if not figures and not quoted and not (release and (today - day).days >= RELEASE_WAIT_DAYS):
         return None
     investment_company = classify(ticker, info.get("sector"), info.get("industry")) == "investment"
