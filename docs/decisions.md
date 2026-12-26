@@ -4,6 +4,7 @@ Product and technical decisions, newest first, with the reasoning behind them.
 
 | Date | Decision | Why |
 |------|----------|-----|
+| 2026-12-26 | The site goes behind Cloudflare Access, and the workflow's kept site and state are encrypted with `ARCHIVE_KEY` | The maintainer's choice: the tips are for private use, and the EU rules on public investment recommendations cover private people too. The repository stays public, so its artifacts need their own lock |
 | 2026-12-26 | Every edition gives buy and sell tips on the watchlist and scores the previous edition's. Replaces "never buy/sell/hold calls" from 2026-12-02 for the tips only: the rest of the report still describes | Asked for by the maintainer, to learn from a record that can't be made to look better afterwards. The backtest's answer (no better than chance after a week) stands next to the tips everywhere they appear |
 | 2026-12-26 | The tips use one rule with equal weights, chosen on 2016 to 2021 among three written down beforehand ([tips-test.md](tips-test.md)). A changed rule gets a new `RULE_VERSION` and a score of its own. No language model | Seven parts with fitted weights would mostly fit the past, and a rule that changes every week can't have a track record |
 | 2026-12-26 | A tip is right when it beats (or for a sell, trails) the average of the list, counted from the first close after the edition | In a week when everything rises every buy tip would look good. Two thirds of the gap seen from Friday's close is gone by Monday's, and nobody can buy at Friday's |

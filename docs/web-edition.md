@@ -47,6 +47,7 @@ A manual run (Actions > Weekly publish > Run workflow) builds and keeps the arti
 | `WEEKLY_CLOSE_WEB_URL` | variable | The deployed site's root address, e.g. `https://<project>.pages.dev`; the email links to `<root>/YYYY-WW/` |
 | `WEEKLY_CLOSE_SMTP_USER`, `WEEKLY_CLOSE_SMTP_PASSWORD`, `WEEKLY_CLOSE_EMAIL_TO` | secrets | For the email: the Gmail account, its app password, and the recipients. The Gmail address is also the contact the SEC asks for, which turns on the list of [American finance chiefs buying](insider-signals.md#american-finance-chiefs-outside-the-watchlist) |
 | `GEMINI_API_KEY` | secret | Optional: AI texts on the stock cards ([how to get a free key](setup.md#optional-ai-features)). Each run's summary page says whether the key works; without one the cards have no AI texts |
+| `ARCHIVE_KEY` | secret | A long random text that encrypts the kept site and state (`scripts/private_artifact.sh`). Without it anyone signed in to GitHub can download them from a public repository, tips included. Don't change it: the next run could not read the archive |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | secrets | For `cloudflare`: a token with the *Cloudflare Pages: Edit* permission |
 
 **Failure alert:** when a run fails, a last job opens an issue labelled `publish-failure` (or comments on the open one). GitHub emails issue activity to the repository owner, so no extra service or secret is needed. Close the issue once fixed.
@@ -60,6 +61,8 @@ Every option below is free. What differs is who can read the site.
 | unset (artifact only) | Anyone signed in to GitHub can download a public repository's artifacts | Nothing is served; download the artifact to read it |
 | `github-pages` | Public | GitHub Free serves Pages from public repositories only, and the site is public. Enable Pages with *Source: GitHub Actions* |
 | `cloudflare` | Public by URL unless protected | `*.pages.dev` sites are reachable by anyone with the address. To make it private, put the project behind Cloudflare Access (Zero Trust free plan) |
+
+**Keep it private.** The site gives buy and sell tips, and the EU rules on investment recommendations also cover private people who publish them, so it is meant to be behind a login. Two things are needed: `ARCHIVE_KEY` above, and Cloudflare Access on the `*.pages.dev` address. Turning on the access policy in the Pages project only protects the preview addresses; follow [Cloudflare's steps](https://developers.cloudflare.com/pages/platform/known-issues/) to cover the main one too, then open the site in a private window to check that it asks for a login. A feed reader can't read `feed.xml` behind the login.
 
 The site shows every watchlist stock and its numbers, so publishing it publishes the watchlist. Holdings are kept out of it by design: `python -m weekly_close.holdings` writes a separate local page and never touches the report data or the site.
 
