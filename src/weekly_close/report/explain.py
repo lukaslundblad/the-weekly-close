@@ -15,6 +15,7 @@ from statistics import median
 from weekly_close.report.context import range_position
 from weekly_close.report.dividends import SAME
 from weekly_close.report.model import StockSnapshot, WeeklyReport
+from weekly_close.sectors import classify
 
 # Audiences the renderers know. "beginner" adds the lines below and a word list.
 AUDIENCES = ("standard", "beginner")
@@ -129,11 +130,14 @@ def beta_line(beta) -> str | None:
     return f"When the whole market moves 1%, this share has tended to move about {b:.1f}%."
 
 
-def pe_line(pe, currency: str | None, middle: float | None = None) -> str | None:
+def pe_line(pe, currency: str | None, middle: float | None = None, investment_company: bool = False) -> str | None:
     p = _number(pe)
     if p is None or p <= 0:
         return None
     unit = money_word(currency)
+    if investment_company:
+        return (f"You pay {p:.1f} {unit} for every 1 {unit} the company earned over the last year, but its profit is "
+                "mostly how much the shares it owns went up. That changes a lot from year to year, so this number says little.")
     text = (f"You pay {p:.1f} {unit} for every 1 {unit} the company earned over the last year. "
             f"That is {_band(p, PE_BANDS)}.")
     if middle is not None:
@@ -244,7 +248,7 @@ def explain_stock(stock: StockSnapshot, peers: Peers | None = None) -> list[Expl
         ("range_52w", range_line(stock.last_close, m.fifty_two_week_low, m.fifty_two_week_high, stock.currency)),
         ("beta", beta_line(m.beta)),
         ("short_interest", short_line(stock.short_interest)),
-        ("pe_ratio", pe_line(m.pe_ratio, stock.currency, peers.pe_ratio)),
+        ("pe_ratio", pe_line(m.pe_ratio, stock.currency, peers.pe_ratio, classify(stock.ticker, None, None) == "investment")),
         ("ev_to_ebit", ev_ebit_line(m.ev_to_ebit, peers.ev_to_ebit)),
         ("dividend_yield", dividend_line(m.dividend_yield, stock.currency)),
         ("dividend_growth", dividend_trend_line(stock.dividends, stock.currency)),

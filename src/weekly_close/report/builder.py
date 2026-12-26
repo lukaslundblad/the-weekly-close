@@ -82,6 +82,7 @@ from weekly_close.report.summary import Move, cluster_buy_line, week_summary_lin
 from weekly_close.report.context import price_context_lines
 from weekly_close.report.risk import annualized_volatility, max_drawdown
 from weekly_close.report.clean import clean
+from weekly_close.report.dividends import table_yield
 from weekly_close.report.results import weekly_text
 from weekly_close.report.scorecard import apply_scorecards, apply_signals
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
@@ -613,6 +614,8 @@ def collect_stock(
     stock.results = part("results", lambda: _results(stock, announced, history), None)
     stock.estimates = part("estimates", lambda: fetch_estimates(ticker), None)
     stock.dividends = part("dividends", lambda: fetch_dividends(ticker), None)
+    if (paid := part("dividend yield", lambda: table_yield(stock), None)) is not None:
+        stock.metrics.dividend_yield = paid  # one yield everywhere, from what was really paid
     kind = part(
         "sector", lambda: classify_sector(ticker, snapshot.get("sector"), snapshot.get("industry")), None
     )

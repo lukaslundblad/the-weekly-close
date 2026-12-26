@@ -130,7 +130,7 @@ No price data: NOPRICE.ST.
 - EV/EBIT: 19.84
 - PEG ratio: N/A
 - EPS: 6.12 SEK
-- Dividend yield: 1.85%
+- Dividend yield: 2.06%
 - Market cap: 52.2B SEK
 - Gross profit to assets: 41.23%
 - Return on invested capital (ROIC): 11.87%
