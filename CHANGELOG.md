@@ -17,6 +17,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **American finance chiefs buying:** a short weekly list of American companies, outside your own stocks, whose CFO bought shares in the last seven days, with how well that has worked and how uncertain it is. Needs an email address the SEC can see; the Sunday run uses the one the report is sent from (`WEEKLY_CLOSE_SMTP_USER`) ([docs/insider-signals.md](docs/insider-signals.md)).
 - Press releases published as PDFs are read without installing anything extra (`pdfminer.six` is now always installed).
 - The insider research repeated on Norway, Denmark, Finland and the US ([docs/insider-research.md](docs/insider-research.md)).
+- **AI summary on the stock cards** (needs a free Gemini key): one or two sentences on what matters most for the company right now, marked as AI-written. Strengths, risks and outlook stay in the folded details. Without a key the cards look as before.
+- `weekly-close check-ai` tells in one sentence whether the Gemini key works, or why not. The Sunday run does the same check and writes the answer on its summary page.
+
+### Changed
+
+- The AI outlook is written by Gemini 3.5 Flash-Lite, since Google shuts 3.1 Flash-Lite down on 2027-05-07. It is now told the company's name, today's date and the date of each news item, and no longer sees press releases older than 180 days.
+- Requests to Gemini are spaced out to stay within the free tier's 15 a minute, and a "too many requests" answer is retried once after the wait Google asks for.
 
 ## [0.3.0] - 2026-12-27
 

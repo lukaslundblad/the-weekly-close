@@ -28,7 +28,7 @@ from weekly_close.dividends import fetch_dividends
 from weekly_close.estimates import fetch_estimates
 from weekly_close.fundamentals import fetch_fundamentals, fetch_momentum
 from weekly_close.history import apply_history
-from weekly_close.llm.client import LLMUnavailableError, generate_ai_outlook
+from weekly_close.llm.client import LLMUnavailableError, explain_error, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
     fetch_index_data,
@@ -601,7 +601,7 @@ def collect_stock(
         )
         stock.outlook_requested = True
         stock.outlook = part(
-            "AI outlook", lambda: _outlook(ticker, metrics, performance, news, ownership, press_releases), None
+            "AI outlook", lambda: _outlook(ticker, metrics, performance, news, ownership, press_releases, search_name), None
         )
     return stock
 
@@ -627,12 +627,16 @@ def _sector_lens(ticker, snapshot, press_releases, price):
     )
 
 
-def _outlook(ticker, metrics, performance, news, ownership, press_releases) -> Outlook | None:
+def _outlook(ticker, metrics, performance, news, ownership, press_releases, name=None) -> Outlook | None:
     """The AI outlook, or None when the model is unavailable."""
-    # Press release headlines and text give the LLM the company's own news.
+    # Press release headlines and text give the LLM the company's own news. Cision's
+    # search can return releases from years ago, which would read as current.
+    oldest = (date.today() - timedelta(days=PRESS_RELEASE_STALE_DAYS)).isoformat()
+    press_releases = [pr for pr in press_releases if (pr.get("pubDate") or "")[:10] >= oldest]
     press_texts = [pr["content"] for pr in press_releases if pr.get("content")]
     llm_news = list(news) + [
-        {"title": pr.get("title"), "publisher": "company press release"} for pr in press_releases
+        {"title": pr.get("title"), "publisher": "company press release", "published": pr.get("pubDate")}
+        for pr in press_releases
     ]
     try:
         fields = generate_ai_outlook(
@@ -643,9 +647,11 @@ def _outlook(ticker, metrics, performance, news, ownership, press_releases) -> O
             ownership,
             prior_texts=press_texts,
             cache_path=LLM_CACHE_PATH,
+            company=name,
+            today=date.today(),
         )
     except LLMUnavailableError as exc:
-        log.warning("%s: AI outlook unavailable: %s", ticker, str(exc)[:200])
+        log.warning("%s: AI outlook unavailable. %s", ticker, explain_error(exc))
         run_summary.outlook("unavailable")
         return None
     return Outlook(

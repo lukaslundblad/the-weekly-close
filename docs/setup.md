@@ -35,13 +35,20 @@ uv run python scripts/import_watchlist.py
 
 ## Optional: AI features
 
-Set a Google AI Studio (Gemini) API key in your environment:
+With a free Gemini key, each stock card gets a short AI-written summary, and the details an outlook with strengths and risks.
+
+1. Sign in at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and copy the key (or press **Create API key**). Don't link a billing account to its project: without one it stays on the free tier.
+2. For the Sunday edition, save it as the repository secret `GEMINI_API_KEY` (**Settings > Secrets and variables > Actions > New repository secret**).
+3. For reports on your own computer, set it in the environment and check it:
 
 ```powershell
 $env:GOOGLE_API_KEY = "<your key>"
+uv run weekly-close check-ai      # says whether the key works, or why not
 ```
 
-Without a key, reports still generate and the AI section uses the rule-based fallback. When Gemini is busy, the request is retried once before falling back. Set `LLM_PROVIDER=none` to turn the LLM off even when a key is set, and `LLM_MOCK=1` to use a fixed sample outlook during development.
+What is sent to Google: the ticker and company name, the public numbers, ownership, news headlines and press release text. Theses and holdings are never sent.
+
+Without a key, reports still generate: the web edition's cards leave the AI texts out and the full report shows a rule-based summary. Requests are spaced out to stay within the free limits, and when Gemini is busy a request is retried once before falling back. Set `LLM_PROVIDER=none` to turn the LLM off even when a key is set, and `LLM_MOCK=1` to use a fixed sample outlook during development.
 
 ## Report files
 

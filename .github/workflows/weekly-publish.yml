@@ -159,6 +159,16 @@ jobs:
             echo "::warning::No earlier state found; this week has nothing to compare with."
           fi
 
+      - name: Check the Gemini key
+        # Only tells: without a working key the report is built with no AI texts.
+        run: |
+          if message=$(uv run weekly-close check-ai); then
+            echo "AI texts: $message" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=No AI texts::${message:-The check itself failed.}"
+            echo "No AI texts: ${message:-the check itself failed.}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Generate the report
         id: report
         env:

@@ -4,8 +4,8 @@
     uv run python -m weekly_close.web --site output/demo/site output/demo/weekly_close_*.json
 
 Uses the test fixture (tests/report_fixture.py) plus two more stocks, so the
-scorecard ranks and an investment company gets a sector lens (the AI answer
-is faked). Week 48's numbers differ, so "What changed" and the dashboard show
+scorecard ranks and an investment company gets a sector lens (the AI answers
+are written by hand below). Week 48's numbers differ, so "What changed" and the dashboard show
 movement. Needs no network and no API key.
 """
 import copy
@@ -81,6 +81,42 @@ def us_purchases() -> UsCfoList:
     ])
 
 
+def _outlook(summary: str, strengths: str, risks: str, outlook: str) -> dict[str, str]:
+    return {"Summary": summary, "Strengths": strengths, "Risks": risks, "Outlook": outlook}
+
+
+# Sample AI texts, in the tone the real prompt asks for and true to the numbers above.
+OUTLOOKS = {
+    "SWEC-B.ST": _outlook(
+        "A new contract and higher sales in the latest interim report point the same way. "
+        "A new finance chief is taking over just before the next results.",
+        "Sales are growing and the share has climbed steadily through the year.",
+        "Consultants depend on public and industrial clients keeping their projects going. "
+        "A change of finance chief can bring new priorities.",
+        "The next interim report shows whether the growth also reaches the margin.",
+    ),
+    "VOLV-B.ST": _outlook(
+        "The share has drifted down as analysts trim their estimates, which is typical when truck demand cools.",
+        "The valuation is low compared with the rest of the watchlist.",
+        "Truck orders swing with the economy. Further estimate cuts would make the low valuation look less low.",
+        "Order intake in the next report matters more than last quarter's profit.",
+    ),
+    "INVE-B.ST": _outlook(
+        "After a strong year the share costs more than the company's holdings are worth, so buyers now pay extra for its management of them.",
+        "The holdings are spread over many industries, which evens out single setbacks.",
+        "A premium can turn into a discount. A broad market fall hits the holdings and the share together.",
+        "Watch whether the premium to net asset value holds.",
+    ),
+    "ATCO-A.ST": _outlook(
+        "A high-quality business at a demanding price: returns on capital are strong, "
+        "but the share needs growth to keep up with its valuation.",
+        "Profitability is high and debt is low.",
+        "A high valuation leaves little room for a weak quarter. Industrial demand follows the economy.",
+        "Orders for compressors are the first sign of which way demand is heading.",
+    ),
+}
+
+
 def run(now: dt.datetime) -> str:
     """One offline report run with "now" fixed; returns the Markdown path."""
     work = OUT / "work"
@@ -128,6 +164,7 @@ def run(now: dt.datetime) -> str:
         patch("weekly_close.world.fetch_world_closes", side_effect=fx._world_closes),
         patch("weekly_close.sectors.is_llm_enabled", return_value=True),
         patch("weekly_close.sectors._complete", return_value=LENS_ANSWER),
+        sp("generate_ai_outlook", side_effect=lambda ticker, *args, **kwargs: dict(OUTLOOKS.get(ticker) or _outlook("", "", "", ""))),
         sp("OUTPUT_DIR", OUT),
         sp("save_report_file"),
     ]
