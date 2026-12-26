@@ -102,7 +102,7 @@ class TestWords(unittest.TestCase):
         stock = StockSnapshot("SECU-B.ST", currency="SEK", company=Company(summary="Guards things. And more."), first_look=look())
         text = render_stock_markdown(stock)
         self.assertIn("### First look: new on your list\n\n- Guards things.\n- Sales grew", text)
-        self.assertIn("| 2025 | 155.0B SEK | 7.03% | 5.1B SEK |", text)
+        self.assertIn("| 2024 | 162.0B SEK | 6.48% | 5.2B SEK |\n| 2025 | 155.0B SEK | 7.03% | 5.1B SEK |\n\n#", text)
         stock.first_look = look(margins=False)
         self.assertIn("| Year | Net profit |", render_stock_markdown(stock))
 

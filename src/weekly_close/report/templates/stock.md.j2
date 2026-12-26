@@ -40,12 +40,9 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 
 {% if f.years | length > 1 %}
 | Year |{% if f is with_sales %} Sales | Operating margin |{% endif %} Net profit |
-
 | --- |{% if f is with_sales %} ---: | ---: |{% endif %} ---: |
-
 {% for y in f.years %}
 | {{ y.year }} |{% if f is with_sales %} {{ y.sales | compact(f.currency) }} | {{ y | year_margin | percent }} |{% endif %} {{ y.net_profit | compact(f.currency) }} |
-
 {% endfor %}
 
 {% endif %}
