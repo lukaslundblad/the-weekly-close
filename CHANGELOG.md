@@ -26,6 +26,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Fixed
 
+- Weeks with a holiday: "1 week" counts from the last close of the week before (it was five trading days back, so Christmas week reached into the week before it), and the report is dated on the last day with prices instead of on the holiday.
 - A press release about a coming quarter ("expects an increase in Q1 2027") is no longer listed as a financial report.
 - "Recent news" shows news again. yfinance changed the shape of its news items, so every one was dropped and the section was missing for all stocks. News older than 30 days is left out.
 - The Sunday edition is ready before 09:00 Stockholm time. GitHub started the single scheduled run up to 15 hours late, so the workflow now has a start every hour during the night and publishes once.
