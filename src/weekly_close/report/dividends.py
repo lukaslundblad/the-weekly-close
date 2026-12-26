@@ -12,6 +12,9 @@ MONTHS = (
 )
 # A smaller change than this is the same dividend (rounding after a split).
 SAME = 0.005
+# Companies that report in another currency often set the dividend in it. Yahoo converts each payment, so
+# a change up to this size may be the exchange rate: Equinor raised its dollars while the kroner fell 24%.
+EXCHANGE_RATE = 0.30
 # Under this share of the market value, buybacks mostly cover the shares handed to employees.
 LEAST_BUYBACKS = 0.005
 
@@ -52,6 +55,12 @@ def raises_in_a_row(dividends: Dividends) -> int:
     return count
 
 
+def may_be_currency(dividends: Dividends) -> bool:
+    """Whether the change is small enough to come from the exchange rate, for a company with accounts abroad."""
+    moved = change(dividends)
+    return bool(dividends.reports_in) and moved is not None and SAME <= abs(moved) <= EXCHANGE_RATE
+
+
 def trend_text(dividends: Dividends) -> str:
     """"raised 5 years in a row", "raised", "unchanged", "cut", "stopped", "started"; "" without two years."""
     years = dividends.years
@@ -63,12 +72,14 @@ def trend_text(dividends: Dividends) -> str:
     if not before:
         return "paid again"
     moved = after / before - 1
+    if may_be_currency(dividends):
+        return "may be the exchange rate"
     if moved <= -SAME:
         return "cut"
     if moved < SAME:
         return "unchanged"
     row = raises_in_a_row(dividends)
-    if row < 2:
+    if row < 2 or dividends.reports_in:
         return "raised"
     # Every year on record went up: there may have been more before them.
     return f"raised {'at least ' if row == len(years) - 1 else ''}{row} years in a row"
@@ -102,6 +113,7 @@ def buybacks(dividends: Dividends | None) -> float | None:
 
 def note(stocks: Iterable[StockSnapshot]) -> str:
     """What the dividend table's columns mean."""
+    stocks = list(stocks)
     text = (
         "Per share over the latest full year, compared with the year before. "
         "You get a dividend if you own the share before its ex-dividend day."
@@ -110,6 +122,11 @@ def note(stocks: Iterable[StockSnapshot]) -> str:
         text += (
             " Buybacks: what the company spent on its own shares in its latest financial year, as a part of its market "
             "value. Fewer shares make each one a larger part of the company."
+        )
+    if any(stock.dividends and may_be_currency(stock.dividends) for stock in stocks):
+        text += (
+            " May be the exchange rate: the company reports in another currency and may set its dividend in it, "
+            "so the change here can come from the currency alone."
         )
     return text
 

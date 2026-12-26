@@ -335,6 +335,7 @@ class Dividends:
     payout: float | None = None  # dividends / earnings, a fraction
     buybacks: float | None = None  # own shares bought in the latest financial year, less new ones, / market value
     buybacks_year: int | None = None
+    reports_in: str | None = None  # the accounts' currency when it isn't the share's
 
 
 @dataclass

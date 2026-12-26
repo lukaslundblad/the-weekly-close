@@ -163,6 +163,11 @@ def roic_from(income: pd.DataFrame | None, balance: pd.DataFrame | None) -> floa
     return ebit * (1 - tax_rate_from(income)) / invested
 
 
+# A loss of more than ten times the sales means there is hardly any business to have a margin on:
+# Flat Capital, which invests in other companies, got -1,952,760%.
+LEAST_MARGIN = -10.0
+
+
 def operating_margins_from(income: pd.DataFrame | None) -> list[float]:
     """Yearly operating margins, newest first, for the years that have both lines."""
     operating = statement_values(income, OPERATING_INCOME_ROWS)
@@ -170,6 +175,8 @@ def operating_margins_from(income: pd.DataFrame | None) -> list[float]:
     margins = []
     for profit, sales in zip(operating, revenue, strict=False):
         if profit is None or not sales or sales <= 0:
+            break
+        if profit / sales < LEAST_MARGIN:
             break
         margins.append(profit / sales)
     return margins

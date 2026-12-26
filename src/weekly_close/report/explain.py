@@ -13,8 +13,7 @@ from dataclasses import dataclass
 from statistics import median
 
 from weekly_close.report.context import range_position
-from weekly_close.report.dividends import SAME
-from weekly_close.report.dividends import buybacks
+from weekly_close.report.dividends import SAME, buybacks, may_be_currency
 from weekly_close.report.model import StockSnapshot, WeeklyReport
 from weekly_close.sectors import classify
 
@@ -172,7 +171,7 @@ def dividend_line(dividend_yield, currency: str | None, dividends=None) -> str |
     if abs(moved) < SAME:
         return f"{text}: {_amount(after.amount)} {unit} a share, the same as the year before."
     return (f"{text}: {_amount(after.amount)} {unit} a share, {'up' if moved > 0 else 'down'} from "
-            f"{_amount(before.amount)} {unit} the year before.")
+            f"{_amount(before.amount)} {unit} the year before{', which may be the exchange rate' if may_be_currency(dividends) else ''}.")
 
 
 def buyback_line(dividends, currency: str | None) -> str | None:

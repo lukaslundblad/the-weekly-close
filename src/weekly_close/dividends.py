@@ -34,6 +34,8 @@ HISTORY_PERIOD = "10y"
 # How long after last year's date a payment may still come before it counts as missing.
 LATE_DAYS = 60
 EXTRA_TIMES = 2.0
+# Without its one-off, a year should come near the one beside it.
+LEAST_LEFT = 0.6
 
 
 def _number(value) -> float | None:
@@ -45,26 +47,28 @@ def _number(value) -> float | None:
 
 
 def _finished(year: int, by_year: dict[int, list[date]], expected: int, today: date) -> bool:
-    """Whether ``year`` has had all the payments to expect, judged by the year before.
+    """Whether ``year`` has had all the payments to expect, judged by the last year that had any.
 
-    ``expected`` is the year before's number of payments, without a one-off.
+    ``expected`` is that year's number of payments, without a one-off.
     """
     if year < today.year:
         return True
-    before = by_year.get(year - 1, [])
-    if not before:
+    paying = max((earlier for earlier in by_year if earlier < year), default=None)
+    if paying is None:
         return False
     if len(by_year.get(year, [])) >= expected:
         return True
-    return today > max(before) + timedelta(days=365 + LATE_DAYS)
+    return today > max(by_year[paying]) + timedelta(days=365 * (year - paying) + LATE_DAYS)
 
 
 def _split_extra(year: int, by_year: dict[int, list[float]]) -> tuple[list[float], float]:
     """The year's ordinary payments, and a one-off on top (0 without one).
 
     Yahoo doesn't mark extra dividends. One counts as such when the year has
-    more payments than the years next to it, and its largest is at least
-    ``EXTRA_TIMES`` the middle one.
+    more payments than the years next to it, its largest is at least
+    ``EXTRA_TIMES`` the middle one, and the rest still comes near what a year
+    beside it paid. Nordea kept its large spring dividend and added a small
+    one in August: nothing there is a one-off.
     """
     amounts = by_year.get(year, [])
     beside = [len(by_year[near]) for near in (year - 1, year + 1) if near in by_year]
@@ -73,7 +77,8 @@ def _split_extra(year: int, by_year: dict[int, list[float]]) -> tuple[list[float
     largest = max(amounts)
     rest = list(amounts)
     rest.remove(largest)
-    if largest < EXTRA_TIMES * median(rest):
+    usual = min(sum(by_year[near]) for near in (year - 1, year + 1) if near in by_year)
+    if largest < EXTRA_TIMES * median(rest) or sum(rest) < LEAST_LEFT * usual:
         return amounts, 0.0
     return rest, largest
 
@@ -94,7 +99,7 @@ def dividends_from(
     # A year without a payment between two others is a real zero.
     finished = [
         year for year in range(min(by_year), today.year + 1)
-        if _finished(year, by_year, len(_split_extra(year - 1, amounts)[0]), today)
+        if _finished(year, by_year, len(_split_extra(max((y for y in amounts if y < year), default=year), amounts)[0]), today)
     ]
     for year in finished[-YEARS_KEPT:]:
         ordinary, extra = _split_extra(year, amounts)
@@ -149,6 +154,8 @@ def fetch_dividends(ticker_symbol: str, today: date | None = None) -> Dividends 
         payout = _number(info.get("payoutRatio"))
         found = dividends_from(payments, today, next_day, payout if payout and payout > 0 else None)
         found.buybacks, found.buybacks_year = buybacks_from(read_table(ticker_symbol, "cashflow"), info)
+        share, accounts = info.get("currency"), info.get("financialCurrency")
+        found.reports_in = accounts if share and accounts and accounts != share else None
         return found
     except Exception as exc:
         log.warning("%s: dividends unavailable: %r", ticker_symbol, exc)

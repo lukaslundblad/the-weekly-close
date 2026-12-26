@@ -115,6 +115,10 @@ class TestRatios(unittest.TestCase):
         income = statement({"Total Revenue": [1000.0, None, 800.0], "Operating Income": [100.0, 90.0, 80.0]})
         self.assertEqual(operating_margins_from(income), [0.1])
 
+    def test_no_margin_when_there_are_hardly_any_sales(self):
+        income = statement({"Total Revenue": [0.02, 0.02, 0.02], "Operating Income": [-390.0, 90.0, 1.0]})
+        self.assertEqual(operating_margins_from(income), [])
+
     def test_format_points(self):
         self.assertEqual(format_points(0.012), "+1.2 pp")
         self.assertEqual(format_points(-0.0143), "-1.4 pp")

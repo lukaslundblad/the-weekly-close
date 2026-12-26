@@ -23,6 +23,18 @@ def yearly(*amounts, last=2026):
 
 
 class DividendsFromTests(unittest.TestCase):
+    def test_a_new_second_dividend_does_not_make_the_first_a_one_off(self):
+        found = dividends_from(  # Nordea
+            [(date(2024, 3, 22), 0.92), (date(2025, 3, 21), 0.94), (date(2026, 3, 25), 0.96), (date(2026, 8, 5), 0.34)],
+            date(2026, 12, 26))
+        self.assertEqual((found.years[-1].amount, found.years[-1].extra), (1.3, 0.0))
+
+    def test_paying_again_after_a_year_without(self):
+        payments = [(date(2023, 4, 26), 15.0), (date(2024, 4, 24), 7.5), (date(2026, 4, 29), 11.0)]  # Boliden
+        found = dividends_from(payments, date(2026, 12, 26))
+        self.assertEqual((found.years[-1].year, trend_text(found)), (2026, "paid again"))
+        self.assertEqual(dividends_from(payments[:2], date(2026, 5, 1)).years[-1].year, 2025)
+
     def test_payments_are_added_up_per_year(self):
         found = dividends_from(TWICE, date(2026, 12, 26))
         self.assertEqual([(y.year, y.amount, y.payments) for y in found.years],
@@ -84,6 +96,18 @@ class TrendTests(unittest.TestCase):
         }.items():
             with self.subTest(amounts=amounts):
                 self.assertEqual(trend_text(dividends_from(yearly(*amounts), today)), words)
+
+    def test_an_exchange_rate_is_not_called_a_cut(self):
+        today = date(2026, 12, 26)
+        equinor = dividends_from(yearly(16.0, 19.2, 14.6), today)
+        self.assertEqual(trend_text(equinor), "cut")
+        equinor.reports_in = "USD"
+        self.assertEqual(trend_text(equinor), "may be the exchange rate")
+        self.assertIn("another currency", note([StockSnapshot(ticker="EQNR.OL", dividends=equinor)]))
+        self.assertIn("may be the exchange rate", dividend_line(0.038, "NOK", equinor))
+        maersk = dividends_from(yearly(1000.0, 1120.0, 480.0), today)
+        maersk.reports_in = "USD"
+        self.assertEqual(trend_text(maersk), "cut")  # too large for a currency
 
     def test_earlier_years(self):
         found = dividends_from(TWICE, date(2026, 12, 26))
