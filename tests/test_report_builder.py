@@ -464,6 +464,19 @@ class HeaderTests(unittest.TestCase):
         self.assertEqual(last_trading_day(date(2026, 12, 2)), date(2026, 12, 2))
         self.assertEqual(last_trading_day(date(2026, 12, 5)), date(2026, 12, 4))
 
+    def test_price_date_is_the_newest_close_in_a_week_that_ends_with_a_holiday(self):
+        from weekly_close.report import builder
+
+        histories = {
+            "A.ST": pd.DataFrame({"Close": [1.0, 2.0]}, index=pd.DatetimeIndex(["2026-12-22", "2026-12-23"])),
+            "B.CO": pd.DataFrame({"Close": [1.0, 2.0]}, index=pd.DatetimeIndex(["2026-12-21", "2026-12-22"])),
+            "GONE.ST": None,
+            "EMPTY.ST": pd.DataFrame({"Close": [float("nan")]}, index=pd.DatetimeIndex(["2026-12-23"])),
+        }
+        with patch.object(builder, "fetch_stock_data", lambda ticker, days: histories[ticker]):
+            self.assertEqual(builder.latest_price_day(histories, date(2026, 12, 27)), date(2026, 12, 23))
+            self.assertEqual(builder.latest_price_day(["GONE.ST"], date(2026, 12, 27)), date(2026, 12, 25))
+
     def test_iso_week_year_at_new_year(self):
         # 1 January 2027 is a Friday in ISO week 53 of 2026.
         self.assertIn("week 53, 2026", _header("2027-01-01 08:00:00"))
@@ -539,6 +552,7 @@ class TestRunTimeLimits(unittest.TestCase):
     @patch("weekly_close.report.builder.collect_week_summary", return_value=[])
     @patch("weekly_close.report.builder.collect_indexes")
     @patch("weekly_close.report.builder.collect_stock")
+    @patch("weekly_close.report.builder.latest_price_day", new=lambda tickers, today: today)
     def test_stuck_index_charts_and_stock_are_skipped(self, stock_mock, index_mock, *_unused):
         import threading
         import time

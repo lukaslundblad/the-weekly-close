@@ -35,10 +35,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - A press release about a coming quarter ("expects an increase in Q1 2027") is no longer listed as a financial report.
 - "Recent news" shows news again. yfinance changed the shape of its news items, so every one was dropped and the section was missing for all stocks. News older than 30 days is left out.
+- Weeks with a holiday: "1 week" counts from the last close of the week before (it was five trading days back, so Christmas week reached into the week before it), and the report is dated on the last day with prices instead of on the holiday.
 - The Sunday edition is ready before 09:00 Stockholm time. GitHub started the single scheduled run up to 15 hours late, so the workflow now has a start every hour during the night and publishes once.
 - "The week in two minutes" no longer disappears when one stock's prices can't be read: that stock is listed under "No price data this week" and the rest of the summary stays. The cause is fixed too: prices fetched through the fallback download came in a different table shape, which also made that stock's own section fail.
 - "Signals this week" no longer says there was no insider buying when Finansinspektionen's register did not answer, names stocks that could not be checked, and makes clear it is about your stocks, not the world markets. A register timeout is tried once more, and an unavailable register no longer pulls the Sentiment score towards the middle.
 - "6-month trend", volatility and the largest fall from a high covered over eight months of prices; they now use the same six months as the "6 months" change.
+- Weekly share buyback notices no longer fill a stock's press releases and push out real news: those from the last 30 days are one line with the shares and the amount added up.
+- Employee representatives in Finansinspektionen's insider register are no longer shown with their Swedish title.
 - An earnings surprise or estimate change measured against an estimate near zero is put in words ("far below it") instead of as "an 808.4% miss".
 - Insider roles from Finansinspektionen are in English again (its no-break spaces hid them from the translation, and made long roles run off a phone screen), and an invitation to a results presentation is no longer listed as a published report.
 - An insider listed with and without a middle name no longer counts as two people, a board member who is also CFO is shown as CFO, and shares received for free no longer count as a purchase.

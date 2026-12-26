@@ -137,7 +137,7 @@ def next_reports(report: WeeklyReport, count: int = 4) -> list[Event]:
         Event(match.group(1), stock.ticker, "reports results")
         for stock in report.stocks
         for line in stock.earnings
-        if (match := _NEXT_REPORT_RE.match(line)) and match.group(1) >= report.prices_as_of
+        if (match := _NEXT_REPORT_RE.match(line)) and match.group(1) >= report.generated[:10]
     ]
     return sorted(events, key=lambda event: event.day)[:count]
 

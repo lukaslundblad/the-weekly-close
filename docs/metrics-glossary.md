@@ -12,7 +12,7 @@ What each number in the report means, in plain words, and what it does not tell 
 |------|---------|
 | **OMXS30** | Index of the 30 most traded shares on Nasdaq Stockholm. A quick read on the Swedish market as a whole. |
 | **S&P 500** | Index of 500 large US companies. Used as the "rest of the world" reference. |
-| **Today / 1 week / 6 months** | Price change from the close at the start of the period to the latest close, as a percentage. Uses Yahoo's adjusted prices, so splits and dividend payouts do not show up as drops. |
+| **Today / 1 week / 6 months** | Price change from the close at the start of the period to the latest close, as a percentage. Uses Yahoo's adjusted prices, so splits and dividend payouts do not show up as drops. In a finished week, 1 week counts from the last close of the week before, also when a holiday made the week shorter. |
 
 ## Swedish rates
 
