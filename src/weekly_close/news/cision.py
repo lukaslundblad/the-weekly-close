@@ -16,6 +16,7 @@ Notes:
 """
 from __future__ import annotations
 
+import html as html_lib
 import urllib.request
 import urllib.parse
 from datetime import date
@@ -438,6 +439,50 @@ def fetch_article_text(url: str, timeout: int = 8, max_chars: int = 3000) -> str
     if len(text) > max_chars:
         return text[:max_chars].rsplit(' ', 1)[0] + '...'
     return text
+
+
+# Tags that end a line of text.
+_LINE_BREAK_RE = re.compile(r"</?(?:p|li|ul|ol|br|tr|div|h[1-6])\b[^>]*>", re.IGNORECASE)
+# A figure with last year's in brackets, as Nordic reports write it: "MSEK 38 566 (38 521)".
+_KEY_FIGURE_RE = re.compile(r"\d[^()]*\([^()]*\d[^()]*\)")
+KEY_FIGURES_MAX = 10
+KEY_FIGURE_MAX_CHARS = 160
+
+
+def key_figures_from(page: str) -> list[str]:
+    """The figures at the top of a results release, as the company writes them.
+
+    Keeps lines with a number followed by last year's in brackets, and stops
+    where the list starts over with the year to date.
+    """
+    article = re.search(r"<article[^>]*>([\s\S]*?)</article>", page, re.IGNORECASE)
+    text = _LINE_BREAK_RE.sub("\n", _SCRIPT_STYLE_RE.sub(" ", article[1] if article else page))
+    lines: list[str] = []
+    labels = set()
+    for raw in text.split("\n"):
+        line = " ".join(html_lib.unescape(_HTML_TAG_RE.sub(" ", raw)).replace("\xad", "").split())
+        line = line.lstrip("•·-–* ").rstrip("* ")
+        if len(line) > KEY_FIGURE_MAX_CHARS or not _KEY_FIGURE_RE.search(line):
+            continue
+        label = re.sub(r"[\d\s.,–-]", "", line.split("(")[0]).casefold()
+        if label in labels:
+            break
+        labels.add(label)
+        lines.append(line)
+        if len(lines) == KEY_FIGURES_MAX:
+            break
+    return lines
+
+
+def fetch_key_figures(url: str, timeout: int = 8) -> list[str]:
+    """``key_figures_from`` for a release's page; empty when it can't be read."""
+    headers = {"User-Agent": "TheWeeklyClose/0.1 (+https://github.com/lukaslundblad/the-weekly-close)"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as resp:
+            page = resp.read().decode("utf-8", errors="replace")
+    except Exception:
+        return []
+    return key_figures_from(page)
 
 
 def fetch_pdf_text(url: str, timeout: int = 20, max_chars: int = 5000) -> str | None:

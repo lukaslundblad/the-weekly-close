@@ -87,6 +87,7 @@ I designed and directed this project and built it with AI-assisted development. 
 - [Setup and usage](docs/setup.md): install, commands, AI, email, push and holdings options
 - [Architecture](docs/architecture.md): data flow, report layout, design principles, testing
 - [Decisions](docs/decisions.md): every product and technical decision, with why
+- [Results day](docs/results-day.md): the email on the evening a stock reports
 - [Insider purchases](docs/insider-signals.md): what is shown, the backtest and the daily alert
 - [Web edition](docs/web-edition.md): the site, the Sunday workflow and where it can be published
 - [Metrics glossary](docs/metrics-glossary.md) and [news miner](docs/news-miner.md)

@@ -1,0 +1,91 @@
+name: Results day
+
+# On weekday evenings, emails the results of the watchlist's stocks that have
+# reported. Sends nothing on other days. Off by default: the schedule does
+# nothing until the repository variable RESULTS_DAY_ENABLED is "true".
+# Setup: docs/results-day.md.
+#
+# Repository variables: RESULTS_DAY_ENABLED, WEEKLY_CLOSE_WATCHLIST (the
+#   weekly report's), WEEKLY_CLOSE_WEB_URL (optional link in the email).
+# Secrets, the weekly email's: WEEKLY_CLOSE_SMTP_USER, WEEKLY_CLOSE_SMTP_PASSWORD
+#   and WEEKLY_CLOSE_EMAIL_TO.
+
+on:
+  schedule:
+    # GitHub starts scheduled runs late, or not at all, so there are several.
+    # Each one emails only what no earlier run has. Cron times are UTC: 18:07 to
+    # 21:07 in Stockholm in winter, after the Nordic markets close, and an hour
+    # later in summer. The runs on ordinary days save the analysts' estimates.
+    - cron: "7 17-20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      send:
+        description: "Send the email and remember it (unchecked: only check)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: results-day
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  results:
+    if: github.event_name == 'workflow_dispatch' || vars.RESULTS_DAY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Stockholm
+      WEEKLY_CLOSE_STATE_PATH: output/results-state/seen_news.json
+      SEND: ${{ github.event_name == 'schedule' || inputs.send }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Write the watchlist
+        env:
+          WATCHLIST: ${{ vars.WEEKLY_CLOSE_WATCHLIST }}
+        run: |
+          if [ -z "$WATCHLIST" ]; then
+            echo "::error::Set the repository variable WEEKLY_CLOSE_WATCHLIST (one ticker per line)."
+            exit 1
+          fi
+          printf '%s\n' "$WATCHLIST" > watchlist.txt
+
+      - name: Restore the estimates saved before the reports
+        # In the cache, not an artifact: anyone signed in to GitHub can download
+        # a public repository's artifacts, and this file lists the watchlist.
+        uses: actions/cache/restore@v6
+        with:
+          path: output/results-state
+          key: results-day-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: results-day-
+
+      - name: Check for results
+        env:
+          WEEKLY_CLOSE_SMTP_USER: ${{ secrets.WEEKLY_CLOSE_SMTP_USER }}
+          WEEKLY_CLOSE_SMTP_PASSWORD: ${{ secrets.WEEKLY_CLOSE_SMTP_PASSWORD }}
+          WEEKLY_CLOSE_EMAIL_TO: ${{ secrets.WEEKLY_CLOSE_EMAIL_TO }}
+          WEEKLY_CLOSE_WEB_URL: ${{ vars.WEEKLY_CLOSE_WEB_URL }}
+        run: |
+          if [ "$SEND" = true ]; then
+            uv run python -m weekly_close.results_day
+          else
+            uv run python -m weekly_close.results_day --dry-run
+          fi
+
+      - name: Save the estimates for the next run
+        if: env.SEND == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: output/results-state
+          key: results-day-${{ github.run_id }}-${{ github.run_attempt }}

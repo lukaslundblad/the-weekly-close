@@ -1,0 +1,83 @@
+{# The results-day email: one column, phone first, styles inline (several mail apps drop <style>). #}
+{% set serif = "font-family:Georgia,'Times New Roman',serif" %}
+{% set sans = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Results</title>
+<style>
+@media (prefers-color-scheme: dark) {
+  .wc-body, .wc-card { background:#1F2226 !important; color:#E8E6E1 !important; }
+  .wc-muted { color:#A3A09A !important; }
+}
+</style>
+</head>
+<body class="wc-body" style="margin:0;padding:0;background:#F7F5F0;color:#1B1B1B">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td align="center" style="padding:16px 12px">
+<table role="presentation" class="wc-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#FFFFFF;border:1px solid #D9D5CC;border-radius:8px">
+<tr><td style="padding:20px 20px 8px;{{ sans }};font-size:16px;line-height:1.5">
+<h1 style="margin:0;{{ serif }};font-size:26px;line-height:1.2">Results</h1>
+<p class="wc-muted" style="margin:6px 0 0;color:#5C5A55;font-size:14px">{{ today | long_date }}</p>
+{% for r in results %}
+<h2 style="margin:22px 0 4px;{{ serif }};font-size:21px">{{ r.name }}</h2>
+<p class="wc-muted" style="margin:0 0 8px;color:#5C5A55;font-size:14px">{{ r.ticker }}{% if r.price is not none %} · {{ r.price | currency(r.price_currency) }}{% endif %} · reported {{ r.day | short_date }}</p>
+<p style="margin:0 0 10px">{{ r | results_text }}</p>
+{% if r.figures %}
+{% set expected = r.figures | selectattr("expected", "ne", none) | list | length > 0 %}
+{% set year_ago = r.figures | selectattr("year_ago", "ne", none) | list | length > 0 %}
+<table role="table" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:14px;margin:0 0 10px">
+<tr class="wc-muted" style="color:#5C5A55;font-size:13px">
+<th scope="col" style="padding:5px 0;border-bottom:1px solid #D9D5CC;text-align:left;font-weight:normal">{% if r.currency %}{{ r.currency }}{% endif %}{% if r.quarter_end %}, quarter to {{ (r.quarter_end | short_date).split(" ", 1)[1] }}{% endif %}</th>
+<th scope="col" style="padding:5px 0 5px 8px;border-bottom:1px solid #D9D5CC;text-align:right;white-space:nowrap;font-weight:normal">Now</th>
+{% if expected %}
+<th scope="col" style="padding:5px 0 5px 8px;border-bottom:1px solid #D9D5CC;text-align:right;white-space:nowrap;font-weight:normal">Expected</th>
+{% endif %}
+{% if year_ago %}
+<th scope="col" style="padding:5px 0 5px 8px;border-bottom:1px solid #D9D5CC;text-align:right;white-space:nowrap;font-weight:normal">Year ago</th>
+<th scope="col" style="padding:5px 0 5px 8px;border-bottom:1px solid #D9D5CC;text-align:right;white-space:nowrap;font-weight:normal">Change</th>
+{% endif %}
+</tr>
+{% for f in r.figures %}
+<tr>
+<th scope="row" style="padding:5px 0;border-bottom:1px solid #D9D5CC;text-align:left;font-weight:normal">{{ f.title }}</th>
+<td style="padding:5px 0 5px 8px;border-bottom:1px solid #D9D5CC;text-align:right;white-space:nowrap"><strong>{{ f.show(f.now) }}</strong></td>
+{% if expected %}
+<td style="padding:5px 0 5px 8px;border-bottom:1px solid #D9D5CC;text-align:right;white-space:nowrap">{{ f.show(f.expected) }}</td>
+{% endif %}
+{% if year_ago %}
+<td style="padding:5px 0 5px 8px;border-bottom:1px solid #D9D5CC;text-align:right;white-space:nowrap">{{ f.show(f.year_ago) }}</td>
+<td style="padding:5px 0 5px 8px;border-bottom:1px solid #D9D5CC;text-align:right;white-space:nowrap">{% if f.change is not none %}{{ "%+.0f" | format(f.change * 100) }}%{% endif %}</td>
+{% endif %}
+</tr>
+{% endfor %}
+</table>
+{% endif %}
+{% if r.quoted %}
+<p style="margin:0 0 4px;font-size:15px"><strong>From the report</strong> <span class="wc-muted" style="color:#5C5A55">(last year in brackets)</span></p>
+<ul style="margin:0 0 10px;padding-left:20px;font-size:15px">
+{% for line in r.quoted %}
+<li style="margin:0 0 4px">{{ line }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if r.release_link %}
+<p style="margin:0"><a href="{{ r.release_link }}" style="color:#1F5FA8">{{ r.release_title or "The press release" }}</a></p>
+{% endif %}
+{% endfor %}
+{% if web_url %}
+<p style="margin:20px 0 0"><a href="{{ web_url }}" style="color:#1F5FA8">Open The Weekly Close</a></p>
+{% endif %}
+</td></tr>
+<tr><td class="wc-muted" style="padding:12px 20px 20px;{{ sans }};font-size:12px;line-height:1.5;color:#5C5A55">
+{{ results_note }} Sources: Yahoo Finance and the companies' press releases.
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
