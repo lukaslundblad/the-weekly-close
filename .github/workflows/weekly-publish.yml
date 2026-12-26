@@ -96,6 +96,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check that the archive can be encrypted
+        # Before the report is built: it has tips, and must not be kept where anyone can download it.
+        env:
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
+        run: |
+          if [ -z "$ARCHIVE_KEY" ]; then
+            echo "::error::Set the repository secret ARCHIVE_KEY to a long random text (docs/web-edition.md)."
+            exit 1
+          fi
+
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.4.2
         with:

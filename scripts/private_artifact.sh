@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Locks a folder before it is kept as a GitHub artifact, and unlocks it again.
 #
-#   scripts/private_artifact.sh lock DIR     DIR/... becomes DIR.locked/archive.enc, or a plain copy without ARCHIVE_KEY
+#   scripts/private_artifact.sh lock DIR     DIR/... becomes DIR.locked/archive.enc; fails without ARCHIVE_KEY
 #   scripts/private_artifact.sh unlock DIR   DIR/archive.enc is unpacked in DIR; a plain folder is left as it is
 #
 # Anyone signed in to GitHub can download a public repository's artifacts, and
@@ -16,11 +16,10 @@ if [ "$action" = lock ]; then
   rm -rf "$dir.locked"
   mkdir -p "$dir.locked"
   if [ -z "${ARCHIVE_KEY:-}" ]; then
-    echo "::warning title=Archive not encrypted::Set the secret ARCHIVE_KEY: anyone signed in to GitHub can download $(basename "$dir")."
-    cp -r "$dir/." "$dir.locked/"
-  else
-    tar -czf - -C "$dir" . | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:ARCHIVE_KEY -out "$dir.locked/archive.enc"
+    echo "::error::Set the secret ARCHIVE_KEY: without it anyone signed in to GitHub could download $(basename "$dir")."
+    exit 1
   fi
+  tar -czf - -C "$dir" . | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:ARCHIVE_KEY -out "$dir.locked/archive.enc"
 elif [ "$action" = unlock ]; then
   if [ -f "$dir/archive.enc" ]; then
     if [ -z "${ARCHIVE_KEY:-}" ]; then

@@ -36,9 +36,12 @@ class PrivateArtifactTests(unittest.TestCase):
         self.assertNotEqual(self._run("unlock", self.locked), 0)
 
     def test_an_archive_from_before_the_key_still_opens(self):
-        self.assertEqual(self._run("lock", self.site), 0)
-        self.assertEqual(self._run("unlock", self.locked, "secret"), 0)
-        self.assertTrue((self.locked / "2026-52" / "report.json").is_file())
+        self.assertEqual(self._run("unlock", self.site, "secret"), 0)
+        self.assertTrue((self.site / "2026-52" / "report.json").is_file())
+
+    def test_nothing_is_kept_without_a_key(self):
+        self.assertNotEqual(self._run("lock", self.site), 0)
+        self.assertEqual(list(self.locked.iterdir()), [])
 
 
 if __name__ == "__main__":

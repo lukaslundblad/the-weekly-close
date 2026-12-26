@@ -47,7 +47,7 @@ A manual run (Actions > Weekly publish > Run workflow) builds and keeps the arti
 | `WEEKLY_CLOSE_WEB_URL` | variable | The deployed site's root address, e.g. `https://<project>.pages.dev`; the email links to `<root>/YYYY-WW/` |
 | `WEEKLY_CLOSE_SMTP_USER`, `WEEKLY_CLOSE_SMTP_PASSWORD`, `WEEKLY_CLOSE_EMAIL_TO` | secrets | For the email: the Gmail account, its app password, and the recipients. The Gmail address is also the contact the SEC asks for, which turns on the list of [American finance chiefs buying](insider-signals.md#american-finance-chiefs-outside-the-watchlist) |
 | `GEMINI_API_KEY` | secret | Optional: AI texts on the stock cards ([how to get a free key](setup.md#optional-ai-features)). Each run's summary page says whether the key works; without one the cards have no AI texts |
-| `ARCHIVE_KEY` | secret | A long random text that encrypts the kept site and state (`scripts/private_artifact.sh`). Without it anyone signed in to GitHub can download them from a public repository, tips included. Don't change it: the next run could not read the archive |
+| `ARCHIVE_KEY` | secret | Required. A long random text that encrypts the kept site and state (`scripts/private_artifact.sh`). Without it the run stops, since anyone signed in to GitHub could download them from a public repository, tips included. Don't change it: the next run could not read the archive |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | secrets | For `cloudflare`: a token with the *Cloudflare Pages: Edit* permission |
 
 **Failure alert:** when a run fails, a last job opens an issue labelled `publish-failure` (or comments on the open one). GitHub emails issue activity to the repository owner, so no extra service or secret is needed. Close the issue once fixed.
