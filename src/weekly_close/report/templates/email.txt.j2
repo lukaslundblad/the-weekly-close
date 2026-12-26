@@ -9,7 +9,17 @@ Read the full edition: {{ edition_url }}
 THE WEEK IN TWO MINUTES
 
 {% for line in r.week_summary %}
-- {{ line | plain }}
+- {{ line | with_names(names) | plain }}
+{% endfor %}
+{% endif %}
+{% if signalled %}
+
+SIGNALS THIS WEEK
+
+{% for s in signalled %}
+{% for line in s.signals %}
+- {{ names[s.ticker] }}: {{ line }}
+{% endfor %}
 {% endfor %}
 {% endif %}
 {% if r.overview %}
@@ -17,7 +27,7 @@ THE WEEK IN TWO MINUTES
 AT A GLANCE (1 week, 6 months, last close)
 
 {% for row in r.overview %}
-- {{ row.ticker }}: {{ row.one_week | signed }}, {{ row.six_months | signed }}, {{ row.last | currency(row.currency) }}
+- {{ names.get(row.ticker, row.ticker) }}: {{ row.one_week | signed }}, {{ row.six_months | signed }}, {{ row.last | currency(row.currency) }}
 {% endfor %}
 {% if r.overview_missing %}
 No price data: {{ r.overview_missing | join(", ") }}.
@@ -27,8 +37,12 @@ No price data: {{ r.overview_missing | join(", ") }}.
 
 COMING UP
 
+{% if coming_later %}
+Nothing in the next {{ r.coming_up_days }} days. The next results after that:
+
+{% endif %}
 {% for event in coming_up %}
-- {{ event.day | short_date }}: {{ event.ticker }} {{ event.what }}
+- {{ event.day | short_date }}: {{ names.get(event.ticker, event.ticker) }} {{ event.what }}
 {% endfor %}
 {% endif %}
 

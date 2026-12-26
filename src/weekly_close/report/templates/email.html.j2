@@ -1,7 +1,7 @@
 {#
   The teaser email: one column, phone first, styles inline (several mail apps
   drop <style>). Gmail clips messages over 102 KB, so this stays a teaser:
-  the two-minute summary, the at-a-glance table and a link to the full edition.
+  the two-minute summary, the week's signals, the at-a-glance table and a link to the full edition.
 #}
 {% set up_style = "color:#1F5FA8;font-weight:600" %}
 {% set down_style = "color:#B4530A;font-weight:600" %}
@@ -47,9 +47,15 @@
 <h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">The week in two minutes</h2>
 <ul style="margin:0;padding-left:20px">
 {% for line in r.week_summary %}
-<li style="margin:0 0 8px">{{ line | inline_md | email_changes }}</li>
+<li style="margin:0 0 8px">{{ line | with_names(names) | inline_md | email_changes }}</li>
 {% endfor %}
 </ul>
+{% endif %}
+{% if signalled %}
+<h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">Signals this week</h2>
+{% for s in signalled %}
+<p style="margin:0 0 10px"><strong>{{ names[s.ticker] }}</strong>{% for line in s.signals %}<br>{{ line }}{% endfor %}</p>
+{% endfor %}
 {% endif %}
 {% if r.overview %}
 <h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">At a glance</h2>
@@ -62,7 +68,7 @@
 </tr>
 {% for row in r.overview %}
 <tr>
-<td style="padding:7px 4px;border-bottom:1px solid #ECE8E0;font-weight:600">{{ row.ticker }}</td>
+<td style="padding:7px 4px;border-bottom:1px solid #ECE8E0;font-weight:600">{{ names.get(row.ticker, row.ticker) }}</td>
 <td align="right" style="padding:7px 4px;border-bottom:1px solid #ECE8E0;white-space:nowrap">{{ change(row.one_week) }}</td>
 <td align="right" style="padding:7px 4px;border-bottom:1px solid #ECE8E0;white-space:nowrap">{{ change(row.six_months) }}</td>
 <td align="right" style="padding:7px 4px;border-bottom:1px solid #ECE8E0;white-space:nowrap">{{ row.last | ratio }}</td>
@@ -73,9 +79,12 @@
 {% endif %}
 {% if coming_up %}
 <h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">Coming up</h2>
+{% if coming_later %}
+<p style="margin:0 0 6px">Nothing in the next {{ r.coming_up_days }} days. The next results after that:</p>
+{% endif %}
 <ul style="margin:0;padding-left:20px">
 {% for event in coming_up %}
-<li style="margin:0 0 4px"><strong>{{ event.day | short_date }}:</strong> {{ event.ticker }} {{ event.what }}</li>
+<li style="margin:0 0 4px"><strong>{{ event.day | short_date }}:</strong> {{ names.get(event.ticker, event.ticker) }} {{ event.what }}</li>
 {% endfor %}
 </ul>
 {% endif %}

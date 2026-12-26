@@ -539,11 +539,16 @@ EMAIL_COMING_UP_LIMIT = 5
 
 def _email_context(report: WeeklyReport, edition_url: str | None) -> dict:
     currencies = sorted({row.currency for row in report.overview if row.currency})
-    preheader = plain_text(report.week_summary[0]) if report.week_summary else ""
+    names = stock_names(report)
+    preheader = plain_text(with_names(report.week_summary[0], names)) if report.week_summary else ""
+    later = [] if report.coming_up else next_reports(report)
     return {
         "r": report,
+        "names": names,
+        "signalled": [stock for stock in report.stocks if stock.has_prices and stock.signals],
         "edition_url": edition_url,
-        "coming_up": report.coming_up[:EMAIL_COMING_UP_LIMIT],
+        "coming_up": (report.coming_up or later)[:EMAIL_COMING_UP_LIMIT],
+        "coming_later": bool(later),
         "currencies": currencies,
         "preheader": preheader,
     }
