@@ -30,6 +30,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"weekly_close" = ["peers.toml"]
 # The report templates ship with the package (read through jinja2.PackageLoader).
 "weekly_close.report" = ["templates/*.j2", "templates/*.js", "glossary.toml"]
 

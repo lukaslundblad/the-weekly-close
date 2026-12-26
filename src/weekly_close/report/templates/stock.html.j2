@@ -129,6 +129,26 @@
 </ul>
 </div>
 {% endif %}
+{% if s.peers %}
+{% set p = s.peers %}
+{% set cols = p | peer_columns %}
+<h3>Similar companies{{ tip("similar_companies") }}</h3>
+{% if not card and p | peer_price %}
+<p>{{ p | peer_price }}</p>
+{% endif %}
+<div class="scroll"><table class="peers">
+<thead><tr><th>Company</th>{% for c in cols %}<th class="num" align="right">{{ c.label }}</th>{% endfor %}</tr></thead>
+<tbody>
+<tr class="own"><td>{{ p.own.name }}</td>{% for c in cols %}<td class="num" align="right">{{ p.own | peer_value(c) }}</td>{% endfor %}</tr>
+{% for company in p.companies %}
+<tr><td>{{ company.name }}</td>{% for c in cols %}<td class="num" align="right">{{ company | peer_value(c) }}</td>{% endfor %}</tr>
+{% endfor %}
+<tr class="middle"><td>Middle of the {{ p.companies | length }}</td>{% for c in cols %}<td class="num" align="right">{{ p | peer_middle(c) }}</td>{% endfor %}</tr>
+</tbody>
+</table>
+</div>
+<p class="hint">Group: {{ p.basis }}.{% if cols | selectattr("key", "equalto", "sales_growth") | list %} Sales growth is the latest quarter against the same one a year before.{% endif %}</p>
+{% endif %}
 {% if s.sector_lens %}
 {% set lens = s.sector_lens %}
 <h3>Sector lens: {{ lens.kind | lens_name }}</h3>

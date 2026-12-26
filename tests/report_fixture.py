@@ -153,6 +153,26 @@ def _estimates():
 ESTIMATES = _estimates()
 
 
+def _peers():
+    from weekly_close.report.model import PeerCompany, PeerComparison
+
+    return {
+        "SWEC-B.ST": PeerComparison(
+            own=PeerCompany("SWEC-B.ST", "Sweco AB (publ)", 18.5, 12.4, 4.6, 0.104, 0.061, 0.19),
+            companies=[
+                PeerCompany("AFRY.ST", "AFRY AB", 14.2, 9.1, 1.4, 0.071, 0.012, 0.09),
+                PeerCompany("REJL-B.ST", "Rejlers AB (publ)", 15.8, 8.7, 2.2, 0.082, 0.048, 0.13),
+                PeerCompany("WSP.TO", "WSP Global Inc.", 29.6, 15.3, 3.4, 0.093, 0.082, 0.12),
+                PeerCompany("ARCAD.AS", "Arcadis NV", 16.1, None, 2.9, 0.088, -0.004, 0.18),
+            ],
+            basis="engineering consultants",
+        ),
+    }
+
+
+PEERS = _peers()
+
+
 RIKSBANK = {
     "SECBREPOEFF": [("2026-11-20", 1.75), ("2026-11-27", 1.75), ("2026-12-04", 1.75)],
     "SETB3MBENCH": [("2026-11-26", 1.92), ("2026-11-27", 1.93), ("2026-12-04", 1.88)],
@@ -254,6 +274,7 @@ def offline_report(tmp_dir):
         enter(_section_patch("fetch_earnings_calendar", side_effect=lambda t, max_items=5: CALENDAR.get(t, [])))
         enter(_section_patch("prefetch_prices"))
         enter(_section_patch("load_watchlist", side_effect=lambda: list(WATCHLIST)))
+        enter(_section_patch("fetch_peers", side_effect=lambda t, chosen=(), kind=None: PEERS.get(t)))
         enter(_section_patch("fetch_estimates", side_effect=lambda t: ESTIMATES.get(t)))
         enter(patch("weekly_close.rates._get_json", side_effect=_riksbank))
         enter(patch("weekly_close.world.fetch_world_closes", side_effect=_world_closes))

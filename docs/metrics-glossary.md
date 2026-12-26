@@ -63,6 +63,7 @@ Also from the last full year's annual report (and the year before, for the F-sco
 | **Interest cover** | Operating profit (EBIT) divided by interest paid. 4.0x means profit covers the interest four times. | Below about 2x leaves little room if profit falls or rates rise. |
 | **Free cash flow yield** | Free cash flow (cash from operations minus investments in the business) divided by the market value. | One year's cash flow can swing with large investments; look at it next to the operating margin. |
 | **Dividend cover (free cash flow)** | Free cash flow divided by dividends paid. Above 1x means the dividend was paid from the year's cash. | Below 1x for several years means the dividend is funded by debt or savings. |
+| **Similar companies** | The stock's price measures next to those of three to six companies in the same business, and the middle (median) of them. P/E and EV/EBITDA (enterprise value over operating profit before depreciation) for most companies; price to book for investment companies; P/E and price to book for banks, insurers and property companies. Within 10% of the middle counts as about the same. | No two companies are the same, and a higher price often comes with higher margins or growth, which is why those stand next to it. A few unusual companies can move the middle. |
 
 ## Momentum
 

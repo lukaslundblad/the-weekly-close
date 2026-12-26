@@ -198,6 +198,13 @@ name = "Dividend cover (free cash flow)"
 meaning = "Free cash flow divided by dividends paid. Above 1x means the dividend was paid from the year's cash."
 keep_in_mind = "Below 1x for several years means the dividend is funded by debt or savings."
 
+[[section.term]]
+key = "similar_companies"
+name = "Similar companies"
+meaning = "The stock's price measures next to those of three to six companies in the same business, and the middle (median) of them. P/E and EV/EBITDA (enterprise value over operating profit before depreciation) for most companies; price to book for investment companies; P/E and price to book for banks, insurers and property companies. Within 10% of the middle counts as about the same."
+keep_in_mind = "No two companies are the same, and a higher price often comes with higher margins or growth, which is why those stand next to it. A few unusual companies can move the middle."
+plain = "Is the share priced higher or lower than other companies that do the same thing? A higher price is not wrong by itself: people often pay more for a company that earns or grows more."
+
 [[section]]
 name = "Momentum"
 

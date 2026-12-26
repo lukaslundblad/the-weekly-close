@@ -91,6 +91,31 @@ This stock could not be processed for this report ({{ s.error }}). The other sec
 {% endfor %}
 
 {% endif %}
+{% if s.peers %}
+{% set p = s.peers %}
+{% set cols = p | peer_columns %}
+### Similar companies
+
+{% if p | peer_price %}
+{{ p | peer_price }}
+
+{% endif %}
+| Company |{% for c in cols %} {{ c.label }} |{% endfor %}
+
+| --- |{% for c in cols %} ---: |{% endfor %}
+
+| **{{ p.own.name }}** |{% for c in cols %} {{ p.own | peer_value(c) }} |{% endfor %}
+
+{% for company in p.companies %}
+| {{ company.name }} |{% for c in cols %} {{ company | peer_value(c) }} |{% endfor %}
+
+{% endfor %}
+| *Middle of the {{ p.companies | length }}* |{% for c in cols %} {{ p | peer_middle(c) }} |{% endfor %}
+
+
+*Group: {{ p.basis }}.{% if cols | selectattr("key", "equalto", "sales_growth") | list %} Sales growth is the latest quarter against the same one a year before.{% endif %}*
+
+{% endif %}
 {% if s.sector_lens %}
 {% set lens = s.sector_lens %}
 ### Sector lens: {{ lens.kind | lens_name }}
