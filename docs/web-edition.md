@@ -30,7 +30,7 @@ uv run python -m weekly_close.web --beginner  # week pages in beginner mode
 
 `.github/workflows/weekly-publish.yml` runs the report, adds it to the site and keeps the site as the `web-edition` artifact (90 days). The next run starts from the last successful run's artifact, so the archive grows week by week without committing reports to the repository.
 
-It is **off by default**: the schedule does nothing until the repository variable `WEEKLY_PUBLISH_ENABLED` is `true`, and nothing is deployed until `WEB_EDITION_TARGET` is set. The schedule has one start an hour from Saturday afternoon to Sunday morning, because GitHub often begins scheduled runs hours late. The first start that begins on Sunday, Stockholm time, publishes and leaves a `published-YYYY-MM-DD` artifact; the others see it and stop within seconds. If an attempt fails before the site is deployed, the next start tries again. The email therefore usually arrives during the night. GitHub turns off schedules in a public repository after 60 days without activity; re-enable it under Actions if that happens.
+It is **off by default**: the schedule does nothing until the repository variable `WEEKLY_PUBLISH_ENABLED` is `true`, and nothing is deployed until `WEB_EDITION_TARGET` is set. The schedule has one start an hour from Saturday afternoon to Sunday morning, because GitHub often begins scheduled runs hours late. The first start that begins on Sunday, Stockholm time, publishes and leaves a `published-YYYY-MM-DD` artifact; the others see it and stop within seconds. If an attempt fails before the site is deployed, the next start tries again. The email therefore usually arrives during the night.
 
 A manual run (Actions > Weekly publish > Run workflow) builds and keeps the artifact; tick *Deploy* to deploy as well.
 
@@ -70,5 +70,5 @@ To turn it on for the Sunday run: install the ntfy app, subscribe to a long rand
 ## Known limits
 
 - The state (seen news, last week's short interest, the weekly metric history) is carried between runs as a separate `weekly-state` artifact, restored from the last successful run like the site. If no run succeeds for 90 days it expires: news is marked **New** again and "What changed" starts over.
-- GitHub pauses scheduled workflows in repositories without activity for 60 days; a run started by hand turns the schedule back on.
+- GitHub switches off scheduled workflows in public repositories after 60 days without activity. The `Keep schedules alive` workflow prevents that by enabling every workflow again once a week; one you switch off by hand stays off. GitHub doesn't document that enabling restarts the count, though other projects rely on it. If a schedule is paused anyway, GitHub emails a warning first, and **Enable workflow** on the Actions tab turns it back on.
 - If no run succeeds for 90 days the artifact chain expires and the archive starts again; the deployed site keeps the old weeks until the next deploy replaces it.

@@ -1,4 +1,5 @@
 import unittest
+from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
 from weekly_close import yahoo
@@ -47,6 +48,16 @@ class TestYahooRunCache(unittest.TestCase):
             # The failed Ticker object is kept, so patch the second read directly.
             with patch.object(yahoo, "ticker", return_value=working):
                 self.assertEqual(yahoo.info("TEST.ST"), {"currency": "SEK"})
+
+    @patch("weekly_close.yahoo.yf.Ticker")
+    def test_the_price_chart_names_a_company_without_info(self, ticker_mock):
+        ticker_mock.return_value.info = {}
+        ticker_mock.return_value.get_history_metadata.return_value = MappingProxyType(
+            {"longName": "Test AB (publ)", "tradingPeriods": []}  # yfinance's own type is a mapping, not a dict
+        )
+        self.assertEqual(fetch_company_snapshot("TEST.ST")["name"], "Test AB (publ)")
+        ticker_mock.return_value.get_history_metadata.side_effect = RuntimeError("rate limited")
+        self.assertIsNone(fetch_company_snapshot("TEST.ST")["name"])
 
 
 if __name__ == "__main__":

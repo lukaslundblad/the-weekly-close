@@ -1,0 +1,21 @@
+Insiders bought shares, {{ today | long_date }}
+{% for a in alerts %}
+
+{{ a.name | upper }} ({{ a.ticker }}{% if a.price is not none %}, {{ a.price | currency(a.currency) }}{% endif %})
+
+{{ a.buying | buying_text }}
+
+{% for p in a.buying.purchases %}
+- {{ p.day | short_date }}: {{ p.person }}{% if p.role %} ({{ p.role }}{% if p.related %}, through a relative or own company{% endif %}){% endif %}, {{ p.shares | count }} shares{% if p.value is not none %} for {{ p.value | compact(p.currency) }}{% endif %}
+
+{% endfor %}
+{% if a.buying.count > a.buying.purchases | length %}
+- and {{ a.buying.count - a.buying.purchases | length }} more
+{% endif %}
+{% endfor %}
+{% if web_url %}
+
+The Weekly Close: {{ web_url }}
+{% endif %}
+
+{{ insider_note }} Source: Finansinspektionen.

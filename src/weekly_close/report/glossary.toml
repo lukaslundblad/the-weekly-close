@@ -283,16 +283,16 @@ intro = "From Finansinspektionen (FI), the Swedish financial regulator, which pu
 [[section.term]]
 key = "insider_purchases"
 name = "Insider purchases"
-meaning = "Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published by FI in the last 14 days. Trades tied to share programmes are left out."
-keep_in_mind = "Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. Insiders only have to report once their trades pass EUR 20,000 in a year."
+meaning = "Shares bought by people in leading positions (board, CEO, CFO and other senior managers) or people close to them, published by FI in the last 30 days. Trades tied to share programmes are left out, as are purchases three or more insiders made on the same day at the same price, and one insider's purchases on the same day are added up."
+keep_in_mind = "Research finds insider purchases tell more than sales: people sell for many reasons (taxes, a house) but buy for one. The effect is small: in our own test on Swedish shares since 2016 it was a percent or two over the next months, before trading costs. Insiders only have to report once their trades pass EUR 20,000 in a year."
 plain = "People who run the company buying its shares with their own money. They know the company best, so a purchase can be a sign they think the price is too low."
 
 [[section.term]]
 key = "cluster_buy"
 name = "Cluster buy"
-meaning = "Two or more different insiders bought shares in the same 14 days."
-keep_in_mind = "The strongest form of the signal, and also highlighted in \"The week in two minutes\"."
-plain = "Several different people who run the company bought shares at about the same time. That says more than one person buying."
+meaning = "Two or more different insiders bought shares in the same 30 days."
+keep_in_mind = "American studies find that this says more than a single buyer. Our own test on Swedish shares since 2016 did not, so read it as a fact, not as a stronger signal. New ones are also listed in \"The week in two minutes\"."
+plain = "Several different people who run the company bought shares at about the same time."
 
 [[section.term]]
 key = "short_interest"
@@ -314,7 +314,7 @@ plain = "Five quick grades from 1 to 5 that compare this share with the other sh
 [[section.term]]
 key = "signals_this_week"
 name = "Signals this week"
-meaning = "Events only: an insider purchase, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days."
+meaning = "Events only: an insider purchase published in the last seven days, a cluster buy, short interest moving 0.3 pp or more, a weekly move at least twice the stock's usual weekly move, a new 52-week high or low, a financial report published in the last seven days."
 keep_in_mind = "A quiet week has none, and that is normal."
 plain = "Things that happened this week that are worth a look, like people who run the company buying shares or an unusually big price move. Most weeks most shares have none."
 

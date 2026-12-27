@@ -13,14 +13,17 @@ from weekly_close.fi_registers import (
     ShortHistory,
     ShortPosition,
     decode_export,
+    drop_joint_purchases,
     english_role,
     fetch_insider_purchases,
     fetch_short_positions,
     issuer_key,
     load_registers,
     load_short_history,
+    merge_same_day,
     parse_insider_export,
     parse_short_aggregate,
+    person_key,
     purchase_from_row,
     read_ods_rows,
     read_spreadsheet_rows,
@@ -117,29 +120,65 @@ class TestInsiderExport(unittest.TestCase):
             {"Är kopplad till aktieprogram": "Ja"},
             {"Status": "Makulerad"},  # cancelled
             {"Volym": "0"},
+            {"Pris": "0"},  # received, not bought
         ]
         for change in left_out:
             row = dict(zip(HEADER, export_row(**change), strict=True))
             self.assertIsNone(purchase_from_row(row), change)
 
-    def test_one_request_for_the_window(self):
+    def test_the_window_is_fetched_in_parts(self):
         data = export_bytes([export_row(), export_row(**{"Karaktär": "Avyttring"})])
         with patch("weekly_close.fi_registers._get", return_value=data) as get:
-            purchases = fetch_insider_purchases(date(2026, 12, 6))
+            purchases = fetch_insider_purchases(date(2026, 12, 6), days=15)
         self.assertEqual(len(purchases), 1)
-        get.assert_called_once()
-        params = get.call_args.args[1]
-        self.assertEqual(params["Publiceringsdatum.From"], "2026-11-23")
-        self.assertEqual(params["Publiceringsdatum.To"], "2026-12-06")
+        asked = {(c.args[1]["Publiceringsdatum.From"], c.args[1]["Publiceringsdatum.To"]) for c in get.call_args_list}
+        self.assertEqual(asked, {("2026-11-22", "2026-12-01"), ("2026-12-02", "2026-12-06")})
 
     def test_a_capped_answer_is_fetched_day_by_day(self):
         full = export_bytes([export_row()] * INSIDER_EXPORT_CAP)
-        one = export_bytes([export_row()])
-        with patch("weekly_close.fi_registers._get", side_effect=[full] + [one] * 20) as get:
-            purchases = fetch_insider_purchases(date(2026, 12, 6))
-        weekdays = 10  # in the 14 days to Sunday 6 December
-        self.assertEqual(get.call_count, 1 + weekdays)
-        self.assertEqual(len(purchases), weekdays)
+        days = [export_bytes([export_row(**{"Transaktionsdatum": f"2026-12-0{n}"})]) for n in range(1, 6)]
+        with patch("weekly_close.fi_registers._get", side_effect=[full, *days]) as get:
+            purchases = fetch_insider_purchases(date(2026, 12, 6), days=7)
+        self.assertEqual(get.call_count, 1 + 5)  # Monday to Friday
+        self.assertEqual(len(purchases), 5)
+
+    def test_one_failed_part_fails_the_whole(self):
+        def answer(url, params):
+            return export_bytes([export_row()]) if params["Publiceringsdatum.To"] == "2026-12-06" else None
+
+        with patch("weekly_close.fi_registers._get", side_effect=answer):
+            self.assertIsNone(fetch_insider_purchases(date(2026, 12, 6), days=14))
+
+    def test_fills_of_one_order_become_one_purchase(self):
+        fills = [export_row(Volym="100", Pris="10,00"), export_row(Volym="300", Pris="12,00"),
+                 export_row(Volym="50", Pris="11,00", **{"Transaktionsdatum": "2026-12-01"})]
+        rows = parse_insider_export(decode_export(export_bytes(fills)))
+        merged = merge_same_day([purchase_from_row(row) for row in rows])
+        self.assertEqual([(p.trade_date, p.shares) for p in merged], [("2026-12-02", 400.0), ("2026-12-01", 50.0)])
+        self.assertAlmostEqual(merged[0].price, 11.5)
+
+    def test_a_share_programme_is_not_a_cluster(self):
+        # Three or more insiders, one day, one price: FI's programme column is often left empty.
+        programme = [export_row(Pris="162,84", Volym=volume, **{"Person i ledande ställning": person})
+                     for person, volume in (("Anna Ek", "73"), ("Bo Ek", "50"), ("Cia Ek", "4734"))]
+        own_choice = export_row(Pris="163,10", **{"Person i ledande ställning": "Anna Ek"})
+        with patch("weekly_close.fi_registers._get", return_value=export_bytes([*programme, own_choice])):
+            purchases = fetch_insider_purchases(date(2026, 12, 6), days=1)
+        self.assertEqual([(p.person, p.price) for p in purchases], [("Anna Ek", 163.10)])
+
+    def test_two_at_the_same_price_or_unknown_prices_are_kept(self):
+        def bought(person, price=10.0, trade="2026-12-01"):
+            return Purchase("Sweco AB", person, "", "2026-12-01", trade, 100, price, "SEK")
+
+        for kept in ([bought("A"), bought("B")], [bought("A"), bought("A"), bought("B")],
+                     [bought(name, None) for name in "ABC"],
+                     [bought("A"), bought("B"), bought("C", trade="2026-12-02")]):
+            self.assertEqual(drop_joint_purchases(kept), kept)
+
+    def test_relatives_and_the_most_telling_role(self):
+        row = export_row(Befattning="Styrelseledamot, Ekonomichef/finanschef/finansdirektör", **{"Närstående": "Ja"})
+        purchase = purchase_from_row(parse_insider_export(decode_export(export_bytes([row])))[0])
+        self.assertEqual((purchase.role, purchase.related), ("CFO", True))
 
     def test_failure_gives_none(self):
         with patch("weekly_close.fi_registers._get", return_value=None):
@@ -148,8 +187,12 @@ class TestInsiderExport(unittest.TestCase):
     def test_one_timeout_is_tried_again(self):
         data = export_bytes([export_row()])
         with patch("weekly_close.fi_registers._get", side_effect=[None, data]) as get:
-            self.assertEqual(len(fetch_insider_purchases(date(2026, 12, 6))), 1)
+            self.assertEqual(len(fetch_insider_purchases(date(2026, 12, 6), days=1)), 1)
         self.assertEqual(get.call_count, 2)
+
+    def test_a_middle_name_does_not_make_two_people(self):
+        self.assertEqual(person_key("Adam Ian Lundin"), person_key("Adam Lundin"))
+        self.assertNotEqual(person_key("Adam Lundin"), person_key("Jack Lundin"))
 
     def test_cluster(self):
         def bought(person, issuer="Sweco AB (publ)"):
