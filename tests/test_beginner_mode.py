@@ -171,12 +171,22 @@ class RenderTests(unittest.TestCase):
 
     def test_standard_output_has_no_beginner_parts(self):
         markdown = render_markdown(self.report)
-        html = render_html(self.report)
-        for text in (markdown, html):
-            self.assertNotIn("What this means", text)
-            self.assertNotIn("Words in this report", text)
-        self.assertNotIn('class="tip"', html)
-        self.assertNotIn("popover", html)
+        self.assertNotIn("What this means", markdown)
+        self.assertNotIn("Words in this report", markdown)
+
+    def test_audience_only_decides_whether_the_button_starts_on(self):
+        for render in (render_html, render_web_edition):
+            with self.subTest(render.__name__):
+                standard = render(self.report)
+                beginner = render(self.report, audience="beginner")
+                self.assertRegex(beginner, r'<input [^>]*id="beginner-mode"[^>]* checked>')
+                self.assertEqual(standard, beginner.replace('autocomplete="off" checked>', 'autocomplete="off">'))
+                self.assertIn("body:has(#beginner-mode:not(:checked)) :is(.plain, .tip)", standard)
+
+    def test_no_button_without_stocks(self):
+        empty = WeeklyReport("2026-12-06 07:30:00", 49, 2026, "2026-12-04")
+        for render in (render_html, render_web_edition):
+            self.assertNotIn('id="beginner-mode"', render(empty))
 
     def test_beginner_markdown(self):
         markdown = render_markdown(self.report, "beginner")
@@ -191,8 +201,6 @@ class RenderTests(unittest.TestCase):
 
     def test_beginner_html(self):
         html = render_html(self.report, "beginner")
-        self.assertIn('<input type="checkbox" id="plain-notes" checked>', html)
-        self.assertIn("body:has(#plain-notes:not(:checked)) .plain", html)
         self.assertIn('popovertarget="term-pe_ratio" aria-label="What is P/E ratio?"', html)
         # One definition popover per term, however many buttons point at it.
         self.assertEqual(html.count('id="term-pe_ratio"'), 1)
@@ -200,11 +208,9 @@ class RenderTests(unittest.TestCase):
         self.assertIn('<section class="plain" id="words"><h2>Words in this report</h2>', html)
         self.assertNotIn("<script", html)
 
-    def test_web_edition_in_both_audiences(self):
-        standard = render_web_edition(self.report)
+    def test_beginner_web_edition(self):
         beginner = render_web_edition(self.report, audience="beginner")
-        self.assertNotIn("popover", standard)
-        self.assertIn('id="plain-notes"', beginner)
+        self.assertIn("weekly-close-beginner-mode", beginner)  # the choice is remembered
         self.assertIn('id="term-volatility" class="term" popover', beginner)
         self.assertIn("What this means", beginner)
 
