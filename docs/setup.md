@@ -18,6 +18,7 @@ The interactive menu lets you add or remove tickers (Yahoo Finance symbols, e.g.
 The same actions work as one-off commands, for scripts and scheduled runs:
 
 ```powershell
+uv run weekly-close look VOLV-B.ST                 # its last years, before you add it
 uv run weekly-close add VOLV-B.ST --name Volvo
 uv run weekly-close list
 uv run weekly-close report --no-outlook             # prints the report's path
@@ -35,13 +36,20 @@ uv run python scripts/import_watchlist.py
 
 ## Optional: AI features
 
-Set a Google AI Studio (Gemini) API key in your environment:
+With a free Gemini key, each stock card gets a short AI-written summary, and the details an outlook with strengths and risks.
+
+1. Sign in at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and copy the key (or press **Create API key**). Don't link a billing account to its project: without one it stays on the free tier.
+2. For the Sunday edition, save it as the repository secret `GEMINI_API_KEY` (**Settings > Secrets and variables > Actions > New repository secret**).
+3. For reports on your own computer, set it in the environment and check it:
 
 ```powershell
 $env:GOOGLE_API_KEY = "<your key>"
+uv run weekly-close check-ai      # says whether the key works, or why not
 ```
 
-Without a key, reports still generate and the AI section uses the rule-based fallback. When Gemini is busy, the request is retried once before falling back. Set `LLM_PROVIDER=none` to turn the LLM off even when a key is set, and `LLM_MOCK=1` to use a fixed sample outlook during development.
+What is sent to Google: the ticker and company name, the public numbers, ownership, news headlines and press release text. Theses and holdings are never sent.
+
+Without a key, reports still generate: the web edition's cards leave the AI texts out and the full report shows a rule-based summary. Requests are spaced out to stay within the free limits, and when Gemini is busy a request is retried once before falling back. Set `LLM_PROVIDER=none` to turn the LLM off even when a key is set, and `LLM_MOCK=1` to use a fixed sample outlook during development.
 
 ## Report files
 
@@ -62,13 +70,7 @@ List what you own in `holdings.txt` (gitignored), one `TICKER SHARES AVERAGE_PRI
 uv run python -m weekly_close.holdings     # writes output/holdings.html from the newest report
 ```
 
-The page shows each position's value, gain since purchase and change this week, with totals per currency. Holdings are never written into the report data or the web edition.
-
-## Optional: PDF extraction
-
-```powershell
-uv sync --extra pdf          # or: python -m pip install .[pdf]
-```
+The page shows each position's value, gain since purchase, change this week and what it pays in dividends a year, with totals per currency. Holdings are never written into the report data or the web edition.
 
 ## Optional: email the report
 
@@ -82,7 +84,7 @@ uv run python -m weekly_close.email_delivery          # or pass a report path
 uv run python -m weekly_close.email_delivery --dry-run   # write an .eml file, send nothing
 ```
 
-The email is a short teaser for the phone: the two-minute summary, the at-a-glance table and what is coming up. Set `WEEKLY_CLOSE_WEB_URL` to the web edition's address (or pass `--web-url`) and it links to that week's page; without it the Markdown report and its charts are attached. `WEEKLY_CLOSE_SMTP_HOST` and `WEEKLY_CLOSE_SMTP_PORT` select another SMTP-over-SSL server.
+The email is a short teaser for the phone: the two-minute summary, the week's signals, the at-a-glance table and what is coming up. Set `WEEKLY_CLOSE_WEB_URL` to the web edition's address (or pass `--web-url`) and it links to that week's page; without it the Markdown report and its charts are attached. `WEEKLY_CLOSE_SMTP_HOST` and `WEEKLY_CLOSE_SMTP_PORT` select another SMTP-over-SSL server.
 
 ## Tests
 

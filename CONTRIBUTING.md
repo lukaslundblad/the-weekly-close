@@ -5,7 +5,7 @@ This is a single-maintainer personal project. These are the conventions it follo
 ## Setup and tests
 
 ```powershell
-uv sync                                         # add --extra pdf for PDF extraction
+uv sync
 uv run python -m unittest discover -s tests
 ```
 

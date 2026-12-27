@@ -49,6 +49,7 @@ uv run weekly-close report --open
 - [Setup and usage](docs/setup.md): all commands and options
 - [Architecture](docs/architecture.md): data flow, diagram and testing
 - [Web edition](docs/web-edition.md): the site and the Sunday workflow
+- [Results day](docs/results-day.md): the email on the evening a stock reports
 - [Metrics glossary](docs/metrics-glossary.md), [roadmap](docs/roadmap.md) and [changelog](CHANGELOG.md)
 
 Personal project, not investment advice. [MIT license](LICENSE).

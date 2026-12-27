@@ -20,6 +20,7 @@ network returns ``None`` on failure instead of raising.
 from __future__ import annotations
 
 import csv
+import gzip
 import io
 import json
 import logging
@@ -165,10 +166,12 @@ def _number(text) -> float | None:
 def _get(url: str, params: dict[str, str] | None = None, quiet: bool = False) -> bytes | None:
     if params:
         url = f"{url}?{urllib.parse.urlencode(params)}"
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    # urllib asks for "identity" encoding by default, and FI answers that with a 404 for its files.
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-            return response.read()
+            data = response.read()
+            return gzip.decompress(data) if response.headers.get("Content-Encoding") == "gzip" else data
     except Exception as exc:  # network errors, HTTP errors, timeouts
         (log.info if quiet else log.warning)("Finansinspektionen request failed (%s): %r", url.split("?")[0], exc)
         return None
@@ -197,6 +200,7 @@ class Purchase:
     currency: str | None
     related: bool = False  # bought by a relative or company of the insider, not the insider
     isin: str | None = None
+    source_id: str | None = None  # the announcement it was read from, outside Sweden
 
     @property
     def value(self) -> float | None:
@@ -385,10 +389,12 @@ def summarize_purchases(purchases: list[Purchase], company_name: str | None) -> 
     key = issuer_key(company_name)
     if key is None:
         return None
-    own = [p for p in purchases if issuer_key(p.issuer) == key]
-    if not own:
-        return None
-    return InsiderSummary(purchases=own, people=len({person_key(p.person) for p in own}))
+    return summary_of([p for p in purchases if issuer_key(p.issuer) == key])
+
+
+def summary_of(own: list[Purchase]) -> InsiderSummary | None:
+    """One company's purchases summed up; None when there are none."""
+    return InsiderSummary(purchases=own, people=len({person_key(p.person) for p in own})) if own else None
 
 
 # --- Short interest ----------------------------------------------------------

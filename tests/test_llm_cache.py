@@ -51,6 +51,7 @@ class OutlookCacheTests(unittest.TestCase):
         for patcher in (
             patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key", "GEMINI_API_KEY": "", "LLM_PROVIDER": ""}),
             patch("weekly_close.llm.client.LLM_ERROR_LOG", Path(self.tmp.name) / "err.txt"),
+            patch("weekly_close.llm.client.time.sleep"),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)

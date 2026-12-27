@@ -16,7 +16,7 @@ from weekly_close.email_delivery import (
     web_url_from_env,
 )
 from weekly_close.report.builder import generate_weekly_report
-from weekly_close.report.model import Event, OverviewRow, WeeklyReport
+from weekly_close.report.model import Event, OverviewRow, StockSnapshot, WeeklyReport
 from weekly_close.report.render import plain_text, render_email_html, render_email_text
 
 SETTINGS = EmailSettings(user="sender@example.com", password="secret", recipients=("a@example.com",))
@@ -89,6 +89,29 @@ class RenderTests(unittest.TestCase):
         self.assertIn("(SEK, USD)", self.html)
         self.assertIn("No price data: NOPE.ST.", self.html)
 
+    def test_signals_and_company_names(self):
+        report = _report()
+        report.week_summary = ["**Best and worst week:** ABC.ST +2.14%, XYZ -0.50%."]
+        report.stocks = [
+            StockSnapshot("ABC.ST", name="Abc AB", signals=["At a 52-week high.", "Rose <b>5%</b>."]), StockSnapshot("XYZ"),
+            StockSnapshot("GONE.ST", error="no_prices", signals=["Old."]),
+        ]
+        html, text = render_email_html(report), render_email_text(report)
+        self.assertIn("<strong>Abc AB</strong><br>At a 52-week high.<br>Rose &lt;b&gt;5%&lt;/b&gt;.</p>", html)
+        self.assertIn("SIGNALS THIS WEEK\n\n- Abc AB: At a 52-week high.\n- Abc AB: Rose", text)
+        self.assertNotIn("Old.", html)
+        self.assertNotIn("ABC.ST", html)
+        self.assertIn("- Abc AB: +2.14%, -10.00%, 101.50 SEK", text)
+        self.assertNotIn("Signals this week", self.html)
+
+    def test_the_next_results_when_nothing_is_near(self):
+        report = _report()
+        report.coming_up = []
+        report.stocks = [StockSnapshot("ABC.ST", name="Abc AB", earnings=["Next report: 2027-01-27"])]
+        for text in (render_email_html(report), render_email_text(report)):
+            self.assertIn("Nothing in the next 14 days. The next results after that:", text)
+            self.assertIn("Abc AB reports results", text)
+
     def test_coming_up_is_capped(self):
         self.assertEqual(self.html.count("reports results"), 5)
 
@@ -136,7 +159,7 @@ class MessageTests(unittest.TestCase):
         self.assertEqual(self.parts(message), ["multipart/alternative", "text/plain", "text/html"])
         html = message.get_body(preferencelist=("html",)).get_content()
         self.assertIn('href="https://x.pages.dev/2026-49/"', html)
-        self.assertIn("SWEC-B.ST", html)
+        self.assertIn("Sweco AB", html)
         self.assertLess(len(html.encode("utf-8")), GMAIL_CLIP_BYTES)
 
     def test_without_a_web_edition_the_report_and_charts_are_attached(self):

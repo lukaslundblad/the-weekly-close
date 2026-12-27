@@ -19,12 +19,15 @@ import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from weekly_close.report.model import StockSnapshot, WeeklyReport
+from weekly_close.report.model import ComingReport, StockSnapshot, WeeklyReport
 from weekly_close.seen_news import state_path
 
 log = logging.getLogger(__name__)
 
-HISTORY_VERSION = 1
+HISTORY_VERSION = 2
+# Counted another way in version 1 files (up to v0.3.0), so comparing them would show changes that didn't happen.
+_RECOUNTED_METRICS = {"dividend_yield"}
+_RECOUNTED_SCORES = {"Value"}
 HISTORY_DIR_NAME = "history"
 _FILE_RE = re.compile(r"^(\d{4})-(\d{2})\.json$")
 
@@ -43,6 +46,7 @@ class StockRecord:
     short_interest: float | None = None
     insider_buyers: int = 0
     scores: dict[str, int] = field(default_factory=dict)  # scorecard row name -> 1..5
+    coming_report: ComingReport | None = None  # Yahoo drops the estimates once the company has reported
 
 
 @dataclass
@@ -74,6 +78,7 @@ def record_for(report: WeeklyReport) -> WeekRecord:
             short_interest=stock.short_interest.percent if stock.short_interest else None,
             insider_buyers=stock.insider_buying.people if stock.insider_buying else 0,
             scores={score.name: score.value for score in stock.scorecard if score.value is not None},
+            coming_report=stock.coming_report,
         )
     return record
 
@@ -82,18 +87,44 @@ def _to_dict(record: WeekRecord) -> dict:
     return {"version": HISTORY_VERSION, **asdict(record)}
 
 
-def _from_dict(data: dict) -> WeekRecord | None:
-    if not isinstance(data, dict) or data.get("version") != HISTORY_VERSION:
+def _coming_report(data) -> ComingReport | None:
+    if not isinstance(data, dict) or not isinstance(data.get("day"), str):
         return None
+    numbers = {
+        key: float(value)
+        for key in ("eps", "eps_year_ago", "revenue", "revenue_year_ago")
+        if isinstance(value := data.get(key), (int, float))
+    }
+    return ComingReport(day=data["day"], **numbers)
+
+
+def announced_reports(slug: str, directory: Path | None = None) -> dict[str, ComingReport]:
+    """The reports that were still to come in the newest week before ``slug``, by ticker."""
+    before = previous_week(slug, load_weeks(directory))
+    stocks = before.stocks.items() if before else ()
+    return {ticker: stock.coming_report for ticker, stock in stocks if stock.coming_report}
+
+
+def stocks_seen_before(slug: str, directory: Path | None = None) -> set[str] | None:
+    """Every stock in the weeks before ``slug``; None without earlier weeks, when nothing can be called new."""
+    earlier = [week for week in load_weeks(directory) if week.slug < slug and week.stocks]
+    return {ticker for week in earlier for ticker in week.stocks} if earlier else None
+
+
+def _from_dict(data: dict) -> WeekRecord | None:
+    if not isinstance(data, dict) or data.get("version") not in (1, HISTORY_VERSION):
+        return None
+    metrics_left_out, scores_left_out = (_RECOUNTED_METRICS, _RECOUNTED_SCORES) if data["version"] == 1 else ((), ())
     try:
         stocks = {
             str(ticker): StockRecord(
                 last_close=item.get("last_close"),
                 one_week=item.get("one_week"),
-                metrics=dict(item.get("metrics") or {}),
+                metrics={k: v for k, v in (item.get("metrics") or {}).items() if k not in metrics_left_out},
                 short_interest=item.get("short_interest"),
                 insider_buyers=int(item.get("insider_buyers") or 0),
-                scores={str(k): int(v) for k, v in (item.get("scores") or {}).items()},
+                scores={str(k): int(v) for k, v in (item.get("scores") or {}).items() if k not in scores_left_out},
+                coming_report=_coming_report(item.get("coming_report")),
             )
             for ticker, item in (data.get("stocks") or {}).items()
             if isinstance(item, dict)
@@ -104,7 +135,7 @@ def _from_dict(data: dict) -> WeekRecord | None:
             prices_as_of=str(data.get("prices_as_of") or ""),
             stocks=stocks,
         )
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError):
         return None
 
 

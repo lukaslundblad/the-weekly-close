@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, InsiderSummary, Purchase
+from weekly_close.fi_registers import INSIDER_WINDOW_DAYS, InsiderSummary, Purchase, merge_same_day
+from weekly_close.insider_notices import settle_price
 from weekly_close.report.formatting import format_compact
 from weekly_close.report.model import InsiderBuying, InsiderPurchase
 
@@ -57,16 +58,22 @@ def insider_buying(
     price: float | None = None,
     high: float | None = None,
     closes: dict[str, float] | None = None,
+    source: str = "Finansinspektionen",
 ) -> InsiderBuying | None:
     """The company's purchases in the window; None without any.
 
     ``closes`` (ISO day to close) gives the change since the first purchase
-    was published, counted from that day's close.
+    was published, counted from that day's close. ``source`` is where the
+    purchases were published.
     """
     if summary is None or not summary.purchases:
         return None
-    newest = sorted(summary.purchases, key=lambda p: (p.trade_date, p.published), reverse=True)
-    first = min(p.published for p in summary.purchases)
+    # A Danish announcement can give the total where the price per share belongs.
+    purchases = summary.purchases
+    if any(p.source_id for p in purchases):
+        purchases = merge_same_day([settle_price(p, price) for p in purchases])
+    newest = sorted(purchases, key=lambda p: (p.trade_date, p.published), reverse=True)
+    first = min(p.published for p in purchases)
     before = [close for day, close in sorted((closes or {}).items()) if day <= first]
     since = price / before[-1] - 1 if price and before and before[-1] else None
     below = max(1 - price / high, 0.0) if price and high and high > 0 else None
@@ -76,12 +83,13 @@ def insider_buying(
         people=summary.people,
         cluster=summary.cluster,
         window_days=INSIDER_WINDOW_DAYS,
-        count=len(summary.purchases),
-        value_sek=total_sek(summary.purchases),
-        top_role=top_role(summary.purchases),
+        count=len(purchases),
+        value_sek=total_sek(purchases),
+        top_role=top_role(purchases),
         below_high=below,
         since_published=since,
-        is_new=any(p.published >= new_from for p in summary.purchases),
+        is_new=any(p.published >= new_from for p in purchases),
+        source=source,
     )
 
 

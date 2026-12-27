@@ -4,6 +4,48 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- **First look:** the week a stock is new on your list, its card says how sales, margin and profit have moved over the last years, whether there are more shares than before, and what the share has done in five years next to its home index. `weekly-close look VOLV-B.ST` prints the same before you add it.
+- **Dividends:** a table with what each stock paid per share over the latest full year, the yield, whether that went up or down and for how many years in a row, and when it usually pays. Each stock's section adds the earlier years, the share of earnings paid out and the next ex-dividend day once it is announced. Beginner mode puts the change in plain words.
+- **Buybacks** next to the dividends: what a company spent on its own shares last year, as a part of its market value.
+- **Your holdings page** says what your shares pay in dividends a year, and when, and how spread out they are: the largest one's part, how much they swing together against one by one, and the two that move most alike.
+- **The year:** the first report after New Year looks back at the year that ended: how many of your stocks rose, the whole list against OMXS30, the best and worst stock and week, and what each paid in dividends. All year round, each stock and index also shows its change so far this year.
+- **Share splits:** a line under "Signals this week" when one of your stocks has split its shares, a reminder on the private holdings page to change your number of shares, and no false crash in the dashboard.
+- **Similar companies:** each stock's price measures next to three to six companies in the same business, with their margins and growth, and one line on the card saying whether it is priced higher or lower than the middle of them. The companies are picked by hand for some stocks (`peers.toml`), can be set per stock in the watchlist (`peers: SAND.ST, METSO.HE` after the `|`), and are otherwise Nordic companies in the same Yahoo industry.
+- **Results day:** an email the evening a stock reports, with the key numbers against expectations and last year, the share price's reaction and the figures from the press release. Off until `RESULTS_DAY_ENABLED` is `true` ([docs/results-day.md](docs/results-day.md)); see an earlier one with `python -m weekly_close.results_day --preview SECU-B.ST 2026-10-23`.
+- **Results in the weekly report:** when a stock has reported during the week, its card and "Signals this week" say how the quarter compared with what analysts expected and how the share took it, instead of only naming the press release.
+- **AI summary on the stock cards** (needs a free Gemini key): one or two sentences on what matters most for the company right now, marked as AI-written. Strengths, risks and outlook stay in the folded details. Without a key the cards look as before.
+- **Insider purchases in Norway, Denmark and Finland, in the daily alert.** Stocks in Oslo, Copenhagen and Helsinki, such as Protector and Pandora, are now part of the insider alert, read from the exchanges' announcements and from the forms Danish companies attach as PDFs. What can't be read, such as a scanned page, is linked to. They are not in the report, which is on the web: Oslo Børs allows private use only ([docs/insider-signals.md](docs/insider-signals.md)).
+- **American finance chiefs buying:** a short weekly list of American companies, outside your own stocks, whose CFO bought shares in the last seven days, with how well that has worked and how uncertain it is. Needs an email address the SEC can see; the Sunday run uses the one the report is sent from (`WEEKLY_CLOSE_SMTP_USER`) ([docs/insider-signals.md](docs/insider-signals.md)).
+- Press releases for Swedencare and Protector Forsikring, read from the companies' own investor pages. Protector's routine notices of insider trades and bond interest are left out.
+- **Does the scorecard work?** A backtest of the 1 to 5 scores on Swedish shares since 2016 (`scripts/backtest_scorecard.py`, [docs/scorecard-test.md](docs/scorecard-test.md)). Over the whole market, Momentum went with better returns and a high Risk score with worse ones. In a list of ten stocks, a 5 beat a 1 only about half the time, and the web edition now says so next to the scores.
+- `weekly-close check-ai` tells in one sentence whether the Gemini key works, or why not. The Sunday run does the same check and writes the answer on its summary page.
+- The insider research repeated on Norway, Denmark, Finland and the US ([docs/insider-research.md](docs/insider-research.md)).
+
+### Changed
+
+- **The top of the web edition** no longer says the index and watchlist figures twice, and the dates coming up use the full width in a quiet week.
+- **The Sunday email** has the week's signals and the next results days, and names companies instead of tickers, as do the phone push, the list of editions, the feed and the dashboard.
+- The AI outlook is written by Gemini 3.5 Flash-Lite, since Google shuts 3.1 Flash-Lite down on 2027-05-07. It is now told the company's name, today's date and the date of each news item, and no longer sees press releases older than 180 days.
+- Requests to Gemini are spaced out to stay within the free tier's 15 a minute, and a "too many requests" answer is retried once after the wait Google asks for.
+- Press releases published as PDFs are read without installing anything extra (`pdfminer.six` is now always installed).
+
+### Fixed
+
+- **Short interest:** the file that is read when the table on FI's page can't be used could never be downloaded, because FI answered every request for it with "not found".
+- **Forward P/E** is now worked out from today's analyst estimates. Yahoo's own figure rests on old ones for some stocks: it said 76 for Saab when the estimates gave 39, and 36 for Epiroc. Without at least two analysts it is not shown.
+- **Banks and insurers** no longer get EV/EBIT, net debt and cash flow measures that count their customers' money as their own. Protector looked like the cheapest stock on the list for that reason (EV/EBIT 5 with a P/E of 18).
+- **Beta** compares each stock with its home market. Yahoo's compares with an American index and gave Saab 0.05, as if the share ignored the market.
+- **Sales and operating margin** for companies where Yahoo has no total: Novo Nordisk's sales were counted twice over, which halved its margin.
+- **Dividends of companies that report in another currency** are no longer called "cut" or "raised" when the exchange rate can explain the change. Equinor raised its dividend in dollars but was shown with a cut of 24% in kroner.
+- **Web edition on tablets and small windows:** tables no longer run outside the page, and "Momentum" no longer breaks in two on the cards.
+- **A notice of a coming report** ("Securitas AB to publish the Interim Report on October 23") is no longer taken for the report itself, and a report from the Friday before is not repeated the week after.
+- **Quarterly results as the company states them:** operating profit is the one in the company's report (Yahoo's own version said -4.8B for Volvo Car's third quarter, the report -5.6B), and earnings per share are given both ways when analysts count without one-off items (Securitas 3.28 and 3.68).
+- **Operating margin** is left out for a company with hardly any sales (Flat Capital showed -1,952,760%).
+- **Dividend yield** is what the latest full year's dividends come to at today's price. Yahoo's multiplies the newest payment, which for Protector gave 3.8% instead of 4.2%.
+- **Investment companies** such as Investor get no Value score: their profit, and so their P/E, mostly follows the year's change in what they own.
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed

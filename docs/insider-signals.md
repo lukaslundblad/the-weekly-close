@@ -4,7 +4,7 @@ What the report and the alert show about insiders buying shares, what a backtest
 
 ## What is shown
 
-People in leading positions at Swedish companies report their trades to Finansinspektionen (FI), which publishes them. The report and the alert count **purchases of shares** published in the last 30 days, and leave out:
+People in leading positions report their trades in their own company. In Sweden, Finansinspektionen (FI) publishes them in a register. In Norway, Denmark and Finland each trade is an announcement on the exchange ([below](#norway-denmark-and-finland)). The report covers Sweden and the alert all four. Both count **purchases of shares** published in the last 30 days, and leave out:
 
 - sales, gifts, subscriptions in share issues, options and other instruments;
 - trades tied to a share programme, and shares received at no price;
@@ -14,6 +14,30 @@ People in leading positions at Swedish companies report their trades to Finansin
 One insider's purchases on the same day are added up. The stock's section says how many insiders bought, for how much, whether the CFO, CEO, deputy CEO or chair is among them, how far the price is below its 52-week high and how it has moved since the first purchase was published. Purchases published in the last seven days also appear under "Signals this week"; older ones stay in the stock's section only.
 
 There is **no score**, for the reason below.
+
+### Norway, Denmark and Finland
+
+For a ticker ending in `.OL`, `.CO` or `.HE`, the purchases come from Oslo Børs' NewsWeb or Nasdaq's company news, both free to read. **They are only in the daily alert, not in the report:** Oslo Børs' [copyright notice](https://newsweb.oslobors.no/disclaimer) allows private use only, and the report is published on the web, while the email goes to you alone. Nasdaq's [general terms](https://www.nasdaq.com/legal) allow personal use but forbid automated collection; they don't say whether the company news service is covered. `nordic_insiders.py` lists an exchange's announcements of managers' transactions once per run and `insider_notices.py` reads the ones from that company: the standard EU form, Norway's KRT-1500 form, and sentences such as "has today acquired 1,351 shares at a price of NOK 458.50 per share". The same things are left out as in Sweden.
+
+Reading text is less certain than a register, so:
+
+- a trade it can't make sense of is left out, never guessed;
+- some Danish forms give the total where the price per share belongs; the share's own price tells which it is;
+- many Danish companies publish the trade only as an attached PDF. `insider_forms.py` reads the form in it, and uses a trade only when its prices and volumes agree with the form's own total. When an insider sells the same number of shares as another buys in the same announcement, the shares only moved between their own companies, and it is left out;
+- what still can't be read, such as a scanned page, is linked to in the alert, since it may be a purchase or a sale;
+- an exchange that does not answer is asked again on the next run.
+
+Other countries are not covered; for US shares on the watchlist, Yahoo's short list of insider trades is still shown.
+
+### American finance chiefs, outside the watchlist
+
+The report can also list American companies whose finance chief (CFO) bought shares in the last seven days. They are ideas to look into, shown apart from the watchlist. This is the one insider signal that held up well in the [research](insider-research.md#other-countries), and only in the US.
+
+- **Counted:** purchases in the market by a CFO, reported on the SEC's Form 4. Left out are trades under a plan set up beforehand, purchases three or more insiders made at the same price on the same day, shares that trade for less than about 1 MSEK a day, and prices more than a third away from the market's.
+- **Shown:** the eight largest, with the sum, the price paid, the price now and a link to the filing.
+- **What to expect:** in the test, such shares did on average 3.2% better than similar ones over 60 trading days in 2006-2026 (t 6.7), about 2.4% after a rough guess at trading costs. 53% did better, so almost half did not. Half or more of the American companies in the older filings are missing from the test because Yahoo has no prices for them.
+
+The SEC only answers automated readers that give an email address. The Sunday run uses the one the report is sent from, the secret `WEEKLY_CLOSE_SMTP_USER`, so nothing extra has to be set up; without it the list is left out. On your own computer, set the environment variable `SEC_CONTACT`. The address is sent to sec.gov and to no one else for this. About 800 filings a day are read one by one, which takes about ten minutes beside the rest of the report, and more in busy weeks. After 20 minutes the report goes on without waiting: the newest days are shown and the list says that it may miss some.
 
 ## Does it work? The backtest
 
@@ -44,7 +68,7 @@ Share programmes and other joint purchases are left out here as in the report. C
 
 So a purchase is a reason to look closer at a company, not a reason to buy.
 
-45 other rules and two models were tested after this. One model did better, too narrowly to build on yet: [insider-research.md](insider-research.md).
+45 other rules and two models were tested after this. One model did better, too narrowly to build on yet, and it was tried on four other countries: [insider-research.md](insider-research.md).
 
 **Limits.** Yahoo has no prices for many companies that have left the market, so they are missing; comparing with peers from the same set removes most, not all, of that bias. Dividends are left out on both sides. Shares trading for under 100,000 SEK a day are left out. A profit warning or a share issue at the same time is not taken into account.
 
@@ -69,4 +93,4 @@ uv run python scripts/backtest_insiders.py run      # the full tables, as Markdo
 | `WEEKLY_CLOSE_SMTP_USER`, `WEEKLY_CLOSE_SMTP_PASSWORD`, `WEEKLY_CLOSE_EMAIL_TO` | secrets | The email account and recipients |
 | `WEEKLY_CLOSE_WEB_URL` | variable | Optional; adds a link to the web edition |
 
-GitHub starts scheduled runs late or not at all, so there are four a day. Each reports only what no earlier run has seen, so it doesn't matter which of them run. What has been seen is kept as hashes in the `insider-alert-state` artifact, since a public repository's artifacts can be downloaded by anyone signed in to GitHub. When Yahoo gives no name for a stock, it can't be looked up in the register; the evening's new purchases are then kept as unchecked for that place in the watchlist, and count as new when the name is back. If FI or the mail server doesn't answer, the run fails and the next one tries again. To check that it works, start it by hand under Actions > Insider alert: without *Send* it only checks.
+GitHub starts scheduled runs late or not at all, so there are four a day. Each reports only what no earlier run has seen, so it doesn't matter which of them run. What has been seen is kept as hashes in the `insider-alert-state` artifact, since a public repository's artifacts can be downloaded by anyone signed in to GitHub. When Yahoo gives no name for a stock, it can't be looked up in the register; the evening's new purchases are then kept as unchecked for that place in the watchlist, and count as new when the name is back. For stocks in Oslo, Copenhagen and Helsinki the numbers of all announcements on the three exchanges are kept, so they don't tell which stock is on the watchlist either. If FI or the mail server doesn't answer, the run fails and the next one tries again. To check that it works, start it by hand under Actions > Insider alert: without *Send* it only checks.

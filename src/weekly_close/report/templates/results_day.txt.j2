@@ -1,0 +1,34 @@
+Results, {{ today | long_date }}
+{% for r in results %}
+
+{{ r.name | upper }} ({{ r.ticker }}{% if r.price is not none %}, {{ r.price | currency(r.price_currency) }}{% endif %}), reported {{ r.day | short_date }}
+
+{{ r | results_text }}
+
+{% if r.figures %}
+{% if r.currency %}{{ r.currency }}{% endif %}{% if r.quarter_end %}, quarter to {{ (r.quarter_end | short_date).split(" ", 1)[1] }}{% endif %}
+
+{% for f in r.figures %}
+- {{ f.title }}: {{ f.show(f.now) }}{% if f.expected is not none %}, expected {{ f.show(f.expected) }}{% endif %}{% if f.year_ago is not none %}, a year ago {{ f.show(f.year_ago) }}{% endif %}{% if f.change is not none %} ({{ "%+.0f" | format(f.change * 100) }}%){% endif %}
+
+{% endfor %}
+{% endif %}
+{% if r.quoted %}
+
+From the report (last year in brackets)
+
+{% for line in r.quoted %}
+- {{ line }}
+{% endfor %}
+{% endif %}
+{% if r.release_link %}
+
+{{ r.release_title or "The press release" }}: {{ r.release_link }}
+{% endif %}
+{% endfor %}
+{% if web_url %}
+
+The Weekly Close: {{ web_url }}
+{% endif %}
+
+{{ results_note }} Sources: Yahoo Finance and the companies' press releases.

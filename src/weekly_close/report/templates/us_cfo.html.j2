@@ -1,0 +1,22 @@
+{# American CFOs who bought shares: companies outside the watchlist, shared by the desktop report and the web edition. #}
+{% set found = r.us_cfo %}
+<section class="wide us-cfo"><h2>Outside your stocks: American finance chiefs buying</h2>
+{% if found.failed %}
+<p>This list could not be read this week.</p>
+{% else %}
+<p>{{ us_cfo_intro }}</p>
+{% if found.purchases %}
+<ul>
+{% for p in found.purchases %}
+<li><strong>{{ p.company }}</strong> ({{ p.ticker }}){% if p.business %}, {{ p.business | lower }}{% endif %}: bought for {{ p.value | compact("USD") }}, latest on {{ p.day | short_date }}, at {{ p.paid | currency("USD") }} a share. The price is now {{ p.price | currency("USD") }}. <a href="{{ p.link }}">See the filing</a></li>
+{% endfor %}
+</ul>
+{% if found.count > found.purchases | length %}
+<p>The {{ found.purchases | length }} largest of {{ found.count }} are shown.</p>
+{% endif %}
+{% else %}
+<p>None found this week.</p>
+{% endif %}
+<p class="hint"><em>{{ us_cfo_caution }}{% if found.incomplete %} Some filings could not be read, so the list may miss a few.{% endif %} Source: the US regulator SEC.</em></p>
+{% endif %}
+</section>

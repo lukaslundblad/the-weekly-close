@@ -74,7 +74,6 @@ class TestExtract(unittest.TestCase):
         self.assertEqual(lens, again)
         self.assertEqual(lens.figures[0].value, 312.4)
         self.assertAlmostEqual(lens.price_to_nav, 281.16 / 312.4 - 1)
-        self.assertEqual(complete.call_args.kwargs["temperature"], 0.0)
 
     @patch("weekly_close.sectors._complete", side_effect=LLMUnavailableError("503 overloaded"))
     @patch("weekly_close.sectors.is_llm_enabled", return_value=True)

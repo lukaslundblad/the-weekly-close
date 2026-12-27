@@ -16,6 +16,13 @@ compare with and counts only today's purchases as new. A stock Yahoo gives no
 name for can't be matched to the register; what was new that day is kept as
 unchecked for it, and counts as new once the name is there.
 
+Stocks in Oslo, Copenhagen and Helsinki are checked against the exchange's
+announcements (``nordic_insiders.py``). The numbers of all of them are
+remembered, not only the watchlist's. A new announcement that can't be read,
+such as a scanned form, is linked to, since it can be a purchase. Only this
+email shows them: Oslo Børs allows its announcements for private use only,
+and the report is published on the web.
+
 Uses the email settings of ``email_delivery.py``. Run it with
 ``python -m weekly_close.insider_alert [--dry-run]``; ``--dry-run`` writes
 the email to ``output/insider_alert.eml`` and remembers nothing.
@@ -51,7 +58,9 @@ from weekly_close.fi_registers import (
     Purchase,
     fetch_insider_purchases,
     summarize_purchases,
+    summary_of,
 )
+from weekly_close.nordic_insiders import EXCHANGES, NordicInsiders, exchange_of
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.insiders import insider_buying
 from weekly_close.report.model import InsiderBuying
@@ -72,14 +81,28 @@ MIN_ALONE_SEK = 100_000
 
 
 @dataclass(frozen=True)
+class InsiderNotice:
+    """An announcement of insiders' trades that only a person can read."""
+
+    day: str  # when it was published, ISO
+    source: str  # the exchange
+    link: str
+
+
+@dataclass(frozen=True)
 class Alert:
-    """One stock with a new insider purchase."""
+    """One stock with a new insider purchase, or a new announcement that only a person can read."""
 
     ticker: str
     name: str
-    buying: InsiderBuying
+    buying: InsiderBuying | None
     price: float | None
     currency: str | None
+    unread: tuple[InsiderNotice, ...] = ()
+
+    @property
+    def source(self) -> str:
+        return self.buying.source if self.buying else self.unread[0].source
 
 
 class AlertError(Exception):
@@ -92,6 +115,8 @@ def alert_state_path() -> Path:
 
 def purchase_id(purchase: Purchase) -> str:
     """A short hash: the state is kept as a workflow artifact and should not list anyone's watchlist."""
+    if purchase.source_id:
+        return purchase.source_id  # announced abroad: the exchange's own number
     return hashlib.sha256(purchase.key.encode("utf-8")).hexdigest()[:16]
 
 
@@ -147,52 +172,87 @@ def worth_an_email(buying: InsiderBuying) -> bool:
 
 
 def find_alerts(
-    entries: list[Entry], purchases: list[Purchase], state: State | None, today: date
+    entries: list[Entry],
+    purchases: list[Purchase],
+    state: State | None,
+    today: date,
+    abroad: NordicInsiders,
 ) -> tuple[list[Alert], dict[int, set[str]]]:
     """The watchlist's stocks with a purchase not seen before, the most insiders first, and what is left unchecked."""
 
-    def new_ids(place: int) -> set[str]:
-        if state is None:
-            return {purchase_id(p) for p in purchases if p.published == today.isoformat()}
+    def new_ids(place: int, published: dict[str, str], source: str = "") -> set[str]:
+        """The ids not seen before; from a source never asked before, only today's."""
+        if state is None or (source and not any(key.startswith(source) for key in state.seen)):
+            return {key for key, day in published.items() if day == today.isoformat()}
         waiting = state.unchecked.get(place, set())
-        return {key for key in map(purchase_id, purchases) if key not in state.seen or key in waiting}
+        return {key for key in published if key not in state.seen or key in waiting}
+
+    register = {purchase_id(p): p.published for p in purchases}
 
     alerts = []
-    unchecked = {}
+    unchecked: dict[int, set[str]] = {}
+    unreadable: dict[int, set[str]] = {}
     for place, entry in enumerate(entries):
         info = yahoo.info(entry.ticker)
         if not (info.get("longName") or info.get("shortName")):
             info = {**yahoo.chart_info(entry.ticker), **info}
         # The same name the weekly report matches on; the watchlist's own is the fallback.
         names = [name for name in (info.get("longName"), info.get("shortName"), entry.name) if name]
-        new = new_ids(place)
+        exchange = exchange_of(entry.ticker)
+        if exchange is None:
+            new = new_ids(place, register)
+        else:
+            new = new_ids(place, {a.id: a.published for a in abroad.announcements(exchange) or []}, exchange.source)
         if not names:
             unchecked[place] = new
             continue
-        summary: InsiderSummary | None = next(
-            (found for name in names if (found := summarize_purchases(purchases, name))), None
+        summary: InsiderSummary | None
+        if exchange is None:
+            summary = next((found for name in names if (found := summarize_purchases(purchases, name))), None)
+        else:
+            announced = abroad.purchases(entry.ticker, names)
+            if announced is None:  # its announcements could not be read: all the new ones are tried again
+                unreadable[place] = new
+                continue
+            summary = summary_of(announced)
+        unread = () if exchange is None else tuple(
+            InsiderNotice(day=item.published, source=exchange.name, link=item.link)
+            for item in abroad.unread.get(entry.ticker, []) if item.id in new
         )
-        if summary is None or not any(purchase_id(p) in new for p in summary.purchases):
+        fresh = summary is not None and any(purchase_id(p) in new for p in summary.purchases)
+        if not fresh and not unread:
             continue
         price = info.get("currentPrice") or info.get("regularMarketPrice") or info.get("previousClose")
-        buying = insider_buying(summary, today, price=price, high=info.get("fiftyTwoWeekHigh"))
-        if buying is not None and worth_an_email(buying):
-            alerts.append(Alert(entry.ticker, entry.name or names[0], buying, price, info.get("currency")))
+        buying = insider_buying(
+            summary, today, price=price, high=info.get("fiftyTwoWeekHigh"),
+            source=exchange.name if exchange else "Finansinspektionen",
+        ) if fresh else None
+        if buying is not None and not worth_an_email(buying):
+            buying = None
+        if buying is not None or unread:
+            alerts.append(Alert(entry.ticker, entry.name or names[0], buying, price, info.get("currency"), unread))
     if unchecked:
         if len(unchecked) == len(entries):
             raise AlertError("no company names: Yahoo did not answer and the watchlist has none")
         log.warning(
             "%d stock(s) on the watchlist could not be checked: no company name. Trying again next run.", len(unchecked)
         )
-    return sorted(alerts, key=lambda alert: (-alert.buying.people, alert.ticker)), unchecked
+    return sorted(alerts, key=lambda alert: (-alert.buying.people if alert.buying else 0, alert.ticker)), unchecked | unreadable
+
+
+def _announced(abroad: NordicInsiders) -> dict[str, str]:
+    """Every announcement on every exchange abroad, whichever the watchlist needs, so that the state does not tell."""
+    return {a.id: a.published for exchange in EXCHANGES.values() for a in abroad.announcements(exchange) or []}
 
 
 def build_alert_email(
     alerts: list[Alert], settings: EmailSettings, today: date, web_url: str | None = None
 ) -> EmailMessage:
     message = EmailMessage()
-    names = ", ".join(alert.name for alert in alerts[:3]) + (f" and {len(alerts) - 3} more" if len(alerts) > 3 else "")
-    message["Subject"] = f"Insiders bought shares: {names}"
+    bought = [alert for alert in alerts if alert.buying]
+    named = bought or alerts
+    names = ", ".join(alert.name for alert in named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
+    message["Subject"] = f"{'Insiders bought shares' if bought else 'Insider announcement to read'}: {names}"
     message["From"] = settings.user
     message["To"] = ", ".join(settings.recipients)
     message.set_content(render_insider_alert_text(alerts, today, web_url))
@@ -220,8 +280,9 @@ def run(
         raise AlertError("Finansinspektionen's insider register did not answer")
     path = alert_state_path()
     state = load_state(path)
+    abroad = NordicInsiders(today)
     with yahoo.run_cache():
-        alerts, unchecked = find_alerts(entries, purchases, state, today)
+        alerts, unchecked = find_alerts(entries, purchases, state, today, abroad)
     if alerts:
         message = build_alert_email(alerts, settings, today, web_url)
         if dry_run:
@@ -233,7 +294,11 @@ def run(
             send(message, settings)
     if not dry_run:
         # Keep the first day a purchase was seen; FI's corrections keep the same id.
-        seen = {**{purchase_id(p): p.published for p in purchases}, **(state.seen if state else {})}
+        seen = {
+            **{purchase_id(p): p.published for p in purchases},
+            **(_announced(abroad) if any(exchange_of(entry.ticker) for entry in entries) else {}),
+            **(state.seen if state else {}),
+        }
         save_state(path, State(seen, unchecked), today)
     return len(alerts)
 

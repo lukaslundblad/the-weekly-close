@@ -2,7 +2,8 @@
 
 `watchlist.txt` holds one stock per line: the Yahoo Finance ticker, then an
 optional display name, then optionally a ``|`` and a thesis with a rule to
-check each week (see ``thesis.py``). Lines starting with ``#`` are comments::
+check each week (see ``thesis.py``) and similar companies to compare with
+(``peers: SAND.ST, METSO.HE``, see ``peers.py``). Lines starting with ``#`` are comments::
 
     # The Weekly Close watchlist
     BRAV.ST      Bravida Holding AB | thesis: margin recovery; watch: operating_margin > 6%
@@ -24,6 +25,7 @@ _HEADER = (
     "# The Weekly Close watchlist: one stock per line.\n"
     "# Yahoo Finance ticker, then an optional name. Lines starting with # are ignored.\n"
     "# Optional thesis after a |, e.g.: | thesis: margin recovery; watch: operating_margin > 6%\n"
+    "# Similar companies to compare with, also after the |: peers: SAND.ST, METSO.HE\n"
 )
 
 # Exchanges listed first in search results: the report has a Swedish focus.
@@ -37,6 +39,7 @@ class Entry:
     name: str | None = None
     thesis: str | None = None  # "margin recovery"
     watch: str | None = None  # "operating_margin > 6%"
+    peers: tuple[str, ...] = ()  # tickers of similar companies to compare with
 
 
 def normalize_ticker(ticker: str) -> str:
@@ -54,13 +57,23 @@ def parse_watchlist(text: str) -> list[Entry]:
         ticker = normalize_ticker(ticker)
         thesis, watch = parse_annotation(annotation)
         # A later duplicate replaces an earlier one, keeping its position.
-        entries[ticker] = Entry(ticker, name.strip() or None, thesis, watch)
+        entries[ticker] = Entry(ticker, name.strip() or None, thesis, watch, parse_peers(annotation))
     return list(entries.values())
+
+
+def parse_peers(annotation: str) -> tuple[str, ...]:
+    """The tickers after ``peers:`` in a line's annotation, separated by commas."""
+    for part in annotation.split(";"):
+        key, _, value = part.partition(":")
+        if key.strip().lower() == "peers":
+            return tuple(normalize_ticker(ticker) for ticker in value.split(",") if ticker.strip())
+    return ()
 
 
 def _annotation(entry: Entry) -> str:
     parts = [f"thesis: {entry.thesis}"] if entry.thesis else []
     parts += [f"watch: {entry.watch}"] if entry.watch else []
+    parts += [f"peers: {', '.join(entry.peers)}"] if entry.peers else []
     return f" | {'; '.join(parts)}" if parts else ""
 
 
@@ -111,13 +124,14 @@ def add_to_watchlist(ticker: str, name: str | None = None, path: Path | None = N
         return None
     existing = {entry.ticker: entry for entry in load_watchlist(path)}
     entries = [entry for entry in existing.values() if entry.ticker != ticker]
-    # Renaming a stock keeps its thesis.
+    # Renaming a stock keeps its thesis and peers.
     earlier = existing.get(ticker)
     entry = Entry(
         ticker,
         name.strip() if name and name.strip() else None,
         earlier.thesis if earlier else None,
         earlier.watch if earlier else None,
+        earlier.peers if earlier else (),
     )
     save_watchlist(entries + [entry], path)
     return entry

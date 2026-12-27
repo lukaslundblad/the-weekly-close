@@ -13,6 +13,22 @@
 - {{ line }}
 {% endfor %}
 {% endif %}
+{% if r.year %}
+
+## The year {{ r.year.year }}
+
+{% for line in r.year | year_lines %}
+- {{ line }}
+{% endfor %}
+
+| Stock | {{ r.year.year }} | Best week | Worst week | Dividends per share |
+| --- | ---: | ---: | ---: | ---: |
+{% for row in r.year.stocks %}
+| {{ row.ticker }} | {{ row.change | signed_or_dash }} | {{ row.best_week | signed_or_dash }} | {{ row.worst_week | signed_or_dash }} | {% if row.dividends %}{{ row.dividends | currency(row.currency) }}{% else %}–{% endif %} |
+{% endfor %}
+
+*{{ r.year | year_note }}*
+{% endif %}
 {% set priced = r.stocks | selectattr("has_prices") | list %}
 {% if priced %}
 
@@ -53,7 +69,7 @@ Index data is unavailable for this report.
 {% else %}
 {% for index in r.indexes %}
 {% if index.performance %}
-- {{ index.label }} ({{ index.name }}): today {{ index.performance.today | signed }}, 1 week {{ index.performance.one_week | signed }}, 6 months {{ index.performance.six_months | signed }}
+- {{ index.label }} ({{ index.name }}): today {{ index.performance.today | signed }}, 1 week {{ index.performance.one_week | signed }}, 6 months {{ index.performance.six_months | signed }}{% if index.performance.this_year is not none %}, this year {{ index.performance.this_year | signed }}{% endif +%}
 {% if index.chart %}
 
 ![{{ index.symbol }} last 30 days]({{ index.chart }})
@@ -111,6 +127,25 @@ No price data: {{ r.overview_missing | join(", ") }}.
 {% endif %}
 
 {% endif %}
+{% set payers = r.stocks | selectattr("dividends") | list %}
+{% if payers | map(attribute="dividends") | select("pays_dividend") | list %}
+### Dividends
+
+{% set bought = payers | map(attribute="dividends") | map("buybacks") | select | list %}
+| Stock | Per share | Yield |{% if bought %} Buybacks |{% endif %} Change | Trend | Next |
+| --- | ---: | ---: |{% if bought %} ---: |{% endif %} ---: | --- | --- |
+{% for s in payers %}
+{% set d = s.dividends %}
+{% if d | pays_dividend %}
+| [{{ s.ticker }}](#{{ s.ticker | anchor }}) | {% if d.years %}{{ d.years[-1].amount | currency(s.currency) }} ({{ d.years[-1].year }}){% endif %} | {{ s | dividend_yield | percent }} |{% if bought %} {% if d | buybacks %}{{ d | buybacks | percent }}{% endif %} |{% endif %} {% if d | dividend_change is not none %}{{ d | dividend_change | signed }}{% endif %} | {{ d | dividend_trend }} | {{ d | dividend_next }} |
+{% else %}
+| [{{ s.ticker }}](#{{ s.ticker | anchor }}) | pays none | |{% if bought %} {% if d | buybacks %}{{ d | buybacks | percent }}{% endif %} |{% endif %} | | |
+{% endif %}
+{% endfor %}
+
+*{{ payers | dividend_note }}*
+
+{% endif %}
 {% if not r.stocks %}
 No watched tickers found. Add a ticker to begin.
 {% endif %}
@@ -118,6 +153,30 @@ No watched tickers found. Add a ticker to begin.
 {{ stock_markdown(s) }}
 
 {% endfor %}
+{% if r.us_cfo %}
+{% set found = r.us_cfo %}
+## Outside your stocks: American finance chiefs buying
+
+{% if found.failed %}
+This list could not be read this week.
+
+{% else %}
+{{ us_cfo_intro }}
+
+{% for p in found.purchases %}
+- **{{ p.company }}** ({{ p.ticker }}){% if p.business %}, {{ p.business | lower }}{% endif %}: bought for {{ p.value | compact("USD") }}, latest on {{ p.day | short_date }}, at {{ p.paid | currency("USD") }} a share. The price is now {{ p.price | currency("USD") }}. [See the filing]({{ p.link }})
+{% else %}
+None found this week.
+{% endfor %}
+
+{% if found.count > found.purchases | length %}
+The {{ found.purchases | length }} largest of {{ found.count }} are shown.
+
+{% endif %}
+*{{ us_cfo_caution }}{% if found.incomplete %} Some filings could not be read, so the list may miss a few.{% endif %} Source: the US regulator SEC.*
+
+{% endif %}
+{% endif %}
 {% if r.problems %}
 **Missing from this edition:** {{ r.problems | join("; ") }}.
 

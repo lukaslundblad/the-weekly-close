@@ -8,32 +8,71 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Your holdings: week {{ r.week }}, {{ r.week_year }}</title>
-<style>{{ style | safe }}</style>
+<style>{{ style | safe }}
+section + section { margin-top:20px; }
+/* On a phone: the name, the value and how it went. */
+@media (max-width:640px) { .extra { display:none; } td, th { padding-left:4px; padding-right:4px; } }</style>
 </head>
 <body>
 <div class="page archive">
 <header><h1>Your holdings</h1><p><em>Private page. Prices from the week {{ r.week }} report, as of {{ r.prices_as_of | long_date }}. Not part of the web edition.</em></p></header>
+{% if book.splits %}
+<section class="lead"><h2>Check your number of shares</h2>
+<ul>
+{% for line in book.splits %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+<p>If you wrote the line in your holdings file before the split, change both the number of shares and what you paid for each. Until then the value here is wrong.</p>
+</section>
+{% endif %}
 {% if book.totals %}
 <section class="lead"><h2>In total</h2>
 <ul>
 {% for t in book.totals %}
-<li><strong>{{ t.value | currency(t.currency) }}</strong>: {{ amount(t.gain, t.currency) }} ({{ change(t.gain_fraction) }}) since you bought, {{ amount(t.week_change, t.currency) }} this week.</li>
+<li><strong>{{ t.value | currency(t.currency) }}</strong>: {{ amount(t.gain, t.currency) }} ({{ change(t.gain_fraction) }}) since you bought, {{ amount(t.week_change, t.currency) }} this week.{% if t.dividends %} Dividends: about {{ t.dividends | currency(t.currency) }} a year.{% endif %}</li>
 {% endfor %}
 </ul>
+</section>
+{% endif %}
+{% if book.spreads %}
+<section><h2>How spread out they are</h2>
+{% for spread in book.spreads %}
+<ul>
+{% for line in spread | spread_lines %}
+<li>{{ line }}</li>
+{% endfor %}
+</ul>
+{% endfor %}
+<p class="hint">From the daily prices of the last six months, with the shares you own today. Each currency is counted by itself.</p>
 </section>
 {% endif %}
 <section><h2>Positions</h2>
 {% if book.positions %}
 <table>
-<thead><tr><th>Stock</th><th align="right">Shares</th><th align="right">Paid</th><th align="right">Last close</th><th align="right">Value</th><th align="right">Gain</th><th align="right">This week</th></tr></thead>
+<thead><tr><th>Stock</th><th class="extra" align="right">Shares</th><th class="extra" align="right">Paid</th><th class="extra" align="right">Last close</th><th align="right">Value</th><th align="right">Gain</th><th align="right">This week</th></tr></thead>
 <tbody>
 {% for p in book.positions %}
-<tr><td>{{ p.ticker }}</td><td align="right">{{ p.shares | count }}</td><td align="right">{{ p.average_price | currency(p.currency) }}</td><td align="right">{{ p.last | currency(p.currency) }}</td><td align="right">{{ p.value | currency(p.currency) }}</td><td align="right">{{ change(p.gain_fraction) }}</td><td align="right">{{ change(p.one_week) }}</td></tr>
+<tr><td>{{ p.name }}</td><td class="extra" align="right">{{ p.shares | count }}</td><td class="extra" align="right">{{ p.average_price | currency(p.currency) }}</td><td class="extra" align="right">{{ p.last | currency(p.currency) }}</td><td align="right">{{ p.value | currency(p.currency) }}</td><td align="right">{{ change(p.gain_fraction) }}</td><td align="right">{{ change(p.one_week) }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
 {% else %}
 <p>No positions in the holdings file.</p>
+{% endif %}
+{% set paying = book.positions | selectattr("dividends") | list %}
+{% if paying %}
+</section>
+<section><h2>Dividends</h2>
+<table>
+<thead><tr><th>Stock</th><th class="extra" align="right">Per share</th><th align="right">A year</th><th align="right">Of what you paid</th><th>Next</th></tr></thead>
+<tbody>
+{% for p in paying | sort(attribute="name") %}
+<tr><td>{{ p.name }}</td><td class="extra" align="right">{{ p.dividend_per_share | currency(p.currency) }}</td><td align="right">{{ p.dividends | currency(p.currency) }}</td><td align="right">{{ (p.dividend_per_share / p.average_price) | percent }}</td><td>{{ p.next_dividend }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p class="hint">If each company pays as much as in its latest full year, before tax and without one-off dividends. Nothing is promised.</p>
 {% endif %}
 {% if book.unpriced %}
 <p>Not in this report, so not valued: {{ book.unpriced | join(", ") }}. Add them to the watchlist to include them.</p>

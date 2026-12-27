@@ -139,6 +139,16 @@ class TestApplyHistory(unittest.TestCase):
         self.assertEqual([s.previous for s in stock.scorecard], [2, None, 4])
         self.assertEqual(stored, {"Value": 3, "Risk": 4})
 
+    def test_numbers_counted_another_way_before_are_not_compared(self):
+        item = {"metrics": {"dividend_yield": 0.038, "pe_ratio": 18.0}, "scores": {"Value": 5, "Risk": 2}}
+        with tempfile.TemporaryDirectory() as tmp:
+            for version, week in ((1, 47), (2, 48)):
+                (Path(tmp) / f"2026-{week}.json").write_text(
+                    json.dumps({"version": version, "week": week, "week_year": 2026, "stocks": {"PROT.OL": item}}))
+            old, new = (week.stocks["PROT.OL"] for week in load_weeks(Path(tmp)))
+        self.assertEqual((old.metrics, old.scores), ({"pe_ratio": 18.0}, {"Risk": 2}))
+        self.assertEqual((new.metrics, new.scores), (item["metrics"], item["scores"]))
+
     def test_first_week_has_no_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = _report(stocks=[_stock(pe_ratio=20.0)])

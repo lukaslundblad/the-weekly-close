@@ -93,6 +93,14 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(out, "/tmp/report.md\n")
         generate.assert_called_once_with(self.connection, ["SWEC-B.ST"], include_outlook=False)
 
+    def test_check_ai_says_whether_the_key_works(self) -> None:
+        from unittest.mock import patch
+
+        with patch("weekly_close.cli.check_llm", return_value=(True, "The key works.")):
+            self.assertEqual(self.run_args("check-ai")[:2], (0, "The key works.\n"))
+        with patch("weekly_close.cli.check_llm", return_value=(False, "No key.")):
+            self.assertEqual(self.run_args("check-ai")[:2], (1, "No key.\n"))
+
     def test_old_no_forecast_flag_still_works(self) -> None:
         from unittest.mock import patch
 

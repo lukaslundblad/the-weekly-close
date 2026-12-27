@@ -1,0 +1,69 @@
+# Similar companies to compare a stock with, picked by hand.
+#
+# Used when the stock's own watchlist line has no "peers:" list. A stock in
+# neither place is compared with Nordic companies in the same Yahoo industry,
+# which works for many but not all: Yahoo files Swedencare, which sells pet
+# health products, under packaged foods.
+#
+# `tickers` lists every share class of the company, `peers` up to six
+# companies in the same business, wherever they are listed (Yahoo tickers).
+
+[[stock]]
+name = "Epiroc"
+tickers = ["EPI-A.ST", "EPI-B.ST"]
+business = "mining and construction equipment"
+peers = ["SAND.ST", "METSO.HE", "WEIR.L", "FLS.CO", "CAT"]
+
+[[stock]]
+name = "Volvo Cars"
+tickers = ["VOLCAR-B.ST"]
+business = "car makers"
+peers = ["BMW.DE", "MBG.DE", "VOW3.DE", "RNO.PA", "STLAM.MI"]
+
+[[stock]]
+name = "Bravida"
+tickers = ["BRAV.ST"]
+business = "technical installation and construction services"
+peers = ["INSTAL.ST", "SPIE.PA", "FGR.PA", "NYAB.ST", "ELTEL.ST"]
+
+[[stock]]
+name = "BTS Group"
+tickers = ["BTS-B.ST"]
+business = "consulting and leadership training"
+peers = ["FC", "KFY", "HURN", "KNOW.ST", "ACN"]
+
+[[stock]]
+name = "Pandora"
+tickers = ["PNDORA.CO"]
+business = "jewellery and watches"
+peers = ["SIG", "CFR.SW", "MC.PA", "UHR.SW", "WOSG.L"]
+
+[[stock]]
+name = "Securitas"
+tickers = ["SECU-B.ST"]
+business = "security, cash handling and facility services"
+peers = ["PSG.MC", "LOOMIS.ST", "BCO", "MTO.L", "ISS.CO"]
+
+[[stock]]
+name = "Saab"
+tickers = ["SAAB-B.ST"]
+business = "European defence"
+peers = ["BA.L", "RHM.DE", "HO.PA", "LDO.MI", "KOG.OL"]
+
+[[stock]]
+name = "Swedencare"
+tickers = ["SECARE.ST"]
+business = "animal health"
+peers = ["VIRP.PA", "ZTS", "ELAN", "VETO.PA", "PAHC"]
+
+[[stock]]
+name = "Protector Forsikring"
+tickers = ["PROT.OL"]
+business = "Nordic insurance"
+peers = ["GJF.OL", "STB.OL", "TRYG.CO", "SAMPO.HE", "ALMB.CO"]
+
+[[stock]]
+name = "Investor"
+tickers = ["INVE-A.ST", "INVE-B.ST"]
+business = "Swedish investment companies"
+peers = ["INDU-C.ST", "LATO-B.ST", "LUND-B.ST", "KINV-B.ST", "SVOL-B.ST"]

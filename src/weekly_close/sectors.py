@@ -154,7 +154,7 @@ def extract_lens(
     if answer is None:
         try:
             answer = _complete(
-                prompt, system_prompt=SYSTEM_PROMPT, max_tokens=800, temperature=0.0,
+                prompt, system_prompt=SYSTEM_PROMPT, max_tokens=2000,
                 response_schema=schema_for(kind),
             )
         except LLMUnavailableError as exc:

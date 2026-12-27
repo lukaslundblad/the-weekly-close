@@ -54,7 +54,8 @@ class TestPage(unittest.TestCase):
             archive = (site / "index.html").read_text(encoding="utf-8")
         data = json.loads(page.split('<script type="application/json" id="dash-data">')[1].split("</script>")[0])
         self.assertEqual(data["stocks"]["A.ST"]["values"]["last_close"], [100.0, 110.0])
-        self.assertIn("2 stored weeks, 2026-48 to 2026-49", page)
+        self.assertEqual(data["stocks"]["A.ST"]["name"], "A.ST")
+        self.assertIn("2 stored weeks, week 48 to week 49, 2026", page)
         self.assertIn('href="dashboard/index.html"', archive)
 
     def test_empty_site_has_an_empty_dashboard(self):
