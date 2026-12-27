@@ -34,7 +34,6 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Fixed
 
-- Weeks with a holiday: "1 week" counts from the last close of the week before (it was five trading days back, so Christmas week reached into the week before it), and the report is dated on the last day with prices instead of on the holiday.
 - **Short interest:** the file that is read when the table on FI's page can't be used could never be downloaded, because FI answered every request for it with "not found".
 - **Forward P/E** is now worked out from today's analyst estimates. Yahoo's own figure rests on old ones for some stocks: it said 76 for Saab when the estimates gave 39, and 36 for Epiroc. Without at least two analysts it is not shown.
 - **Banks and insurers** no longer get EV/EBIT, net debt and cash flow measures that count their customers' money as their own. Protector looked like the cheapest stock on the list for that reason (EV/EBIT 5 with a P/E of 18).
@@ -72,6 +71,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - A press release about a coming quarter ("expects an increase in Q1 2027") is no longer listed as a financial report.
 - "Recent news" shows news again. yfinance changed the shape of its news items, so every one was dropped and the section was missing for all stocks. News older than 30 days is left out.
+- Weeks with a holiday: "1 week" counts from the last close of the week before (it was five trading days back, so Christmas week reached into the week before it), and the report is dated on the last day with prices instead of on the holiday.
 - The Sunday edition is ready before 09:00 Stockholm time. GitHub started the single scheduled run up to 15 hours late, so the workflow now has a start every hour during the night and publishes once.
 - "The week in two minutes" no longer disappears when one stock's prices can't be read: that stock is listed under "No price data this week" and the rest of the summary stays. The cause is fixed too: prices fetched through the fallback download came in a different table shape, which also made that stock's own section fail.
 - "Signals this week" no longer says there was no insider buying when Finansinspektionen's register did not answer, names stocks that could not be checked, and makes clear it is about your stocks, not the world markets. A register timeout is tried once more, and an unavailable register no longer pulls the Sentiment score towards the middle.
