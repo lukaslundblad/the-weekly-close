@@ -404,6 +404,7 @@ def _environment(autoescape: bool) -> jinja2.Environment:
     env.tests["with_sales"] = first_look_words.has_sales
     env.tests["pays_dividend"] = dividend_words.pays
     env.globals["site_notice"] = site_notice
+    env.globals["tips_hidden"] = tips_hidden
     env.globals.update(us_cfo_intro=US_CFO_INTRO, us_cfo_caution=US_CFO_CAUTION)
     return env
 
@@ -418,6 +419,14 @@ US_CFO_CAUTION = (
     "three months, before trading costs. Almost half did worse, and companies that have since left the market are "
     "missing from the test, so the real figure may be lower."
 )
+
+
+def tips_hidden() -> bool:
+    """Whether the web edition leaves the tips out: ``WEEKLY_CLOSE_HIDE_TIPS=1`` (read at render time).
+
+    The public demo sets it: the tips are only for the maintainer's own site.
+    """
+    return os.environ.get("WEEKLY_CLOSE_HIDE_TIPS", "").strip() == "1"
 
 
 def site_notice() -> str:

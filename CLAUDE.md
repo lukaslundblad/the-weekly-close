@@ -114,6 +114,7 @@ Env vars:
 - `SEC_CONTACT`: email address the SEC asks automated readers for; turns on the list of American CFO purchases. The Sunday run uses `WEEKLY_CLOSE_SMTP_USER` for it. Sent to sec.gov only; never log it.
 - `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. `WEEKLY_CLOSE_WEB_URL`: the web edition's root, which the email links to. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 - `WEEKLY_CLOSE_SITE_NOTICE`: a banner line on every web edition page (the public demo says its prices are sample data); unset, no banner.
+- `WEEKLY_CLOSE_HIDE_TIPS=1`: the web edition leaves out the tips, in the pages and in the kept `report.json`. The public demo sets it.
 - `WEEKLY_CLOSE_NTFY_TOPIC` (and optional `WEEKLY_CLOSE_NTFY_SERVER`, `WEEKLY_CLOSE_EDITION_URL`): phone push. Never post from tests: `send` takes a `post` function to mock.
 
 Logging: warnings and a one-line run summary go to stderr through the `logging` module (configured in `cli.run`); stdout is kept for results such as the report path. Use `log = logging.getLogger(__name__)`, not `print`, for warnings in library code.

@@ -27,7 +27,7 @@ from pathlib import Path
 from weekly_close.paths import OUTPUT_DIR
 from weekly_close.report.clean import clean
 from weekly_close.report.model import WeeklyReport
-from weekly_close.report.render import render_archive, render_dashboard, render_tips, render_web_edition, stock_names, with_names
+from weekly_close.report.render import render_archive, render_dashboard, render_tips, render_web_edition, stock_names, tips_hidden, with_names
 from weekly_close.web.dashboard import dashboard_data
 from weekly_close.web.feed import FEED_NAME, render_feed, site_url
 from weekly_close.web.tips import tips_page
@@ -93,6 +93,8 @@ def add_edition(report_json: Path, site_dir: Path = SITE_DIR) -> Path:
         index.chart = _copy_chart(index.chart, source_dir, week_dir)
     for stock in report.stocks:
         stock.chart = _copy_chart(stock.chart, source_dir, week_dir)
+    if tips_hidden():
+        report.tips, report.tips_rule, report.tips_result = [], 0, None
     report.save(week_dir / REPORT_NAME)
     return week_dir
 
@@ -171,9 +173,12 @@ def build_site(site_dir: Path = SITE_DIR, audience: str = "standard") -> list[Ed
     data = dashboard_data([(edition.slug, report) for edition, report in loaded])
     (dashboard_dir / "index.html").write_text(render_dashboard(data), encoding="utf-8")
     tips_dir = site_dir / "tips"
-    tips_dir.mkdir(exist_ok=True)
-    tips = tips_page([(edition.slug, report) for edition, report in loaded])
-    (tips_dir / "index.html").write_text(render_tips(tips), encoding="utf-8")
+    if tips_hidden():
+        shutil.rmtree(tips_dir, ignore_errors=True)
+    else:
+        tips_dir.mkdir(exist_ok=True)
+        tips = tips_page([(edition.slug, report) for edition, report in loaded])
+        (tips_dir / "index.html").write_text(render_tips(tips), encoding="utf-8")
     latest_dir = site_dir / "latest"
     if editions:
         latest = editions[0]

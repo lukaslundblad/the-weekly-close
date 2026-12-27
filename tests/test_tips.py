@@ -13,6 +13,7 @@ from weekly_close.report.model import (
 )
 from weekly_close.report.render import render_email_html, render_email_text, render_html, render_markdown, render_tips, render_web_edition
 from weekly_close.report.tips import RULE_VERSION, apply_tips, change_since, choose, make_tips, near_high, reasons_text, result_line, score_tips
+from weekly_close.web.site import add_edition, build_site
 from weekly_close.web.tips import tips_page
 
 
@@ -150,6 +151,22 @@ class PageTests(unittest.TestCase):
         self.assertIn("at least 4 stocks", html)
         self.assertIn("Nothing to score yet", html)
         self.assertNotIn("Score so far", html)
+
+    def test_the_public_demo_has_no_trace_of_the_tips(self):
+        report = _report()
+        report.tips_result = _result()
+        with tempfile.TemporaryDirectory() as folder:
+            source, site = Path(folder) / "report.json", Path(folder) / "site"
+            report.save(source)
+            for hide in ("", "1"):
+                with patch.dict("os.environ", {"WEEKLY_CLOSE_HIDE_TIPS": hide}):
+                    week = add_edition(source, site)
+                    build_site(site)
+                with self.subTest(hide=hide):
+                    self.assertEqual((site / "tips").exists(), not hide)
+                    self.assertEqual(bool(WeeklyReport.load(week / "report.json").tips), not hide)
+                    for page in (week, site, site / "dashboard"):
+                        self.assertEqual("tips/index.html" in (page / "index.html").read_text(encoding="utf-8"), not hide)
 
     def test_every_format_has_the_tips_and_last_weeks_result(self):
         report = _report()
