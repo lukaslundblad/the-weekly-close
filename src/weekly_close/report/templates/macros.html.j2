@@ -30,3 +30,30 @@
 </tbody>
 </table>
 {% endmacro %}
+{# ``page``: the week page the stocks are on, "" on that page itself. #}
+{% macro tip_columns(tips, page="") %}
+<div class="tips">
+{% for call, title in (("buy", "Buy"), ("sell", "Sell")) %}
+<div>
+<h3>{{ title }}</h3>
+<dl>
+{% for t in tips if t.call == call %}
+<div><dt><a href="{{ page }}#stock-{{ t.ticker | anchor }}">{{ t.name or t.ticker }}</a> <span class="ticker">{{ t.price | currency(t.currency) }}</span></dt>
+<dd>{{ t | tip_reasons }}</dd></div>
+{% endfor %}
+</dl>
+</div>
+{% endfor %}
+</div>
+{% endmacro %}
+{% macro tip_results(result) %}
+<p>{{ result | tips_result_line }}</p>
+<table class="tipresults">
+<thead><tr><th>Stock</th><th>Tip</th><th class="num" align="right">Change</th><th class="num" align="right">Against the list</th><th>Result</th></tr></thead>
+<tbody>
+{% for t in result.tips %}
+<tr><td>{{ t.name or t.ticker }}</td><td>{{ t.call | capitalize }}</td><td class="num" align="right">{{ change(t.change) if t.change is not none else "–" }}</td><td class="num" align="right">{{ change(t.change - result.list_change) if t.change is not none and result.list_change is not none else "–" }}</td><td>{% if t.right is none %}no price{% else %}{{ "Right" if t.right else "Wrong" }}{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endmacro %}

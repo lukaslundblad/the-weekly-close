@@ -59,6 +59,16 @@
 {% endfor %}
 </ul>
 {% endif %}
+{% if r.tips or r.tips_result %}
+<h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">Tips for the coming week</h2>
+{% for t in r.tips %}
+<p style="margin:0 0 10px"><strong>{{ t.call | capitalize }}: {{ t.name or t.ticker }}</strong> at {{ t.price | currency(t.currency) }}<br>{{ t | tip_reasons }}</p>
+{% endfor %}
+{% if r.tips_result %}
+<p style="margin:0 0 10px"><strong>Last time:</strong> {{ r.tips_result | tips_result_line }}</p>
+{% endif %}
+<p class="wc-muted" style="margin:6px 0 0;color:#5C5A55;font-size:13px">{{ tips_test.short }}</p>
+{% endif %}
 {% if signalled %}
 <h2 style="margin:22px 0 6px;font-family:Georgia,'Times New Roman',serif;font-size:21px">Signals this week</h2>
 {% for s in signalled %}
@@ -104,7 +114,7 @@
 {% endif %}
 </td></tr>
 <tr><td class="wc-muted" style="padding:12px 20px 20px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5C5A55">
-Takeaways and things to watch, never buy or sell calls. Not investment advice.
+Any tips come from a fixed rule and are often wrong. Not investment advice.
 </td></tr>
 </table>
 </td></tr>

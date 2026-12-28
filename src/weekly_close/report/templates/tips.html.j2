@@ -1,0 +1,81 @@
+{# The tips page of the web edition (``web/tips.py``): this week's tips, last week's result, the running score, the test. #}
+{% from "macros.html.j2" import change, tip_columns, tip_results with context %}
+{% set r = page.report %}
+{% set score = page.score %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>The Weekly Close: tips</title>
+<style>{{ style | safe }}</style>
+<style>{{ web_style | safe }}</style>
+</head>
+<body>
+<div class="page">
+{% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
+<nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a>{% if r %}<a href="../{{ page.slug }}/index.html">Week {{ r.week }}</a>{% endif %}<a href="../dashboard/index.html">Dashboard</a></nav>
+<header class="masthead"><h1>Tips</h1>{% if r %}<p><strong>Week {{ r.week }}, {{ r.week_year }}</strong><span>{{ r | prices_line }}</span></p>{% endif %}</header>
+<section class="wide"><h2>This week's tips</h2>
+{% if r and r.tips %}
+{{ tip_columns(r.tips, "../" ~ page.slug ~ "/index.html") }}
+<p class="hint">Prices are the last close. The tips are scored in the next edition. {{ tips_test.short }}</p>
+{% elif r %}
+<p>No tips in this edition. They need at least {{ tips_minimum }} stocks with prices and numbers.</p>
+{% else %}
+<p>The first tips come with the first edition.</p>
+{% endif %}
+</section>
+<section class="wide"><h2>How the last tips did</h2>
+{% if r and r.tips_result %}
+{{ tip_results(r.tips_result) }}
+{% else %}
+<p>Nothing to score yet. This week's tips are scored in the next edition.</p>
+{% endif %}
+</section>
+{% if score.weeks %}
+<section class="wide"><h2>Score so far</h2>
+<dl class="figures">
+<div><dt>Buy tips right</dt><dd>{{ score.buy_right }} of {{ score.buy_total }}</dd><dd class="hint">did better than the list</dd></div>
+<div><dt>Sell tips right</dt><dd>{{ score.sell_right }} of {{ score.sell_total }}</dd><dd class="hint">did worse than the list</dd></div>
+<div><dt>Buy tips, average week</dt><dd>{{ change(score.buy) }}</dd><dd class="hint">whole list {{ score.everything | signed }}{% if score.index is not none %}, OMXS30 {{ score.index | signed }}{% endif %}</dd></div>
+<div><dt>Sell tips, average week</dt><dd>{{ change(score.sell) }}</dd><dd class="hint">lower than the list is good</dd></div>
+</dl>
+<table>
+<thead><tr><th>Tips from</th><th class="which">Buy</th><th class="which">Sell</th><th class="num">Buy tips</th><th class="num">Sell tips</th><th class="num">Whole list</th></tr></thead>
+<tbody>
+{% for _, week in page.history %}
+<tr><td><a href="../{{ "%04d-%02d" | format(week.week_year, week.week) }}/index.html#tips">Week {{ week.week }}, {{ week.week_year }}</a></td>
+{% for call in ("buy", "sell") %}
+<td class="which">{% for t in week.tips if t.call == call %}{{ t.name or t.ticker }}{% if t.right is not none %} <span class="hint">{{ "right" if t.right else "wrong" }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+{% endfor %}
+<td class="num">{{ change(week.average("buy")) }}</td><td class="num">{{ change(week.average("sell")) }}</td><td class="num">{{ change(week.list_change) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p class="hint">{{ score.weeks }} week{{ "" if score.weeks == 1 else "s" }} so far. Luck decides most of a single week, so give it at least half a year before you read much into it. Trading costs are not taken off.</p>
+</section>
+{% endif %}
+<section class="wide"><h2>What the backtest says</h2>
+{% for line in tips_test.lines %}
+<p>{{ line | inline_md }}</p>
+{% endfor %}
+<table>
+<thead><tr><th>After</th><th class="num">Buy tips</th><th class="num">Sell tips</th><th class="num">Right</th><th class="num">By chance</th></tr></thead>
+<tbody>
+{% for period, buy, sell, buy_right, sell_right, chance in tips_test.rows %}
+<tr><td>{{ period }}</td><td class="num">{{ buy | signed }}</td><td class="num">{{ sell | signed }}</td><td class="num">{{ "%.0f%% / %.0f%%" | format(buy_right * 100, sell_right * 100) }}</td><td class="num">{{ chance }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p class="hint">Buy and sell tips: how much better or worse they did than their list, on average. Right: the share of buy / sell tips that were right, and what stocks picked at random managed.</p>
+</section>
+<section class="wide"><h2>How the tips are made</h2>
+<p>{{ tips_test.rule }}</p>
+<p>A buy tip is right when the stock does better than the average of your list until the next edition, a sell tip when it does worse. The count starts at the first close after the edition is out, normally Monday's, since nobody can buy at Friday's price on a Sunday. Dividends count. The rule stays the same from week to week, and old tips are never changed.</p>
+</section>
+<footer>The tips come from a fixed rule and are often wrong. Not investment advice.</footer>
+</div>
+</body>
+</html>

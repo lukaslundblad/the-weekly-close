@@ -48,6 +48,7 @@ jobs:
           WEEKLY_CLOSE_SITE_NOTICE: >-
             Demo edition built from fixed sample data: the prices and numbers are made up,
             not real market data. Not investment advice.
+          WEEKLY_CLOSE_HIDE_TIPS: "1"  # tips are for the private site only
         run: |
           uv run python scripts/demo_edition.py output/demo
           uv run python -m weekly_close.web --site output/demo/site output/demo/weekly_close_*.json

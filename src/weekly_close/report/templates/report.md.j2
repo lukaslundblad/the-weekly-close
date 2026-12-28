@@ -29,6 +29,19 @@
 
 *{{ r.year | year_note }}*
 {% endif %}
+{% if r.tips or r.tips_result %}
+
+## Tips for the coming week
+
+{% for t in r.tips %}
+- **{{ t.call | capitalize }} {{ t.ticker }}** at {{ t.price | currency(t.currency) }}: {{ t | tip_reasons }}
+{% endfor %}
+{% if r.tips_result %}
+- **Last time:** {{ r.tips_result | tips_result_line }}
+{% endif %}
+
+*{{ tips_test.short }}*
+{% endif %}
 {% set priced = r.stocks | selectattr("has_prices") | list %}
 {% if priced %}
 

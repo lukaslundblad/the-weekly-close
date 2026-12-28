@@ -29,7 +29,7 @@ from weekly_close.beta import fetch_beta
 from weekly_close.estimates import fetch_estimates
 from weekly_close.first_look import fetch_first_look
 from weekly_close.fundamentals import MOMENTUM_HISTORY_DAYS, fetch_fundamentals, fetch_momentum
-from weekly_close.history import announced_reports, apply_history, stocks_seen_before
+from weekly_close.history import announced_reports, apply_history, load_weeks, previous_week, stocks_seen_before
 from weekly_close.llm.client import LLMUnavailableError, explain_error, generate_ai_outlook
 from weekly_close.market_data import (
     INDEX_SYMBOLS,
@@ -74,6 +74,7 @@ from weekly_close.report.model import (
     PressRelease,
     ShortInterest,
     StockSnapshot,
+    TipsResult,
     WeeklyReport,
     YearReview,
     WorldMarkets,
@@ -89,6 +90,7 @@ from weekly_close.report.dividends import table_yield
 from weekly_close.report.results import weekly_text
 from weekly_close.report.scorecard import apply_scorecards, apply_signals
 from weekly_close.report.splits import split_from
+from weekly_close.report.tips import apply_tips, change_since, score_tips
 from weekly_close.report.upcoming import DEFAULT_DAYS as COMING_UP_DAYS, upcoming_events
 from weekly_close.sectors import classify as classify_sector, extract_lens
 from weekly_close.seen_news import SeenNews, load_seen, save_seen
@@ -940,12 +942,26 @@ def collect_report(tickers: list[str], include_outlook: bool = True) -> WeeklyRe
     report.week_summary.extend(_cluster_lines(report.stocks))
     report.insiders_failed = registers.purchases is None
     _step("Scorecard", lambda: apply_scorecards(report.stocks, insiders_known=not report.insiders_failed))
+    _step("Tips", lambda: apply_tips(report))
+    report.tips_result = _stage("Last week's tips", lambda: collect_tips_result(slug, report.prices_as_of), lambda: None)
     for stock in report.stocks:
         _step(f"{stock.ticker} signals", lambda stock=stock: apply_signals([stock], report.prices_as_of))
     _step("Theses", lambda: apply_theses(report.stocks))
     report.week_summary.extend(thesis_lines(report.stocks))
     report.problems = run_summary.problems()
     return report
+
+
+def collect_tips_result(slug: str, until: str) -> TipsResult | None:
+    """How the previous edition's tips have done; its stocks are priced even if they have left the watchlist."""
+    before = previous_week(slug, load_weeks())
+    if before is None or not before.tips:
+        return None
+    changes = {ticker: change_since(fetch_stock_data(ticker, 180), before.prices_as_of) for ticker in before.stocks}
+    symbol, index = _select_best_index_history("swedish", INDEX_SYMBOLS["swedish"])
+    if INDEX_SYMBOL_NAMES.get(symbol) != "OMXS30":
+        index = None  # another index took its place
+    return score_tips(before, changes, until, change_since(index, before.prices_as_of))
 
 
 def _chosen_peers() -> dict[str, tuple[str, ...]]:

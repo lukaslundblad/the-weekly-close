@@ -63,6 +63,7 @@ Package `weekly_close` in `src/` (src layout, installed editable by `uv sync`):
 | `world.py` | World-markets table (indices, FX, commodities, rates) with volatility-relative move flags |
 | `report/summary.py` | "The week in two minutes": pure functions turning index and stock moves into summary bullets |
 | `report/scorecard.py` | Scorecard (Value, Quality, Momentum, Sentiment, Risk: 1 to 5 by rank within the watchlist; what they have been worth: `scripts/backtest_scorecard.py`, [docs](docs/scorecard-test.md)) and "Signals this week" (pure functions; filled in `collect_report`) |
+| `report/tips.py`, `web/tips.py` | Buy and sell tips by one fixed rule (`RULE`; change it only together with `RULE_VERSION` and a new run of `scripts/backtest_tips.py`, [docs](docs/tips-test.md)), the score of the previous edition's tips (kept in `history.py`, priced in `collect_tips_result`), and the site's tips page with the running score |
 | `report/splits.py` | Share splits of the last 60 days from the price history, as data and as a sentence (signals, holdings page, dashboard) |
 | `report/year.py` | Change so far this year, and the look back at a finished year (`WeeklyReport.year`) that only a report made 1 to 7 January has (pure functions) |
 | `report/spread.py` | How spread out the positions on the private holdings page are: largest share, swings together and one by one, most similar pair (pure functions) |
@@ -113,6 +114,7 @@ Env vars:
 - `SEC_CONTACT`: email address the SEC asks automated readers for; turns on the list of American CFO purchases. The Sunday run uses `WEEKLY_CLOSE_SMTP_USER` for it. Sent to sec.gov only; never log it.
 - `WEEKLY_CLOSE_SMTP_USER` / `WEEKLY_CLOSE_SMTP_PASSWORD` (Gmail app password) / `WEEKLY_CLOSE_EMAIL_TO`: email delivery. `WEEKLY_CLOSE_WEB_URL`: the web edition's root, which the email links to. Never send real email from tests: `send_email` takes an `smtp_factory` to mock.
 - `WEEKLY_CLOSE_SITE_NOTICE`: a banner line on every web edition page (the public demo says its prices are sample data); unset, no banner.
+- `WEEKLY_CLOSE_HIDE_TIPS=1`: the web edition leaves out the tips, in the pages and in the kept `report.json`. The public demo sets it.
 - `WEEKLY_CLOSE_NTFY_TOPIC` (and optional `WEEKLY_CLOSE_NTFY_SERVER`, `WEEKLY_CLOSE_EDITION_URL`): phone push. Never post from tests: `send` takes a `post` function to mock.
 
 Logging: warnings and a one-line run summary go to stderr through the `logging` module (configured in `cli.run`); stdout is kept for results such as the report path. Use `log = logging.getLogger(__name__)`, not `print`, for warnings in library code.

@@ -57,7 +57,8 @@ def _number(value) -> float | None:
     return None if math.isnan(number) else number
 
 
-def _input(stock: StockSnapshot, path: str) -> float | None:
+def score_input(stock: StockSnapshot, path: str) -> float | None:
+    """The number a row ranks a stock by; None when it is missing or can't be ranked."""
     if path == "insider_buyers":
         # Only stocks matched in FI's register (short interest known) have a meaningful 0.
         if stock.insider_buying is not None:
@@ -101,34 +102,40 @@ def band(rank: float) -> int:
     return min(5, 1 + int(rank * 5))
 
 
-def scorecards(stocks: list[StockSnapshot], insiders_known: bool = True) -> dict[str, list[Score]]:
-    """Each stock's five rows, by ticker. Stocks without prices get none.
+def row_ranks(stocks: list[StockSnapshot], insiders_known: bool = True) -> dict[str, dict[str, float]]:
+    """Per row: each priced stock's place in the list, 0.0 to 1.0, the mean of its inputs' ranks.
 
     ``insiders_known=False`` (the register did not answer) leaves insider
     buying out, instead of ranking every stock as having none.
     """
     priced = [stock for stock in stocks if stock.has_prices]
-    row_ranks: dict[str, dict[str, list[float]]] = {name: {} for name in ROWS}
+    rows: dict[str, dict[str, float]] = {}
     for name, inputs in ROWS.items():
+        found: dict[str, list[float]] = {}
         for path, higher_is_more in inputs:
             if path == "insider_buyers" and not insiders_known:
                 continue
-            values = {stock.ticker: _input(stock, path) for stock in priced}
+            values = {stock.ticker: score_input(stock, path) for stock in priced}
             values = {ticker: value for ticker, value in values.items() if value is not None}
             if len(values) < MIN_PEERS:
                 continue
             for ticker, rank in percentile_ranks(values).items():
-                row_ranks[name].setdefault(ticker, []).append(rank if higher_is_more else 1 - rank)
-    cards = {}
-    for stock in priced:
-        cards[stock.ticker] = [
-            Score(
-                name=name,
-                value=band(sum(ranks) / len(ranks)) if (ranks := row_ranks[name].get(stock.ticker)) else None,
-            )
+                found.setdefault(ticker, []).append(rank if higher_is_more else 1 - rank)
+        rows[name] = {ticker: sum(ranks) / len(ranks) for ticker, ranks in found.items()}
+    return rows
+
+
+def scorecards(stocks: list[StockSnapshot], insiders_known: bool = True) -> dict[str, list[Score]]:
+    """Each stock's five rows, by ticker. Stocks without prices get none."""
+    rows = row_ranks(stocks, insiders_known)
+    return {
+        stock.ticker: [
+            Score(name=name, value=band(rank) if (rank := rows[name].get(stock.ticker)) is not None else None)
             for name in ROWS
         ]
-    return cards
+        for stock in stocks
+        if stock.has_prices
+    }
 
 
 def apply_scorecards(stocks: list[StockSnapshot], insiders_known: bool = True) -> None:

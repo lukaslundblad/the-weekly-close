@@ -19,7 +19,7 @@ import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from weekly_close.report.model import ComingReport, StockSnapshot, WeeklyReport
+from weekly_close.report.model import ComingReport, StockSnapshot, Tip, WeeklyReport
 from weekly_close.seen_news import state_path
 
 log = logging.getLogger(__name__)
@@ -55,6 +55,8 @@ class WeekRecord:
     week_year: int
     prices_as_of: str
     stocks: dict[str, StockRecord] = field(default_factory=dict)
+    tips: list[Tip] = field(default_factory=list)
+    tips_rule: int = 0
 
     @property
     def slug(self) -> str:
@@ -67,7 +69,8 @@ class WeekRecord:
 
 def record_for(report: WeeklyReport) -> WeekRecord:
     """The numbers of every stock with prices in ``report``."""
-    record = WeekRecord(week=report.week, week_year=report.week_year, prices_as_of=report.prices_as_of)
+    record = WeekRecord(week=report.week, week_year=report.week_year, prices_as_of=report.prices_as_of,
+                        tips=report.tips, tips_rule=report.tips_rule)
     for stock in report.stocks:
         if not stock.has_prices:
             continue
@@ -96,6 +99,15 @@ def _coming_report(data) -> ComingReport | None:
         if isinstance(value := data.get(key), (int, float))
     }
     return ComingReport(day=data["day"], **numbers)
+
+
+def _tips(items) -> list[Tip]:
+    """The week's tips, as much of them as scoring needs."""
+    return [
+        Tip(ticker=item["ticker"], call=item["call"], name=item.get("name"), price=item.get("price"), currency=item.get("currency"))
+        for item in (items if isinstance(items, list) else [])
+        if isinstance(item, dict) and isinstance(item.get("ticker"), str) and item.get("call") in ("buy", "sell")
+    ]
 
 
 def announced_reports(slug: str, directory: Path | None = None) -> dict[str, ComingReport]:
@@ -134,6 +146,8 @@ def _from_dict(data: dict) -> WeekRecord | None:
             week_year=int(data["week_year"]),
             prices_as_of=str(data.get("prices_as_of") or ""),
             stocks=stocks,
+            tips=_tips(data.get("tips")),
+            tips_rule=int(data.get("tips_rule") or 0),
         )
     except (AttributeError, KeyError, TypeError, ValueError):
         return None

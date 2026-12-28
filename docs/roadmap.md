@@ -27,6 +27,7 @@ Candidates for **v0.4.0**; nothing is decided yet.
 | Dividends | Built: what each stock pays, when, and whether it grows |
 | Similar companies | Built: price, margin and growth next to companies in the same business |
 | Test of the scorecard | Done: [what the 1 to 5 scores have been worth](scorecard-test.md) |
+| Weekly tips with a track record | Built: buy and sell tips, scored the week after, [tested](tips-test.md). Next: also score them after three months, once enough weeks are stored |
 | Results-day email | Done, off by default: set `RESULTS_DAY_ENABLED` ([setup](results-day.md)). Investor reports first, on 22 January |
 | First look at newly added stocks | Built: shown once, the week a stock is new on the list; `weekly-close look TICKER` before adding it |
 | The year in review | Built: comes by itself in the first report of January (3 January 2027 if this is in `main` by then); "This year" on every stock |

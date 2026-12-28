@@ -3,7 +3,7 @@
     uv run python scripts/demo_edition.py output/demo
     uv run python -m weekly_close.web --site output/demo/site output/demo/weekly_close_*.json
 
-Uses the test fixture (tests/report_fixture.py) plus two more stocks, so the
+Uses the test fixture (tests/report_fixture.py) plus three more stocks, so the
 scorecard ranks and an investment company gets a sector lens (the AI answers
 are written by hand below). Week 48's numbers differ, so "What changed" and the dashboard show
 movement. Needs no network and no API key.
@@ -38,7 +38,15 @@ fx.FUNDAMENTALS["INVE-B.ST"] = {"ev_to_ebit": 7.5, "gross_profit_to_assets": 0.0
 fx.FUNDAMENTALS["ATCO-A.ST"] = {"ev_to_ebit": 22.0, "gross_profit_to_assets": 0.38, "roic": 0.27, "operating_margin": 0.21,
     "operating_margin_change": 0.004, "f_score": 8, "f_score_checks": 9, "net_debt_to_ebitda": 0.4, "interest_cover": 40.0,
     "fcf_yield": 0.031, "dividend_cover": 1.6}
-fx.MOMENTUM.update({"INVE-B.ST": 0.22, "ATCO-A.ST": 0.05})
+# And a fifth, so week 48 has enough stocks for tips and week 49 can score them.
+fx.HISTORIES["HEXA-B.ST"] = fx._history(110.0, -0.0003)
+fx.METRICS["HEXA-B.ST"] = {**fx.METRICS["ATCO-A.ST"], "pe_ratio": 24.8, "forward_pe": 21.5, "peg_ratio": 1.9, "eps": 4.3,
+    "dividend_yield": 0.013, "market_cap": 280_000_000_000, "fifty_two_week_low": 88.0, "fifty_two_week_high": 125.0}
+fx.FUNDAMENTALS["HEXA-B.ST"] = {**fx.FUNDAMENTALS["ATCO-A.ST"], "ev_to_ebit": 19.0, "roic": 0.09, "operating_margin": 0.24,
+    "gross_profit_to_assets": 0.2, "f_score": 6, "net_debt_to_ebitda": 1.8, "interest_cover": 8.0}
+fx.SNAPSHOTS["HEXA-B.ST"] = {"name": "Hexagon AB", "sector": "Technology", "industry": "Scientific & Technical Instruments",
+    "country": "Sweden", "website": "https://hexagon.com", "long_business_summary": "Sensors and software for measuring."}
+fx.MOMENTUM.update({"HEXA-B.ST": -0.04, "INVE-B.ST": 0.22, "ATCO-A.ST": 0.05})
 fx.SNAPSHOTS["INVE-B.ST"] = {"name": "Investor AB", "sector": "Financial Services", "industry": "Asset Management",
     "country": "Sweden", "website": "https://www.investorab.com", "long_business_summary": "Investor is an investment company."}
 fx.SNAPSHOTS["ATCO-A.ST"] = {"name": "Atlas Copco AB", "sector": "Industrials", "industry": "Specialty Industrial Machinery",
@@ -73,8 +81,9 @@ fx.PEERS["INVE-B.ST"] = PeerComparison(
     basis="Swedish investment companies", kind="investment")
 from weekly_close.report.model import CfoPurchase, UsCfoList  # noqa: E402
 from weekly_close.watchlist import Entry  # noqa: E402
-fx.WATCHLIST.extend([Entry("INVE-B.ST", "Investor AB", None, None), Entry("ATCO-A.ST", "Atlas Copco AB", None, None)])
-TICKERS = ["SWEC-B.ST", "VOLV-B.ST", "INVE-B.ST", "ATCO-A.ST", "NOPRICE.ST", "BROKEN.ST"]
+fx.WATCHLIST.extend([Entry("INVE-B.ST", "Investor AB", None, None), Entry("ATCO-A.ST", "Atlas Copco AB", None, None),
+                     Entry("HEXA-B.ST", "Hexagon AB", None, None)])
+TICKERS = ["SWEC-B.ST", "VOLV-B.ST", "INVE-B.ST", "ATCO-A.ST", "HEXA-B.ST", "NOPRICE.ST", "BROKEN.ST"]
 LENS_ANSWER = json.dumps({"nav_per_share": {"value": 333, "quote": "Adjusted net asset value amounted to SEK 1,020 bn (SEK 333 per share) on September 30, 2026."}})
 
 

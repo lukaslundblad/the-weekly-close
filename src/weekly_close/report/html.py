@@ -139,6 +139,10 @@ dl, dd { margin:0; }
 .wide th { text-transform:none; letter-spacing:0; font-size:13px; }
 .wide th:first-child, .wide td:first-child { padding-left:0; }
 .wide th:last-child, .wide td:last-child { padding-right:0; }
+.tips { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px 48px; margin-bottom:14px; }
+.tips h3 { margin:0 0 6px; font:600 14px/1.4 var(--sans); color:var(--muted); }
+.tips dl > div { padding:9px 0; border-top:1px solid var(--hair); }
+.tips dt { font-weight:600; }
 .stocklist { font-size:15px; }
 .stocklist td { padding-top:9px; padding-bottom:9px; }
 .stocklist td:first-child a { font-weight:600; margin-right:4px; }
@@ -210,7 +214,7 @@ article.card:target { border-color:var(--ink); }
 .pricechart .cursor circle { fill:var(--ink); }
 .pricechart figcaption { font-size:13px; color:var(--muted); min-height:1.5em; font-variant-numeric:tabular-nums; }
 @media (max-width:960px) {
-  .split, .stocks, .market-columns { grid-template-columns:minmax(0, 1fr); }
+  .split, .stocks, .market-columns, .tips { grid-template-columns:minmax(0, 1fr); }
   .split.busy > .signals { grid-column:1; grid-row:auto; }
   .split:not(.busy) .dates { columns:auto; }
   .market-columns > div + div { margin-top:18px; }
@@ -228,7 +232,7 @@ article.card:target { border-color:var(--ink); }
   .wide { margin-top:14px; }
   section, .lead { padding:16px; }
   .brief > div { grid-template-columns:minmax(0, 1fr); }
-  .stocklist .last, .stocklist .today, .stocklist .trend { display:none; }
+  .which, .stocklist .last, .stocklist .today, .stocklist .trend { display:none; }
   .stocklist .ticker { display:block; }
   .dividends .trend-words, .dividends .yield, .yeartable .yield, .dividends .num .hint { display:none; }
   .wide th, .wide td { padding-left:4px; padding-right:4px; }

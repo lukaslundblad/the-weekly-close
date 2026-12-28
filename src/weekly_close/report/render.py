@@ -42,6 +42,7 @@ from weekly_close.report.results import results_text
 from weekly_close.report.model import Event, StockSnapshot, WeeklyReport, WorldMarkets, WorldMove
 from weekly_close.report.sparkline import sparkline_svg
 from weekly_close.report.spread import spread_lines
+from weekly_close.report import tips as tip_words
 from weekly_close.report.year import year_lines, year_note
 from weekly_close.world import format_world_change, format_world_last, world_flag
 
@@ -398,9 +399,12 @@ def _environment(autoescape: bool) -> jinja2.Environment:
         email_changes=lambda html: Markup(email_changes(str(escape(html)))),
         plain=plain_text,
     )
+    env.filters.update(tip_reasons=tip_words.reasons_text, tips_result_line=tip_words.result_line)
+    env.globals.update(tips_test=tip_words.TEST, tips_minimum=tip_words.MIN_STOCKS)
     env.tests["with_sales"] = first_look_words.has_sales
     env.tests["pays_dividend"] = dividend_words.pays
     env.globals["site_notice"] = site_notice
+    env.globals["tips_hidden"] = tips_hidden
     env.globals.update(us_cfo_intro=US_CFO_INTRO, us_cfo_caution=US_CFO_CAUTION)
     return env
 
@@ -415,6 +419,14 @@ US_CFO_CAUTION = (
     "three months, before trading costs. Almost half did worse, and companies that have since left the market are "
     "missing from the test, so the real figure may be lower."
 )
+
+
+def tips_hidden() -> bool:
+    """Whether the web edition leaves the tips out: ``WEEKLY_CLOSE_HIDE_TIPS=1`` (read at render time).
+
+    The public demo sets it: the tips are only for the maintainer's own site.
+    """
+    return os.environ.get("WEEKLY_CLOSE_HIDE_TIPS", "").strip() == "1"
 
 
 def site_notice() -> str:
@@ -550,6 +562,11 @@ def render_holdings(report: WeeklyReport, book) -> str:
 def render_dashboard(data: dict) -> str:
     """The web edition's dashboard page over every stored week (``web/dashboard.py``)."""
     return _env("html").get_template("dashboard.html.j2").render(data=data, style=STYLE, web_style=WEB_STYLE)
+
+
+def render_tips(page) -> str:
+    """The web edition's tips page (``web/tips.py``)."""
+    return _env("html").get_template("tips.html.j2").render(page=page, style=STYLE, web_style=WEB_STYLE)
 
 
 def render_archive(editions) -> str:
