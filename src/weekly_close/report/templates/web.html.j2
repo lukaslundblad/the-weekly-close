@@ -20,8 +20,11 @@
 {% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
 <nav class="edition" aria-label="Editions"><a href="../index.html">All editions</a><a href="../dashboard/index.html">Dashboard</a>{% if previous %}<a href="../{{ previous.slug }}/index.html" rel="prev">&larr; Week {{ previous.week }}</a>{% endif %}{% if following %}<a href="../{{ following.slug }}/index.html" rel="next">Week {{ following.week }} &rarr;</a>{% endif %}</nav>
 <header class="masthead"><h1>The Weekly Close</h1><p><strong>Week {{ r.week }}, {{ r.week_year }}</strong><span>{{ r | prices_line }}</span></p></header>
-{% if beginner %}
-<label class="switch"><input type="checkbox" id="plain-notes" checked><span>Plain-language notes: what the numbers mean, and an <span class="tip" aria-hidden="true">i</span> next to terms that explains them</span></label>
+{% if r.stocks %}
+{% include "beginner_switch.html.j2" %}
+<script>
+{% include "beginner_switch.js" %}
+</script>
 {% endif %}
 {% set figures = r | key_figures %}
 {% if figures %}
@@ -159,9 +162,7 @@
 {% include "stock_card.html.j2" %}
 {% endfor %}
 </div>
-{% if beginner %}
 {% include "words.html.j2" %}
-{% endif %}
 {% else %}
 <p>No watched tickers found. Add a ticker to begin.</p>
 {% endif %}

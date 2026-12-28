@@ -57,7 +57,7 @@ Each report is saved three ways in `output/`, with the same name: `.json` (the d
 
 ```powershell
 uv run python -m weekly_close.report.html     # newest report in output/, or pass its .json or .md
-uv run python -m weekly_close.report.html --beginner   # the same page in beginner mode
+uv run python -m weekly_close.report.html --beginner   # the same page with beginner mode on from the start
 ```
 
 The web edition (one page per week, an archive, sparklines and interactive charts) is built into `output/site/` with `uv run python -m weekly_close.web`; see [docs/web-edition.md](web-edition.md) for the Sunday workflow and where it can be published.

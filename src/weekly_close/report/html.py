@@ -134,7 +134,7 @@ dl, dd { margin:0; }
 .events dt, .dates dt { font-weight:600; }
 .dates > div { break-inside:avoid; display:grid; grid-template-columns:88px minmax(0, 1fr); gap:0 12px; padding:3px 0; }
 .wide { margin-top:20px; }
-.masthead + .switch { margin:14px 0 0; }
+.masthead + .switch { margin:14px 0; }
 .wide tbody tr:last-child td { border-bottom:0; }
 .wide th { text-transform:none; letter-spacing:0; font-size:13px; }
 .wide th:first-child, .wide td:first-child { padding-left:0; }
@@ -269,12 +269,22 @@ def color_changes(fragment: str) -> str:
     return "".join(parts)
 
 
-# Beginner mode only: "i" buttons that open a definition (the popover
-# attribute, no script), the plain-language lines, and the switch that hides them.
+# Beginner mode: the button that turns it on, "i" buttons that open a
+# definition (the popover attribute, no script) and the plain-language lines.
+# Every page has them; they show only while the button is on.
 BEGINNER_STYLE = """
-.switch { display:flex; align-items:flex-start; gap:8px; margin:0 0 20px; font-size:14px; cursor:pointer; }
-.switch input { flex:none; width:18px; height:18px; margin:1px 0 0; accent-color:var(--up); }
-body:has(#plain-notes:not(:checked)) .plain { display:none; }
+.switch { display:flex; width:fit-content; flex-wrap:wrap; align-items:center; gap:2px 10px; margin:0 0 20px; padding:8px 16px 8px 10px;
+          border:1px solid var(--rule); border-radius:20px; background:var(--card); font-size:14px; cursor:pointer; }
+.switch:hover { border-color:var(--ink); }
+.switch span { color:var(--muted); }
+.switch input { appearance:none; flex:none; width:36px; height:20px; margin:0; border-radius:10px; cursor:pointer;
+                background:var(--muted); transition:background .15s; }
+.switch input::before { content:""; display:block; width:16px; height:16px; margin:2px; border-radius:50%;
+                        background:var(--card); transition:transform .15s; }
+.switch input:checked { background:var(--up); }
+.switch input:checked::before { transform:translateX(16px); }
+.switch input:focus-visible { outline:2px solid var(--up); outline-offset:2px; }
+body:has(#beginner-mode:not(:checked)) :is(.plain, .tip) { display:none; }
 .plain { background:var(--paper); border-radius:6px; padding:4px 14px 8px; margin:10px 0; }
 .plain h3 { margin-top:10px; }
 .tip { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;

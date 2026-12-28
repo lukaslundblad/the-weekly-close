@@ -6,6 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Added
 
+- **A Beginner mode button in the report itself**, at the top of every week's page: one click shows or hides the *What this means* notes, the **i** definitions and the word list, with no new run. The web edition remembers the choice from week to week in your browser. `--beginner` and `WEEKLY_CLOSE_AUDIENCE=beginner` now decide whether it starts on; for the Markdown report they work as before.
 - **First look:** the week a stock is new on your list, its card says how sales, margin and profit have moved over the last years, whether there are more shares than before, and what the share has done in five years next to its home index. `weekly-close look VOLV-B.ST` prints the same before you add it.
 - **Dividends:** a table with what each stock paid per share over the latest full year, the yield, whether that went up or down and for how many years in a row, and when it usually pays. Each stock's section adds the earlier years, the share of earnings paid out and the next ex-dividend day once it is announced. Beginner mode puts the change in plain words.
 - **Buybacks** next to the dividends: what a company spent on its own shares last year, as a part of its market value.

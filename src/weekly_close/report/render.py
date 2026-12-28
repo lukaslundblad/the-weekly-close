@@ -455,14 +455,12 @@ def check_audience(audience: str) -> str:
 
 
 def _beginner_context(report: WeeklyReport, audience: str) -> dict:
-    """What the templates need for beginner mode; empty lines and words otherwise."""
-    if check_audience(audience) != "beginner":
-        return {"beginner": False, "explanations": {}, "words": [], "glossary": {}}
+    """Beginner mode's lines and words, and whether the audience starts with them on."""
     glossary = load_glossary()
     explanations = explain_report(report)
     words = [glossary[key] for key in terms_used(explanations, ALWAYS_EXPLAINED) if key in glossary]
     return {
-        "beginner": True,
+        "beginner": check_audience(audience) == "beginner",
         "explanations": explanations,
         "words": [term for term in words if term.plain],
         "glossary": {key: term for key, term in glossary.terms.items() if term.plain},
@@ -480,6 +478,8 @@ def render_stock_markdown(stock: StockSnapshot, explain: list[Explanation] | Non
 def render_markdown(report: WeeklyReport, audience: str = "standard") -> str:
     """The Markdown report; ``audience="beginner"`` adds plain lines and a word list."""
     context = _beginner_context(report, audience)
+    if not context["beginner"]:
+        context.update(explanations={}, words=[])
     explanations = context["explanations"]
     text = _env("md").get_template("report.md.j2").render(
         r=report,
@@ -494,13 +494,13 @@ def render_markdown(report: WeeklyReport, audience: str = "standard") -> str:
 def render_html(report: WeeklyReport, audience: str = "standard") -> str:
     """The desktop page: overview in two columns, one card per stock.
 
-    For beginners, each card gets "What this means" lines, terms get an "i"
-    button that opens their definition, and a switch hides the plain lines.
+    A button turns beginner mode on and off: "What this means" lines on each
+    card, an "i" next to terms that opens their definition, and a word list.
+    ``audience`` decides whether it starts on.
     """
     context = _beginner_context(report, audience)
-    style = STYLE + BEGINNER_STYLE if context["beginner"] else STYLE
     return _env("html").get_template("report.html.j2").render(
-        r=report, standouts=_standouts(report), style=style, **context
+        r=report, standouts=_standouts(report), style=STYLE + BEGINNER_STYLE, **context
     )
 
 
@@ -525,13 +525,14 @@ def render_web_edition(
     """The week's page on the web: the desktop page plus archive links and live charts.
 
     ``previous`` and ``following`` are the neighbouring editions (objects with
-    ``slug`` and ``week``), or None. ``audience="beginner"`` adds the
-    plain-language notes and definitions, as on the desktop page.
+    ``slug`` and ``week``), or None. ``audience`` decides whether beginner mode
+    starts on, as on the desktop page; the reader's last click on its button
+    is remembered in the browser and wins.
     """
     context = _beginner_context(report, audience)
     return _env("html").get_template("web.html.j2").render(
         r=report,
-        style=STYLE + BEGINNER_STYLE if context["beginner"] else STYLE,
+        style=STYLE + BEGINNER_STYLE,
         web_style=WEB_STYLE,
         previous=previous,
         following=following,
