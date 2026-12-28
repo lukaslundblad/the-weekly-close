@@ -56,6 +56,11 @@ def _save_run(folder: Path, report: WeeklyReport, with_charts: bool = True) -> P
     return report.save(folder / f"weekly_close_week{report.week}.json")
 
 
+def _without_tips(page: str) -> str:
+    """The page without beginner mode's "i" buttons, which sit inside headings and labels."""
+    return re.sub(r'<button type="button" class="tip".*?</button>', "", page)
+
+
 class SparklineTests(unittest.TestCase):
     def test_points_span_the_box_with_the_high_on_top(self):
         points = sparkline_points([1.0, 3.0, 2.0])
@@ -304,7 +309,7 @@ class TestStockCards(unittest.TestCase):
             figures=[LensFigure("nav_per_share", "Net asset value per share", "currency", 333.0, "SEK 333 per share")],
             price_to_nav=-0.1,
         )
-        page = render_web_edition(report)
+        page = _without_tips(render_web_edition(report))
         card = page[page.index('<article id="stock-abcst" class="card">'):]
         card = card[: card.index("</article>")]
         face, folded = card[: card.index("<details")], card[card.index("<details"):]
@@ -344,7 +349,7 @@ class TestStockCards(unittest.TestCase):
         stock.metrics.pe_ratio = 12.0
         stock.outlook_requested = True
         stock.outlook = Outlook(summary="Automated fallback outlook for ABC.ST: neutral momentum detected.")
-        page = render_web_edition(report)
+        page = _without_tips(render_web_edition(report))
         self.assertIn("<li><span>P/E ratio</span><span>12.00</span></li>", page)
         self.assertNotIn("<li><span>EV/EBIT</span>", page)
         self.assertRegex(page, "Not available: .*EV/EBIT")

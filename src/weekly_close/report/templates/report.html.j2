@@ -14,8 +14,8 @@
 {% if site_notice() %}<p class="site-notice" role="note">{{ site_notice() }}</p>{% endif %}
 {% block masthead_nav %}{% endblock %}
 <header><h1>{{ title }}</h1><p><em>Prices as of {{ r.prices_as_of | long_date }} · generated {{ r.generated[:16] }}</em></p></header>
-{% if beginner is defined and beginner %}
-<label class="switch"><input type="checkbox" id="plain-notes" checked><span>Plain-language notes: what the numbers mean, and an <span class="tip" aria-hidden="true">i</span> next to terms that explains them</span></label>
+{% if r.stocks %}
+{% include "beginner_switch.html.j2" %}
 {% endif %}
 {% if r.week_summary %}
 <section class="lead"><h2>The week in two minutes</h2>
@@ -169,9 +169,7 @@
 {% endblock %}
 {% endfor %}
 </div>
-{% if beginner is defined and beginner %}
 {% include "words.html.j2" %}
-{% endif %}
 {% elif not r.stocks %}
 <p>No watched tickers found. Add a ticker to begin.</p>
 {% endif %}
